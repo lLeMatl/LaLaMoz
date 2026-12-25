@@ -199,8 +199,8 @@ say "file counts: repo=$(count_manifest /tmp/man_repo.txt) deployed=$(count_mani
 
 compare() { # name manifestA manifestB
   local name="$1" a="$2" b="$3"
-  awk '{h=$1; $1=""; sub(/^ /,""); print $0"\t"h}' "$a" 2>/dev/null | sort > /tmp/cmp_a.txt
-  awk '{h=$1; $1=""; sub(/^ /,""); print $0"\t"h}' "$b" 2>/dev/null | sort > /tmp/cmp_b.txt
+  awk '{h=$1; $1=""; sub(/^[ \t]+/,""); sub(/^\.\//,""); print $0"\t"h}' "$a" 2>/dev/null | sort > /tmp/cmp_a.txt
+  awk '{h=$1; $1=""; sub(/^[ \t]+/,""); sub(/^\.\//,""); print $0"\t"h}' "$b" 2>/dev/null | sort > /tmp/cmp_b.txt
   local only_a only_b diff
   only_a=$(comm -23 <(cut -f1 /tmp/cmp_a.txt) <(cut -f1 /tmp/cmp_b.txt) | wc -l)
   only_b=$(comm -13 <(cut -f1 /tmp/cmp_a.txt) <(cut -f1 /tmp/cmp_b.txt) | wc -l)
@@ -208,15 +208,65 @@ compare() { # name manifestA manifestB
   say "$name: only-in-first=$only_a only-in-second=$only_b content-differs=$diff"
   summary "$name: +$only_a -$only_b ~$diff"
   echo "     -- only in first ($name) --"
-  comm -23 <(cut -f1 /tmp/cmp_a.txt) <(cut -f1 /tmp/cmp_b.txt) | head -25 | sed 's/^/       /'
+  comm -23 <(cut -f1 /tmp/cmp_a.txt) <(cut -f1 /tmp/cmp_b.txt) | head -40 | sed 's/^/       /'
   echo "     -- only in second ($name) --"
-  comm -13 <(cut -f1 /tmp/cmp_a.txt) <(cut -f1 /tmp/cmp_b.txt) | head -25 | sed 's/^/       /'
+  comm -13 <(cut -f1 /tmp/cmp_a.txt) <(cut -f1 /tmp/cmp_b.txt) | head -40 | sed 's/^/       /'
   echo "     -- differ --"
-  join -t $'\t' /tmp/cmp_a.txt /tmp/cmp_b.txt 2>/dev/null | awk -F'\t' '$2!=$3 {print $1}' | head -25 | sed 's/^/       /'
+  join -t $'\t' /tmp/cmp_a.txt /tmp/cmp_b.txt 2>/dev/null | awk -F'\t' '$2!=$3 {print $1}' | head -40 | sed 's/^/       /'
 }
 
 compare "repo-vs-deployed" /tmp/man_repo.txt /tmp/man_deployed.txt
 compare "repo-vs-server-source" /tmp/man_repo.txt /tmp/man_source.txt
 compare "deployed-vs-server-source" /tmp/man_deployed.txt /tmp/man_source.txt
+
+
+# =====================================================================
+say "5) how the server pulls code today"
+PULL=$(cat <<REMOTE
+set -u
+echo "@@ UNIT"
+systemctl cat aop-pull-latest.service 2>&1 | head -40
+echo "@@ TIMER"
+systemctl cat aop-pull-latest.timer 2>&1 | head -15
+echo "@@ LAST"
+systemctl status aop-pull-latest.service --no-pager 2>&1 | tail -8
+echo "@@ JOURNAL"
+journalctl -u aop-pull-latest.service -n 25 --no-pager 2>&1 | tail -25
+echo "@@ DEPLOYED_SHA"
+cat "$APP_DIR/shared/deployed-sha" 2>&1
+echo "@@ GITREPOS"
+find / -xdev -maxdepth 5 -name '.git' -type d -not -path '/proc/*' -not -path '/var/lib/*' 2>/dev/null | head -20 | while read -r g; do
+  echo "   repo: \${g%/.git}"
+  git -C "\${g%/.git}" remote -v 2>/dev/null | head -2 | sed 's/^/     /'
+  git -C "\${g%/.git}" -c safe.directory='*' log -1 --format='     head: %h %s (%ci)' 2>/dev/null
+done
+echo "@@ CRON"
+crontab -l 2>/dev/null | grep -vE '^#' | head -10
+ls /etc/cron.d/ 2>/dev/null | head -10
+echo "@@ DONE"
+REMOTE
+)
+remote_script "$APP_DIR" "$PULL" > /tmp/pull.txt 2>&1
+sed 's/^/     /' /tmp/pull.txt
+
+say "6) what the deployed release contains beyond the source copy"
+EXTRA=$(cat <<REMOTE
+set -u
+cd "$APP_DIR/current" || exit 0
+echo "@@ BYTOPDIR"
+find . -type f -not -path './.git/*' -not -path './venv/*' -not -path './static/*' \
+  -not -path './media/*' -not -path '*/__pycache__/*' 2>/dev/null \
+  | awk -F/ '{print $2}' | sort | uniq -c | sort -rn | head -25
+echo "@@ BIGGEST"
+find . -type f -not -path './venv/*' -printf '%s %p\n' 2>/dev/null | sort -rn | head -10
+echo "@@ DIRS_MISSING_IN_SOURCE"
+for d in $(cd "$APP_DIR/current" && find . -maxdepth 1 -type d | sed 's|^\./||' | grep -v '^\.$'); do
+  [ -e "$SRC_DIR/\$d" ] || echo "   only-in-deployed-dir: \$d"
+done
+echo "@@ DONE"
+REMOTE
+)
+remote_script "$APP_DIR/current" "$EXTRA" > /tmp/extra.txt 2>&1
+sed 's/^/     /' /tmp/extra.txt
 
 say "audit complete"
