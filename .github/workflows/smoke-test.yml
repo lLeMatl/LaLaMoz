@@ -1,6 +1,9 @@
 name: Smoke test
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/smoke-test.yml"
 permissions:
   contents: read
 jobs:
