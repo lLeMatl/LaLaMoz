@@ -64,6 +64,7 @@ FINGERPRINT="$(first_env VPS_SSH_FINGERPRINT VPS_HOST_FINGERPRINTS VPS_FINGERPRI
   VPS_SSH_HOST_FINGERPRINT || true)"
 REMOTE_PATH_INPUT="${REMOTE_PATH_INPUT:-}"
 REMOTE_PATH="$(first_env VPS_LALAMOZ_PATH LALAMOZ_PATH VPS_PROJECT_PATH VPS_PATH VPS_APP_PATH || true)"
+APP_DIR="$(first_env VPS_APP_DIR || true)"; APP_DIR="${APP_DIR:-/opt/aop}"
 
 [ -n "$HOST" ] || die "no VPS host secret found (expected VPS_HOST)"
 say "target     : $USER_NAME@$HOST:$PORT"
@@ -243,6 +244,9 @@ if [ -n "$CANDIDATE_INPUT" ]; then
   CAND_LIST="$(printf '%s' "$CANDIDATE_INPUT" | tr ',;' '\n\n')"
 else
   CAND_LIST="$CANDIDATES"
+  [ -d "/dev/null" ] 2>/dev/null || true
+  CAND_LIST="$CAND_LIST
+$APP_DIR/current"
 fi
 
 while IFS= read -r cand; do
@@ -262,6 +266,10 @@ while IFS= read -r cand; do
   esac
   case "$(basename "$cand" | tr 'A-Z' 'a-z')" in
     *lalamoz*) score=$((score+100)) ;;
+  esac
+  # the live release is the most authoritative "what runs in production"
+  case "$cand" in
+    "$APP_DIR"|"$APP_DIR"/*) score=$((score+300)) ;;
   esac
   for sig in $sigs; do score=$((score+15)); done
   [ "$files" -gt 5 ] 2>/dev/null && score=$((score+10))
@@ -362,20 +370,37 @@ for entry in "$IMPORT_DIR"/*; do
 done
 shopt -u dotglob nullglob
 
-# The project's own CI/CD lives in .github; bring it in without ever
-# overwriting the files of this import/audit pipeline.
+# The project's own CI/CD lives in .github. GITHUB_TOKEN is not allowed to
+# create workflow files, so stage them instead and let a maintainer promote
+# them into .github (see the note printed at the end).
 if [ -d "$IMPORT_DIR/.github" ]; then
-  say "merging the project's .github (existing pipeline files are kept)"
+  say "staging the project's .github (workflow files need a maintainer push)"
+  rm -rf ./.vps-github-staging
   ( cd "$IMPORT_DIR/.github" && find . -type f -print0 ) | while IFS= read -r -d '' rel; do
     rel="${rel#./}"
     if [ -e "./.github/$rel" ]; then
-      note "kept local .github/$rel"
+      note "already in .github, not staged: .github/$rel"
       continue
     fi
-    mkdir -p "./.github/$(dirname "$rel")"
-    cp -a "$IMPORT_DIR/.github/$rel" "./.github/$rel"
-    note "imported .github/$rel"
+    mkdir -p "./.vps-github-staging/$(dirname "$rel")"
+    cp -a "$IMPORT_DIR/.github/$rel" "./.vps-github-staging/$rel"
+    note "staged .vps-github-staging/$rel"
   done
+  if [ -d ./.vps-github-staging ]; then
+    cat > ./.vps-github-staging/README.md <<'STAGE'
+# Staged from the VPS (project CI/CD)
+
+These files are the project's own GitHub configuration, pulled from the server.
+`GITHUB_TOKEN` inside Actions is not allowed to create files under
+`.github/workflows/`, so they land here first.
+
+A maintainer (or the Arena agent) promotes them with:
+
+```bash
+cp -r .vps-github-staging/. .github/ && rm -rf .vps-github-staging
+```
+STAGE
+  fi
 fi
 
 git config user.name  "${GIT_AUTHOR_NAME:-lalamoz-import-bot}"
