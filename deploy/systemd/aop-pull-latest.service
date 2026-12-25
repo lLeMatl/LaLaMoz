@@ -1,0 +1,21 @@
+[Unit]
+Description=AOP pull latest code from GitHub and deploy (controlled: backup, migrate, restart, health, rollback)
+Documentation=file:///opt/aop/current/docs/backend/self-update.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# اجرا با root؛ update.sh نیاز به root دارد (migrate، restart gunicorn، nginx).
+User=root
+# --from-request فایل درخواست را همان‌اول برمی‌دارد تا تریگر تکراری رخ ندهد.
+ExecStart=/bin/bash /opt/aop/current/deploy/pull-latest.sh --from-request
+# دیپلوی می‌تواند طولانی شود (بکاپ + migrate + جمع‌آوری static).
+TimeoutStartSec=900
+Environment=AOP_BASE=/opt/aop
+# قفل درونی pull-latest.sh هم‌زمانی را مدیریت می‌کند؛ اجازه نده systemd آن را بکشد.
+TimeoutStopSec=30
+KillMode=none
+
+[Install]
+WantedBy=multi-user.target

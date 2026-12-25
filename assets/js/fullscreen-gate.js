@@ -10,41 +10,7 @@
   'use strict';
 
   var root = document.documentElement;
-  /* The start-choice decision dialog must own the screen while it is up.
-   * If it is showing, wait until the user answers, then offer fullscreen — never stack the two. */
-  var deferred = false;
-  try { deferred = !!window.AOP_START_CHOICE_PENDING; } catch (error) {}
-
-  function whenStartChoiceAnswered(callback) {
-    if (typeof MutationObserver !== 'function' || !root) {
-      var tries = 0;
-      var poll = window.setInterval(function () {
-        tries += 1;
-        if (!window.AOP_START_CHOICE_PENDING || tries > 240) { window.clearInterval(poll); callback(); }
-      }, 250);
-      return;
-    }
-    var done = false;
-    var finish = function () {
-      if (done) return;
-      done = true;
-      try { observer.disconnect(); } catch (error) {}
-      callback();
-    };
-    var observer = new MutationObserver(function () {
-      if (!root.classList.contains('aop-start-choice-active')) finish();
-    });
-    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
-    /* safety net: 60s without an answer → stop watching rather than pop up mid-session */
-    window.setTimeout(function () { try { observer.disconnect(); } catch (error) {} }, 60000);
-    if (!root.classList.contains('aop-start-choice-active')) finish();
-  }
-
-  if (deferred) {
-    whenStartChoiceAnswered(function () { boot(); });
-    return;
-  }
-
+  /* The old start-choice flow was removed; there is no second dialog to defer for. */
   boot();
   function boot() {
     /* Scripts in <head> run before <body> exists — wait for it rather than render into <html>. */
@@ -74,7 +40,7 @@
     gate.className = 'aop-fs-gate';
     gate.innerHTML = '<section class="aop-fs-card aop-dialog">' +
       '<div class="aop-fs-mark" aria-hidden="true">✦</div>' +
-      '<h1 class="aop-fs-title" id="aop-fullscreen-title">-</h1>' +
+      '<h1 class="aop-fs-title" id="aop-fullscreen-title">تمام‌صفحه، بعد ادامه</h1>' +
       '<p class="aop-fs-copy">این پلتفرم در حالت تمام‌صفحه اجرا می‌شود. برای ادامه، تمام‌صفحه را فعال کن.</p>' +
       '<div class="aop-fs-actions">' +
       '<button id="aop-fullscreen-enter" type="button" class="aop-fs-btn">فعال‌کردن تمام‌صفحه و ادامه</button>' +
@@ -98,12 +64,23 @@
        prompt) locked the app behind the gate for the rest of the session. The answer
        is remembered per tab session, so a fresh visit still sees the gate once. */
     var PASS_KEY = 'aop.fullscreen.passed.v1';
+    /* «ادامه بدون تمام‌صفحه» باید چند روز به‌خاطر بماند، نه فقط تا بستن تب:
+       کاربری که روی گوشی‌اش تمام‌صفحه را دوست ندارد نباید هر بار اولِ روز
+       دوباره همان سؤال را ببیند (تصمیم محصول بند ۲). کلید تازه در localStorage
+       است و کلید قدیمی sessionStorage برای سازگاری حفظ شده است. */
+    var PASS_UNTIL_KEY = 'aop.fullscreen.skipUntil.v1';
+    var PASS_DAYS = 7;
     function hasPassed() {
+      try {
+        var until = Number(localStorage.getItem(PASS_UNTIL_KEY) || 0);
+        if (until && Date.now() < until) return true;
+      } catch (error) {}
       try { return sessionStorage.getItem(PASS_KEY) === '1'; } catch (error) { return acceptedFallback; }
     }
     function rememberPassed() {
       acceptedFallback = true;
       try { sessionStorage.setItem(PASS_KEY, '1'); } catch (error) {}
+      try { localStorage.setItem(PASS_UNTIL_KEY, String(Date.now() + PASS_DAYS * 864e5)); } catch (error) {}
     }
     if (hasPassed()) acceptedFallback = true;
     var voiceControlActive = false;
@@ -190,7 +167,7 @@
           enterButton.disabled = false;
           if (isFullscreen()) hide();
           else {
-            errorText.textContent = 'مرورگر تمام‌صفحه را فعال نکرد؛ مشکلی نیست، ادامه بده.';
+            errorText.textContent = 'تمام‌صفحه فعال نشد؛ می‌تونی ادامه بدی.';
             rememberPassed();
             window.setTimeout(hide, 1600);
           }
@@ -198,14 +175,14 @@
           pending = false;
           enterButton.disabled = false;
           /* A refused request (no user gesture, policy) must not trap the user in a dead overlay. */
-          errorText.textContent = 'مرورگر درخواست را نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
+          errorText.textContent = 'مرورگر نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
           rememberPassed();
           window.setTimeout(hide, 1600);
         });
       } catch (error) {
         pending = false;
         enterButton.disabled = false;
-        errorText.textContent = 'مرورگر درخواست را نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
+        errorText.textContent = 'مرورگر نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
         rememberPassed();
         window.setTimeout(hide, 1600);
       }
@@ -256,14 +233,14 @@
     document.addEventListener('fullscreenerror', function () {
       pending = false;
       enterButton.disabled = false;
-      errorText.textContent = 'مرورگر درخواست را نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
+      errorText.textContent = 'مرورگر نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
       rememberPassed();
       window.setTimeout(hide, 1600);
     });
     document.addEventListener('webkitfullscreenerror', function () {
       pending = false;
       enterButton.disabled = false;
-      errorText.textContent = 'مرورگر درخواست را نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
+      errorText.textContent = 'مرورگر نپذیرفت؛ بدون تمام‌صفحه ادامه بده.';
       rememberPassed();
       window.setTimeout(hide, 1600);
     });

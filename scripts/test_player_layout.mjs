@@ -1,5 +1,6 @@
-/* Browser regression: settings corner preference, safe UI removal and persistence.
-   No puppeteer installed -> explicit skip. */
+/* Browser regression: player shell geometry.
+   PR #57 split profile/skills into real tabs (no more jump-to-skills): the
+   shell must hold on BOTH tabs with no jump element, top gap or h-overflow. */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
@@ -74,14 +75,24 @@ await new Promise((r) => setTimeout(r, 600));
 await dismissOverlays();
 
 
-await page.evaluate(()=>location.hash='#/player');
+await page.evaluate(()=>location.hash='#/skills');
 await page.waitForSelector('.aop-player-compact');
 await page.waitForFunction(()=>!document.body.innerText.includes('SYSTEM BOOT'),{timeout:20000});
+await page.waitForSelector('.aop-player-compact #aop-skills',{timeout:15000});
 for(const width of [390,1280]){
  await page.setViewport({width,height:width===390?844:800,isMobile:true,hasTouch:true});
- const m=await page.evaluate(()=>{const p=document.querySelector('.aop-player-compact'),first=p.firstElementChild;return {jump:!!document.querySelector('.aop-jump-skills'),skills:!!p.querySelector('#aop-skills'),gap:Math.abs(first.getBoundingClientRect().top-p.getBoundingClientRect().top),overflow:document.documentElement.scrollWidth-innerWidth};});
+ const m=await page.evaluate(()=>{const p=document.querySelector('.aop-player-compact'),first=p.firstElementChild;return {tab:document.querySelector('.aop-unified-tabs [aria-selected="true"]')?.textContent||'',jump:!!document.querySelector('.aop-jump-skills'),skills:!!p.querySelector('#aop-skills'),gap:Math.abs(first.getBoundingClientRect().top-p.getBoundingClientRect().top),overflow:document.documentElement.scrollWidth-innerWidth};});
  if(m.jump||!m.skills||m.gap>1||m.overflow>1)throw new Error(JSON.stringify(m));
- console.log('Player geometry',width,m);
+ console.log('Player geometry (skills tab)',width,m);
+}
+// تب پروفایل (مسیر #/player) هم باید بدون پرش/سرریز باشد؛ تب فعال باید «پروفایل» باشد.
+await page.evaluate(()=>location.hash='#/player');
+await page.waitForFunction(()=>{const t=document.querySelector('.aop-unified-tabs [aria-selected="true"]');return !!t&&t.textContent.includes('پروفایل');},{timeout:15000});
+for(const width of [390,1280]){
+ await page.setViewport({width,height:width===390?844:800,isMobile:true,hasTouch:true});
+ const m=await page.evaluate(()=>({tab:document.querySelector('.aop-unified-tabs [aria-selected="true"]')?.textContent||'',jump:!!document.querySelector('.aop-jump-skills'),gap:Math.abs(document.querySelector('.aop-player-compact').firstElementChild.getBoundingClientRect().top-document.querySelector('.aop-player-compact').getBoundingClientRect().top),overflow:document.documentElement.scrollWidth-innerWidth}));
+ if(m.jump||m.gap>1||m.overflow>1||!m.tab.includes('پروفایل'))throw new Error(JSON.stringify(m));
+ console.log('Player geometry (profile tab)',width,m);
 }
 if(errors.length)throw new Error(errors.join('\n'));
 await browser.close();server.close();

@@ -24,7 +24,8 @@ function setup() {
     return {
       ok: r.status >= 200 && r.status < 300,
       status: r.status,
-      text: async () => (r.body === undefined ? '' : JSON.stringify(r.body)),
+      text: async () => (r.raw !== undefined ? r.raw
+        : (r.body === undefined ? '' : JSON.stringify(r.body))),
     };
   };
   vm.runInThisContext(code, { filename: 'api-client.js' });
@@ -43,6 +44,27 @@ test('health: same-origin GET with credentials', async () => {
   assert.deepEqual(res, {});
   assert.equal(calls[0].url, '/api/v1/health/');
   assert.equal(calls[0].opts.credentials, 'same-origin');
+});
+
+test('health: one dropped request does not disable the backend', async () => {
+  // مسیر فیلترشکن: بستهٔ اول گم می‌شود. یک تلاش مجدد باید نجاتش بدهد،
+  // وگرنه account-sync «بک‌اند نیست» می‌پنداشت و AI/همگام‌سازی خاموش می‌ماند.
+  const { api, calls, respond } = setup();
+  api.setCsrf(null);
+  respond((url, opts, len) => (len === 1
+    ? new Error('network down')
+    : { status: 200, body: { status: 'ok' } }));
+  const res = await api.health(1000);
+  assert.equal(res.status, 'ok');
+  assert.equal(calls.length, 2);
+});
+
+test('health: gives up after one retry (no infinite loop)', async () => {
+  const { api, calls, respond } = setup();
+  api.setCsrf(null);
+  respond(() => new Error('network down'));
+  await assert.rejects(() => api.health(1000));
+  assert.equal(calls.length, 2);
 });
 
 test('login: bootstraps CSRF then posts with header', async () => {
@@ -157,4 +179,35 @@ test('offline event flips isOnline and emits', async () => {
   assert.ok(fired);
   handlers.online();
   assert.equal(api.isOnline(), true);
+});
+
+test('putState network cut: rejects once, no retry storm (qa-gap-1)', async () => {
+  const { api, calls } = setup();
+  api.setCsrf('t');
+  globalThis.fetch = async (url, opts) => { calls.push({ url, opts }); throw new TypeError('down'); };
+  await assert.rejects(() => api.putState(1, { chat: [] }), (e) => e.network === true);
+  assert.equal(calls.length, 1); // PUT بدون retry — فقط یک تلاش
+});
+
+test('401 on unsafe putState emits auth:expired and throws (qa-gap-2)', async () => {
+  const { api, handlers } = setup();
+  api.setCsrf('t');
+  let seen = null;
+  api.on('auth:expired', (p) => { seen = p; });
+  globalThis.fetch = async (url, opts) => {
+    if (url.endsWith('auth/csrf/')) return { ok: true, status: 200, text: async () => '{"csrf":"t"}' };
+    return { ok: false, status: 401, text: async () => '{"detail":"not authenticated"}' };
+  };
+  await assert.rejects(() => api.putState(1, { chat: [] }), (e) => e.status === 401);
+  assert.ok(seen && seen.path === 'state/save/', 'auth:expired باید با مسیر منتشر شود');
+});
+
+test('200 with non-JSON body throws bad_json instead of silent null (qa-gap-3)', async () => {
+  const { api } = setup();
+  api.setCsrf('t');
+  globalThis.fetch = async () => ({
+    ok: true, status: 200,
+    text: async () => '<html><body>Login portal</body></html>',
+  });
+  await assert.rejects(() => api.getState(), (e) => e.code === 'bad_json' && e.status === 200);
 });

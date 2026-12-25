@@ -14,8 +14,34 @@ Two entry surfaces: `index.html` (dashboard) + `aop-entry.html` (onboarding).
 The **frontend** has no build step, no framework tooling, and no new runtime dependencies;
 it stays Vanilla HTML/CSS/JS (the bundled React app inside `app.js` is untouched).
 The **backend** (`backend/`) is Django 5.2 + DRF + PostgreSQL, served by Gunicorn behind Nginx.
-Frontend connects via `assets/js/api-client.js`, `backend-sync.js`, `auth-gate.js` (Session + CSRF).
-See `docs/backend/` for architecture, API, deployment, security and test reports.
+Frontend connects via `assets/js/api-client.js`, `backend-sync.js`, `account-sync.js` (Session + CSRF).
+
+**Language rule (2026-12-08) — one policy, all surfaces.** Text replies, voice replies
+(spoken and written), dictation targets and AI-generated content are **Persian (fa-IR) by
+default**. Another language is used only when the user *explicitly* asks for the reply or the
+conversation in that language; the language of the incoming message, an English word, or a
+request to translate one phrase is **not** such a request. The single sources of truth are
+`assets/js/reply-lang.js` (client: `window.AopReplyLang` / `AopLang`) and
+`backend/apps/core/fa_policy.py` (server, injected into every proxied chat and the Arman
+persona). Do not re-declare a per-file language table or a language `<select>`; call the
+shared policy and keep the spoken language equal to the language of the reply text.
+Tests: `node scripts/test_reply_language.mjs` (+ `scripts/test_voice_local.mjs`).
+
+**Workout coach voice (2026-12-08).** In «ورزش با وزن بدن» the spoken guidance is a
+Persian sentence whose *movement name is English* (`«تمرین بعدی. بخش اصلی. PLANK. سی ثانیه»`),
+because that is how the movement names are written everywhere in the UI. Numbers/units in a
+spoken cue are Persian **words** (a Latin name makes the engine read «۳۰» as “thirty”), and
+`coachRuns()` splits the cue so the Latin name plays through the English voice while the rest
+keeps the Persian voice (`tts.say(cue, {segments})`). The animation still starts on the first
+`onstart`. Test: `node scripts/test_workout_voice_language.mjs`.
+**Signing in requires an account** (2026-12-08): the dashboard shell asks for one through
+`assets/js/auth-ui.js` when `/api/v1/auth/me/` says there is no session (it stays inert until the
+session exists; a backend-less/static host is never locked). **Signup == onboarding**
+(`aop-entry.html`): display name + mobile number + password → `POST /api/v1/auth/login-phone/`.
+The password is hashed server-side and never saved in browser storage; phone + password select
+an account, and a successful login updates its display name to the submitted name. There is no
+one-time-code/SMS step or account chip. See `docs/backend/` for architecture, API, deployment,
+security and test reports.
 
 ## Hard constraints (violating these = broken deliverable)
 
@@ -25,7 +51,12 @@ See `docs/backend/` for architecture, API, deployment, security and test reports
    only in `AI_UPSTREAM_KEY`. Never print key literals into logs/diffs; verify by hash only.
 2. **Never** touch `index-25-1.html` (excluded artifact). The unused `assets/data/workout.json`
    and the byte-identical `.json` twins of the workout datasets were deleted during the
-   "ready for VPS" cleanup — the single shipped copy is `assets/data/workout-core.js`.
+   "ready for VPS" cleanup — the single shipped copy is `assets/data/workout-core.js`
+   (plans + exercises; part images are the files in `assets/images/parts/`). Exercise
+   animations ship as `assets/data/workout-lottie/` (index + balanced shards); regenerate
+   with `node scripts/perf_shard_workout_lottie.mjs` and bump `LOTTIE_DATA_VERSION` to the
+   hash it prints. Do not re-inline images or re-merge the shards: see
+   `docs/performance/load-speed.md`.
 3. Frontend: no build tooling, no new frameworks, no new runtime dependencies.
    Backend deps live only in `backend/requirements.txt` (Django/DRF/psycopg/gunicorn/httpx/environ).
 4. Relative asset paths only (`./assets/...`) — GitHub Pages subpath hosting.
@@ -51,6 +82,14 @@ python3 scripts/ux.py route "…" # prints the built-in rule summary instead of 
 
 Design without the skills, using these standing rules:
 
+- **Loading = skeleton, not a blank page** (2026-12-09). Every screen starts as a
+  skeleton *of itself* (header buttons + main cards at the measured geometry):
+  `assets/css/skeleton.css` + `assets/js/skeleton.js`, the pre-paint shell inside
+  `#root` in `index.html`, and `AOP.Skeleton.mark/release/template` for regions
+  whose data arrives later (auth check, lazy chunks, workout data). Tokens only
+  (theme-safe), `aria-hidden` geometry, one live sentence, `prefers-reduced-motion`
+  honoured. Contract + limits: `docs/skeleton-loading.md`; test:
+  `node scripts/test_skeleton.mjs`.
 - Persian (fa-IR) RTL; Latin only for small `tech`/`latin` labels. No text under 12px,
   no touch target under 44px, no horizontal scroll down to 320px.
 - One gap token per group; same relationship → same gap; padding ≥ the inner gaps;
@@ -58,6 +97,22 @@ Design without the skills, using these standing rules:
 - State belongs to the object (border/rail on the card), not to a floating dot or badge.
 - Geometry is measured in a real render (headless Chromium + `getBoundingClientRect`),
   never estimated from screenshots. `prefers-reduced-motion` is honored.
+- Bottom-anchored surfaces never hard-code the bottom navigation's height: they read
+  `--aop-nav-h` (measured at runtime by `appearance.js` → `syncNavHeight`, CSS fallback
+  64px below 1024px, 0 when the nav is hidden). The tabs wrap on a 320px phone
+  (73px, not 58px), so a fixed `bottom: 84px`-style offset is always wrong somewhere.
+  Verify with `node scripts/test_bottom_nav_overlap.mjs`, which hit-tests the paint
+  order via `elementsFromPoint` — reading CSS `z-index` values is not evidence.
+- `elementsFromPoint` proves *stack membership*, not tappability: a translucent sticky
+  layer (`bg-void/92`) leaves the element underneath still in the list, so "is it in the
+  stack?" is always green. A single `elementFromPoint` at one scroll offset is equally
+  weak the other way — content passing under the header looks like a conflict.
+  Reachability is therefore scroll geometry: the element's required shift
+  (`bottom - navTop … top - headerBottom`) must intersect the summed scroll range of the
+  root plus every scrollable ancestor, and the element must be shorter than the free band.
+  `node scripts/test_ui_metrics.mjs` measures that (plus touch targets, ≥12px text,
+  accessible names and clipped text) across all routes; it is proven sensitive by
+  reconstructing the #247 bug (`nav` 560px + no bottom padding → 44 unreachable, exit 1).
 
 Rules of engagement:
 - Report WHAT was measured and WHAT changed; say explicitly what was not verified.
@@ -88,12 +143,73 @@ Rules of engagement:
 - Run `cd backend && python manage.py test apps` (real PostgreSQL via `dev_db.py` or CI service)
   plus `node --test scripts/test_api_client.mjs scripts/test_backend_sync.mjs` before claiming done.
 
+## Local multi-agent runtime and prompt routing
+
+The developer runtime combines the 9 engineering agents, all **21** `scripts/agents/roles.py` personas, and reusable auto-generated specialists. The local team also uses the Aroman/Api capability catalog: tools are actually executed only when implemented and allowed; unavailable provider/browser/MCP/media capabilities stay clearly disabled.
+
+For every substantive code, API, architecture, security, QA, or documentation request in this repository, consult the local team before making changes and use its skills/tools where relevant:
+
+```bash
+python3 multi-agent/scripts/cli.py assist --task "<user's request>" --plan-only  # route/skills/tools without model or file changes
+python3 multi-agent/scripts/cli.py assist --task "<user's request>"                 # real specialists; default is advisory only
+python3 multi-agent/scripts/cli.py tools
+python3 -m unittest discover -s multi-agent/tests -v
+```
+
+Do not use `--apply` unless the user explicitly authorizes edits by the local worker. It remains advisory by default; the session agent owns file changes and must run actual project tests. Never merge/publish from this local runtime without explicit human authorization. If credentials or network are blocked, report `BLOCKED`; never substitute mock as real agent work.
+
+The primary model endpoint is `https://ahura.site/v1`, model `puta`; the key is `AI_API_KEY` from the environment/GitHub Secret only. `AI_BASE_URL` / `AI_MODEL` are explicit overrides. Optional `TAVILY_API_KEY` enables external web search. Keys are never printed or stored in repository files. Verify setup with `python3 multi-agent/scripts/cli.py doctor` (the report masks key values).
+
+The separate lightweight CLI remains available for one-off roles:
+
+```bash
+python3 scripts/agents/run.py doctor
+python3 scripts/agents/run.py roles
+git diff | python3 scripts/agents/run.py run --role reviewer --stdin
+python3 scripts/agents/test_agents.py
+```
+
+External-agent results are **advisory only**. The session agent still runs the real checks (`ux.py check`, QA battery, protected-region hashes) and owns every claim; unrun checks are reported as «not verified».
+
+## Skill environment (`scripts/skillbox/`)
+
+A stdlib-only local runner for **skills** — run tests/audits/E2E/health/release-notes
+across *different repositories* with one CLI and one web UI (the local-browser-env
+pattern, generalized):
+
+```bash
+node scripts/skillbox/run.mjs list                     # what is available
+node scripts/skillbox/run.mjs run <skill> --repo <path> [-- args]
+node scripts/skillbox/serve.mjs                        # local UI on 127.0.0.1:4173 (loopback + SameSite token)
+node scripts/skillbox/bootstrap.mjs --check|--repair   # chromium/al2023 runtime
+node scripts/test_skillbox.mjs                         # contracts (CI-wired)
+```
+
+Skills live in `scripts/skills/<name>/{skill.json,run.mjs}` (built-in) and
+`<repo>/.skills/` (per-repo, overrides same name). Skills get `SKILL_REPO` and must
+treat the target repo as **read-only** (only `scaffold` writes, and only into `.skills/`).
+Built-ins: `run-tests`, `visual-audit`, `repo-health`, `release-notes`, `site-e2e`
+(full anonymous-AI chain: mock upstream + Django + static proxy + headless browser).
+New skill = `scaffold` + `skill.json` contract — no build tooling, no new dependencies.
+
 ## Publishing
 
 - Current branch = session branch; `main` is published via PR only. Never push to `main` directly.
 - No PR without explicit human approval; no merge of your own PR without explicit human word.
 - After merge: verify Pages deploy AND VPS deploy (`deploy-vps.yml`, gated by `VPS_DEPLOY_ENABLED`),
   run field Lighthouse + real device/SR pass.
+
+## Context economy (POLARIS)
+
+- Compress long/repetitive tool output before it stays in context:
+  `node scripts/skillbox/run.mjs run context-budget -- --compress <file>` — failure lines
+  stay verbatim, the full original is archived under `.skills/capsules/` and retrievable
+  with `--retrieve <sha> [--lines A-B]`. Stats are measured bytes only; never present
+  them as model-token counts.
+- Run independent reads/commands in parallel; do not re-read unchanged files or re-run
+  commands that already succeeded; keep one short task ledger (objective, constraints,
+  changed files, unresolved failures, next action).
+- Token savings never outrank correctness, verification depth, or finishing the task.
 
 ## Honesty rules (non-negotiable)
 

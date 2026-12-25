@@ -84,6 +84,13 @@ await page.evaluate(()=>document.querySelector('.vc-consent-dismiss')?.click());
 const checkinFirst=await page.evaluate(()=>{const card=document.querySelector('.aop-daily-checkin'),first=card?.parentElement.firstElementChild;return !!card&&first?.textContent.includes('DAILY BRIEFING')&&!first.textContent.includes('هنوز ماموریتی')&&!document.querySelector('main')?.textContent.includes('PROGRESS CORE');});
 if(!checkinFirst)throw new Error('Briefing must be first without subtitle or progress core');
 const originalRoute=await page.evaluate(()=>location.hash);
+// بند ۲ گزارش QA: تور خودش باز نمی‌شود — اول یک پرسش کوچک می‌آید
+// («راهنمای کوتاه را ببینم؟») و تور فقط با «بله» شروع می‌شود
+// (assets/js/site-tour.js: askKey و data-ask). این تست هرگز آن پرسش را جواب
+// نمی‌داد، پس .aop-site-tour-tip تا ابد ظاهر نمی‌شد و خطا در waited-for selector
+// گم می‌شد. «بله» را می‌زنیم و بعد همان انتظار قبلی را داریم.
+await page.waitForSelector('.aop-tour-ask [data-ask="yes"]', { timeout: 20000 });
+await page.evaluate(() => document.querySelector('.aop-tour-ask [data-ask="yes"]').click());
 await page.waitForSelector('.aop-site-tour-tip',{timeout:20000}).catch(async e=>{console.log(await page.evaluate(()=>({dialogs:[...document.querySelectorAll('[role=dialog]')].map(x=>({label:x.getAttribute('aria-label'),visible:x.getBoundingClientRect().width})),active:document.activeElement.tagName,boot:document.body.innerText.includes('SYSTEM BOOT'),tour:!!window.AopSiteTour})));throw e;});
 if(await page.evaluate(()=>document.querySelector('.aop-site-tour-tip').dataset.mode!=='menu'))throw new Error('Choice menu missing');
 await page.screenshot({path:'.tmp-shots/tour-section-picker-390.png'});

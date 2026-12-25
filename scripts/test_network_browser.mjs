@@ -11,7 +11,9 @@ const root=resolve('.'),mime={'.html':'text/html','.js':'text/javascript','.css'
 const server=createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://example.test');
-  if(url.pathname==='/assets/data/workout-lottie.js'){await new Promise(r=>setTimeout(r,150));res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-cache'}).end('window.AopWorkoutLottie={};');return;}
+  /* The animation map is now an index + shards: answer both from a tiny fixture. */
+  if(url.pathname==='/assets/data/workout-lottie/index.js'){await new Promise(r=>setTimeout(r,150));res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-cache'}).end('window.AopWorkoutLottieIndex=[[0,0]];');return;}
+  if(/\/assets\/data\/workout-lottie\/shard-\d+\.js$/.test(url.pathname)){await new Promise(r=>setTimeout(r,150));res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-cache'}).end('window.AopWorkoutLottieShard={0:{v:"5.5.7",fr:24,ip:0,op:1,w:1,h:1,layers:[]}};');return;}
   const path=resolve(root,'.'+decodeURIComponent(url.pathname));
   if(!path.startsWith(root+sep)){res.writeHead(403).end();return;}
   const data=await readFile(path);res.writeHead(200,{'Content-Type':mime[extname(path)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);
@@ -29,10 +31,13 @@ try{
  const results={};
  for(const [label,source] of cases){
   const page=await browser.newPage();let maps=0,paid=0;
+  // تزریق ابزار تست با addScriptTag است؛ متا-CSP صفحه آن را بلاک می‌کند → فقط برای تست دور زده می‌شود.
+  await page.setBypassCSP(true);
   await page.setRequestInterception(true);
   page.on('request',async req=>{
+   if(req.url().startsWith('https://trustseal.enamad.ir/')){await req.abort();return;}
    if(req.url().includes('/chat/completions')||req.url().includes('/api/ai/')){paid++;await req.abort();return;}
-   if(req.url().includes('workout-lottie.js'))maps++;
+   if(req.url().includes('/workout-lottie/'))maps++;
    await req.continue();
   });
   await page.goto(base+'/index.html?skip-entry=1',{waitUntil:'networkidle0'});
@@ -53,13 +58,14 @@ try{
   await new Promise(r=>setTimeout(r,1800));
   results[label]={planBrowseMapRequests:maps};
   assert.equal(maps,label==='before'?1:0);
+  /* Ten concurrent consumers share one load: index + one shard for the fixture. */
   await page.evaluate(()=>Promise.all(Array.from({length:10},()=>AopWorkout.__networkTest.ensureLottie())));
-  assert.equal(maps,1,'ten concurrent animation consumers must share one map load');
+  assert.equal(maps,2,'ten concurrent animation consumers must share one map load (index + shard)');
   results[label].afterTenAnimationConsumers=maps;assert.equal(paid,0);
   // Offline repeat uses the already loaded in-memory public map without network.
   await cdp.send('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
   await page.evaluate(()=>AopWorkout.__networkTest.ensureLottie());
-  assert.equal(maps,1);
+  assert.equal(maps,2);
   // Local profile unchanged by request coordination and the workout data loader.
   await page.evaluate(()=>localStorage.setItem('network-profile-sentinel',JSON.stringify({name:'محلی',phone:'09123456789'})));
   for(const [w,h] of [[390,844],[1280,800]]){

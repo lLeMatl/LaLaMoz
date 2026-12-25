@@ -19,8 +19,12 @@ const begin=control.slice(control.indexOf('function beginDictation'),control.ind
 assert.ok(begin.length>0,'beginDictation پیدا نشد');
 assert.ok(!/if\(!active\)\{feedback\('ابتدا فرمان صوتی/.test(begin),
   'دکمهٔ دیکته نباید در حالت خاموش فقط میکروفون را روشن کند (کلیک دوم لازم می‌شد)');
-assert.ok(begin.indexOf('dictation={el,scope}')<begin.indexOf("new Event('aop:voice-open')"),
+assert.ok(begin.indexOf('dictation={el,scope}')<begin.indexOf("new CustomEvent('aop:voice-open',{detail:{forDictation:true}})"),
   'دیکته باید پیش از روشن‌کردن میکروفون مسلح شود تا گفتارِ این فاصله فرمان سایت نشود');
+assert.ok(control.includes("if(forDictation)closeVoicePanel()"),
+  'فعال‌سازی دیکته باید مودال کنترل باقیمانده را ببندد تا فوکوس ورودی حفظ شود');
+assert.ok(!control.includes("$('.vc-toast-close').focus"),
+  'پاسخ غیرمودال نباید هنگام دیکته فوکوس کادر ورودی را بگیرد');
 assert.ok(begin.includes('endDictation(')&&/manualMode\?/.test(begin),
   'اگر میکروفون/تشخیص گفتار در دسترس نبود، دیکته باید با پیام روشن تمام شود');
 console.log('voice dictation insertion, numbers, sensitive fields, and single-tap start: OK');

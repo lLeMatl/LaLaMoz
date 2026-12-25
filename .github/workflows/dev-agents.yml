@@ -1,0 +1,169 @@
+name: dev-agents
+
+# ایجنت‌های محلی LaLaMoz با «مغز» واقعی:
+#   - trust فقط با تطابق کامل `main` یا پیشوند `arena/` (با اسلش)؛ شاخه‌هایی
+#     مثل `main-attacker` trusted نیستند (یافتهٔ P1 دورِ دوم نقش security).
+#   - ایجنت‌ها از همان تنظیمات اصلی پروژه استفاده می‌کنند:
+#     AI_BASE_URL=https://ahura.site/v1 و AI_MODEL=puta.
+#   - کلیدِ اصلی فقط از GitHub Secret با نام AI_API_KEY و فقط روی refهای
+#     مورداعتماد به AGENT_API_KEY در env همین step منتقل می‌شود؛ هرگز چاپ نمی‌شود.
+#   - روی ref نامورداعتماد: بدون کلید، بدون publish (issue)، فقط اجرا.
+#   - runnerهای Actions مقصد Ahura را فراخوانی می‌کنند؛ secret به کد/فایل نمی‌رود.
+#   - خروجی مدل پیش از tee از فرمان‌های workflow خنثی می‌شود؛ پاسخ موفق هم
+#     در run.py با کلید ماسک می‌شود؛ مقصد کامنت، issue #65 پین‌شده است.
+#
+# اجرا:
+#   gh workflow run dev-agents.yml -f role=reviewer -f task="نقد این تغییر"
+#   gh workflow run dev-agents.yml -f role=researcher -f task="..." -f include=AGENTS.md
+#   gh issue view 65 --comments        # خروجی‌ها
+
+on:
+  workflow_dispatch:
+    inputs:
+      role:
+        description: "Agent role"
+        required: true
+        type: choice
+        options:
+          - planner
+          - builder
+          - reviewer
+          - qa
+          - tester
+          - security
+          - architect
+          - researcher
+          - docs
+          - visual-auditor
+          - a11y
+          - sync-auditor
+          - api-contract
+          - projection-integrity
+          - release-readiness
+          - perf-auditor
+          - i18n-auditor
+          - data-auditor
+          - cost-auditor
+          - observability
+          - dependency-auditor
+      task:
+        description: "Task / question for the agent"
+        required: true
+        type: string
+      ref:
+        description: "Optional ref to checkout (default: branch selected for dispatch)"
+        required: false
+        default: ""
+      include:
+        description: "Optional comma-separated repo-relative files to attach (e.g. AGENTS.md,docs/backend/api.md)"
+        required: false
+        default: ""
+      mock:
+        description: "Offline mock (no network, no key)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write   # فقط گام publish (فقط روی ref مورداعتماد) از آن استفاده می‌کند
+
+env:
+  ISSUE_NO: "65"  # issue آرشیو خروجی‌ها — پین‌شده
+  AI_BASE_URL: https://ahura.site/v1
+  AI_MODEL: puta
+
+jobs:
+  agent:
+    name: "agent · ${{ inputs.role }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # trust دقیق (تطابق کامل main؛ arena فقط با مرزِ اسلش) — بدون secret.
+      TRUSTED: ${{ (inputs.ref || github.ref) == 'refs/heads/main' || inputs.ref == 'main' || startsWith(inputs.ref || github.ref, 'refs/heads/arena/') || startsWith(inputs.ref || github.ref, 'arena/') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          persist-credentials: false   # کد checkout شده هرگز credential گیت ندارد
+
+      - name: Run agent
+        env:
+          # عبارت trust روی خودِ secret اعمال می‌شود تا روی ref نامورداعتماد
+          # هیچ مقداری به env تزریق نشود. با TRUSTED سطح job هم‌ارز است.
+          S_KEY: ${{ ((inputs.ref || github.ref) == 'refs/heads/main' || inputs.ref == 'main' || startsWith(inputs.ref || github.ref, 'refs/heads/arena/') || startsWith(inputs.ref || github.ref, 'arena/')) && secrets.AI_API_KEY || '' }}
+          AGENT_NO_ENV_FILES: "1"
+          ROLE: ${{ inputs.role }}
+          TASK: ${{ inputs.task }}
+          INCLUDE: ${{ inputs.include }}
+          MOCK: ${{ inputs.mock }}
+        run: |
+          set -euo pipefail
+          raw=""
+          if [ "$TRUSTED" = "true" ]; then
+            raw="$S_KEY"
+          else
+            echo "::warning::untrusted ref — running without key"
+          fi
+          # نرمال‌سازی بدون چاپ: حذف newline/CR و فاصلهٔ انتهایی، اولین کلیدِ pool
+          raw="$(printf '%s' "$raw" | tr -d '\r\n')"
+          raw="${raw#"${raw%%[![:space:]]*}"}"
+          raw="${raw%"${raw##*[![:space:]]}"}"
+          if [ -n "$raw" ]; then
+            export AGENT_API_KEY="$raw"
+          elif [ "$TRUSTED" = "true" ]; then
+            echo "::warning::AI_API_KEY secret is empty; agent will run without upstream credentials"
+          fi
+          args=(run --role "$ROLE" --task "$TASK" --max-tokens 8192)
+          if [ -n "$INCLUDE" ]; then
+            IFS=',' read -ra files <<< "$INCLUDE"
+            for f in "${files[@]}"; do
+              args+=(--include "${f// /}")
+            done
+          fi
+          if [ "$MOCK" = "true" ]; then
+            args+=(--mock)
+          fi
+          rc=0
+          # خنثی‌سازی فرمان‌های workflow در خروجی مدل (anti-injection)
+          python3 scripts/agents/run.py "${args[@]}" 2>&1 \
+            | sed -E 's/^(::|##\[)/;/' \
+            | tee "$RUNNER_TEMP/agent-output.md" || rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error::dev-agent role=$ROLE failed with exit code $rc"
+          fi
+          exit "$rc"
+
+      - name: Job summary
+        if: always()
+        env:
+          ROLE: ${{ inputs.role }}
+        run: |
+          {
+            echo "## 🤖 dev-agent · role=$ROLE"
+            echo
+            echo '````'
+            cat "$RUNNER_TEMP/agent-output.md" 2>/dev/null || echo "(no output file)"
+            echo '````'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # فقط روی ref مورداعتماد — شرط از contextهای تغییرناپذیر (inputs/github)
+      # می‌آید، نه از env: کد گام اجرا می‌تواند `$GITHUB_ENV` را آلوده کند و
+      # `env.TRUSTED` را جعل کند (یافتهٔ P1 دور سوم نقش security). GH_TOKEN هم
+      # پشت همان عبارتِ ثابت خالی می‌شود.
+      - name: Publish output to tracking issue
+        if: always() && ((inputs.ref || github.ref) == 'refs/heads/main' || inputs.ref == 'main' || startsWith(inputs.ref || github.ref, 'refs/heads/arena/') || startsWith(inputs.ref || github.ref, 'arena/'))
+        env:
+          GH_TOKEN: ${{ ((inputs.ref || github.ref) == 'refs/heads/main' || inputs.ref == 'main' || startsWith(inputs.ref || github.ref, 'refs/heads/arena/') || startsWith(inputs.ref || github.ref, 'arena/')) && github.token || '' }}
+          ROLE: ${{ inputs.role }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          {
+            echo "### 🤖 role=$ROLE · run=$RUN_ID · $(date -u +%FT%TZ)"
+            echo '````'
+            cat "$RUNNER_TEMP/agent-output.md" 2>/dev/null || echo "(no output)"
+            echo '````'
+          } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$ISSUE_NO" --body-file "$RUNNER_TEMP/comment.md" \
+            || echo "::warning::could not publish output to issue $ISSUE_NO"

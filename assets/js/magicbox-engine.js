@@ -11,7 +11,7 @@
    تعداد ستون و سطر سقف ثابت ندارد؛ ظرفیت عملی به مرورگر و فضای ذخیره بستگی دارد. */
 
 export const MAGICBOX_KEY = "aop.magicbox.v1";
-export const MAGICBOX_LOCKED_COUNT = 19; // ۲۰ خانه، فقط «آینده‌نگری» باز است
+export const MAGICBOX_LOCKED_COUNT = 19; // ۲۰ خانه، فقط «مینی اکسل» باز است
 export const MAGICBOX_VERSION = 2;
 export const MAGICBOX_MAX_CELLS = Infinity; // محدودیت ثابت برای خانه‌های کاربر وجود ندارد
 export const MAGICBOX_MAX_LINKS = Infinity;

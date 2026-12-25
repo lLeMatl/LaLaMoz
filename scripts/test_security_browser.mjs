@@ -89,6 +89,16 @@ if (watchdog.unref) watchdog.unref();
 async function phase(name, run) {
   const page = await browser.newPage();
   page.setDefaultTimeout(20000);
+  /* trustseal.enamad.ir drops/times out (~25s+) from non-Iranian CI runners;
+     abort after Chromium runs its meta-CSP check so CSP violations still fire. */
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    if (req.url().startsWith('https://trustseal.enamad.ir/')) {
+      req.abort().catch(() => {});
+      return;
+    }
+    req.continue().catch(() => {});
+  });
   const log = [];
   const navigations = [];
   page.on('console', (msg) => log.push({ type: msg.type(), text: msg.text() }));
@@ -129,17 +139,45 @@ await phase('index boot', async (page, ctx) => {
     return !!root && root.childElementCount > 0;
   }, { timeout: 30000 }).then(() => true).catch(() => false);
 
-  const state = await page.evaluate(() => ({
-    guard: typeof window.AOPSecurity === 'object' && window.AOPSecurity.version === 1,
-    csp: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'),
-    appApi: !!(window.AOP && typeof window.AOP.navigate === 'function'),
-    rootChildren: (document.getElementById('root') || {}).childElementCount || 0,
-  }));
+  const state = await page.evaluate(() => {
+    const seal = document.querySelector('.aop-enamad-box > a');
+    const img = seal ? seal.querySelector('img') : null;
+    let sealBlockedByGuard = null;
+    if (seal) {
+      const stopNav = (e) => { sealBlockedByGuard = e.defaultPrevented; e.preventDefault(); };
+      document.addEventListener('click', stopNav, false);
+      seal.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      document.removeEventListener('click', stopNav, false);
+    }
+    return {
+      guard: typeof window.AOPSecurity === 'object' && window.AOPSecurity.version === 1,
+      csp: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'),
+      appApi: !!(window.AOP && typeof window.AOP.navigate === 'function'),
+      rootChildren: (document.getElementById('root') || {}).childElementCount || 0,
+      enamadHref: seal ? seal.getAttribute('href') : '',
+      enamadRef: seal ? seal.getAttribute('referrerpolicy') : '',
+      enamadRel: seal ? (seal.getAttribute('rel') || '') : '',
+      enamadCode: img ? img.getAttribute('code') : '',
+      enamadBlocked: sealBlockedByGuard,
+      enamadPopup: window.open('https://trustseal.enamad.ir/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY', '_blank') === null,
+    };
+  });
 
   check('index.html: security guard installed', state.guard === true, annotate(JSON.stringify(state)));
   check('index.html: CSP meta present in the document', state.csp === true);
   check('index.html: app still boots under the CSP', mounted === true, annotate(JSON.stringify(state)));
   check('index.html: AOP.navigate is still exposed', state.appApi === true);
+  check('index.html: official eNamad link present with referrerpolicy=origin',
+    state.enamadHref === 'https://trustseal.enamad.ir/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY' &&
+    state.enamadRef === 'origin' &&
+    state.enamadCode === '8wjrZyWsAKl0rZljve22zjTzRH7z0RkY',
+    annotate(JSON.stringify(state)));
+  check('index.html: eNamad link gets rel=noopener without noreferrer',
+    /\bnoopener\b/.test(state.enamadRel) && !/\bnoreferrer\b/.test(state.enamadRel),
+    annotate(state.enamadRel));
+  check('index.html: eNamad anchor click permitted by guard while window.open stays blocked',
+    state.enamadBlocked === false && state.enamadPopup === true,
+    annotate(JSON.stringify(state)));
 
   const violations = ctx.log.filter((entry) => cspViolation(entry.text));
   check('index.html: no CSP violations at boot', violations.length === 0,
@@ -265,14 +303,25 @@ await phase('aop-entry', async (page, ctx) => {
   }
   const ready = await page.waitForFunction(() => !!document.getElementById('btnStart'), { timeout: 25000 })
     .then(() => true).catch(() => false);
-  const state = await page.evaluate(() => ({
-    guard: typeof window.AOPSecurity === 'object',
-    csp: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'),
-    hasStart: !!document.getElementById('btnStart'),
-  }));
+  const state = await page.evaluate(() => {
+    const seal = document.querySelector('.aop-enamad-box > a');
+    return {
+      guard: typeof window.AOPSecurity === 'object',
+      csp: !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'),
+      hasStart: !!document.getElementById('btnStart'),
+      enamadHref: seal ? seal.getAttribute('href') : '',
+      enamadRef: seal ? seal.getAttribute('referrerpolicy') : '',
+      enamadRel: seal ? (seal.getAttribute('rel') || '') : '',
+    };
+  });
   check('aop-entry.html: guard installed', state.guard === true, annotate(JSON.stringify(state)));
   check('aop-entry.html: CSP meta present', state.csp === true);
   check('aop-entry.html: onboarding still renders', ready === true && state.hasStart === true,
+    annotate(JSON.stringify(state)));
+  check('aop-entry.html: official eNamad link present without noreferrer',
+    state.enamadHref === 'https://trustseal.enamad.ir/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY' &&
+    state.enamadRef === 'origin' &&
+    /\bnoopener\b/.test(state.enamadRel) && !/\bnoreferrer\b/.test(state.enamadRel),
     annotate(JSON.stringify(state)));
   const violations = ctx.log.filter((entry) => cspViolation(entry.text));
   check('aop-entry.html: no CSP violations', violations.length === 0,

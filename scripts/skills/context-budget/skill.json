@@ -1,0 +1,29 @@
+{
+  "name": "context-budget",
+  "title": "بودجهٔ Context و کپسول شواهد",
+  "description": "خروجی‌های بلند یا تکراری را به کپسول فشرده با بازیابی کامل تبدیل می‌کند: خط‌های شکست عیناً حفظ می‌شوند، اصل خروجی در .skills/capsules/ بایگانی می‌شود و با sha قابل بازیابی است. آمار بایتِ اندازه‌گیری‌شده؛ بدون ادعای توکن مدل.",
+  "version": 1,
+  "entry": "run.mjs",
+  "accepts": [
+    "--compress <file|->",
+    "--max-chars <n>",
+    "--stats <file|->",
+    "--retrieve <sha>",
+    "--lines A-B",
+    "--json"
+  ],
+  "needs": [],
+  "category": "productivity",
+  "triggers": [
+    "context",
+    "logs",
+    "compress",
+    "output",
+    "متن",
+    "خروجی",
+    "خلاصه"
+  ],
+  "risk": "low",
+  "context_cost": 160,
+  "enabled": true
+}

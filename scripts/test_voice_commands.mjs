@@ -34,7 +34,7 @@ console.log('local conversational phrasing and safety: OK');
 for(const separator of ['سپس','بعد','بعدش'])assert.deepEqual(parseVoiceCommand('برو به سلامت '+separator+' ثبت خوراک را بزن'),{type:'navigate-target',route:'health',target:'ثبت خوراک را بزن'});
 assert.deepEqual(parseVoiceCommand('برو به جعبه جادویی'),{type:'route',route:'magicbox'});
 for(const phrase of ['برو به سلامت سپس ثبت کن و تایید کن','برو به سلامت سپس تایید فرمان','برو به سلامت سپس ثبت خوراک سپس حذف','حذف کن سپس تایید کن'])assert.equal(parseVoiceCommand(phrase),null);
-for(const phrase of ['آینده نگری','آینده‌نگری','برو به آینده نگری','لطفا بخش آینده نگری رو باز کن'])assert.deepEqual(parseVoiceCommand(phrase),{type:'subroute',route:'magicbox',view:'region'});
-assert.equal(parseVoiceCommand('آینده نگری را حذف کن'),null);
+for(const phrase of ['مینی اکسل','مینی‌اکسل','برو به مینی اکسل','لطفا بخش مینی اکسل رو باز کن'])assert.deepEqual(parseVoiceCommand(phrase),{type:'subroute',route:'magicbox',view:'region'});
+assert.equal(parseVoiceCommand('مینی اکسل را حذف کن'),null);
 
 for(const phrase of ['ماموریت‌ها','مأموریت‌ها','ماموریت ها'])assert.deepEqual(parseVoiceCommand(phrase),{type:'route',route:'quests'});

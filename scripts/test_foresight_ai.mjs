@@ -18,11 +18,21 @@ let puppeteer = null;
 const tryImport = async (spec) => { try { const m = await import(spec); return m.default || m; } catch { return null; } };
 puppeteer = await tryImport('puppeteer');
 if (!puppeteer) { try { const { createRequire } = await import('node:module'); puppeteer = createRequire('/tmp/package.json')('puppeteer'); } catch { puppeteer = null; } }
-if (!puppeteer) { console.log('magicbox route: SKIPPED (puppeteer not installed)'); process.exit(0); }
+if (!puppeteer) { console.log('foresight AI: SKIPPED (puppeteer not installed)'); process.exit(0); }
 
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/api/v1/auth/csrf/') {
+      const csrf = 'a'.repeat(64);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': 'csrftoken=' + csrf + '; Path=/; SameSite=Lax',
+      });
+      res.end(JSON.stringify({ csrf }));
+      return;
+    }
     let rel = decodeURIComponent(url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     const abs = normalize(join(ROOT, rel));
@@ -39,7 +49,7 @@ const launchOpts = { headless: 'shell', args: ['--no-sandbox', '--disable-dev-sh
 if (process.env.CHROME_PATH) launchOpts.executablePath = process.env.CHROME_PATH;
 let browser;
 try { browser = await puppeteer.launch(launchOpts); }
-catch (err) { console.log('magicbox route: SKIPPED (browser could not launch)'); server.close(); process.exit(0); }
+catch (err) { console.log('foresight AI: SKIPPED (browser could not launch)'); server.close(); process.exit(0); }
 
 const page = await browser.newPage();
 await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
@@ -83,7 +93,7 @@ const entered = await page.evaluate(() => {
 await new Promise((r) => setTimeout(r, 1500));
 
 const board = await page.evaluate(() => {
-  const main = document.querySelector('main#aop-main');
+  const main = document.querySelector('main#aop-main-content') || document.querySelector('#aop-main main');
   const layer = document.querySelector('.aop-magic-layer');
   const cells = document.querySelectorAll('.aop-magic-cell');
   const route = document.querySelector('.aop-route-magicbox');
@@ -150,6 +160,25 @@ try {
   const submit=()=>page.evaluate(()=>document.querySelector('.aop-fs-request').requestSubmit());
   const idle=()=>page.waitForFunction(()=>document.querySelector('.aop-fs-request').getAttribute('aria-busy')==='false');
   if(await page.$('.aop-fs-selection,.aop-fs-scope,.aop-fs-composer-options'))throw new Error('Removed UI remains');
+  // فاز ۱ — بدون کلید: محصول باید پیش از هر درخواست شبکه‌ای مسدود کند (قرارداد NO_KEY).
+  await input('#aop-fs-instruction','فقط A2 را پر کن');await submit();
+  await page.waitForFunction(()=>document.querySelector('.aop-magic-error')?.textContent.includes('در دسترس نیست'),{timeout:10000});
+  await idle();
+  if(calls!==0)throw new Error(`AI request fired without a key: ${calls}`);
+  // فاز ۲ — کلید تستی فقط در sessionStorage همین صفحه تا mock درخواست را ببیند؛
+  // پیش‌نیاز شرط NO_KEY است، نه تضعیف تست (بدون آن فاز ۱ بالا شکست می‌خورد).
+  // توجه: aiReady در لحظهٔ mount ارزیابی می‌شود؛ کلید باید پیش از mount بعدی بنشیند → reload.
+  await page.evaluate(()=>sessionStorage.setItem('aop.coarena.key.v2','test-key'));
+  await page.reload({waitUntil:'networkidle2',timeout:45000}).catch(()=>{});
+  await new Promise(r=>setTimeout(r,800));
+  // The static test server has no /health endpoint; enable the same-origin proxy explicitly.
+  await page.evaluate(()=>window.AOPSync?.configure({backend:false,aiProxy:true}));
+  await dismissOverlays();
+  await page.evaluate(()=>{if(window.AOP&&typeof window.AOP.go==='function')window.AOP.go('magicbox');else location.hash='#/magicbox';});
+  await new Promise(r=>setTimeout(r,1500));
+  await page.evaluate(()=>document.querySelector('.aop-magic-cell.is-open')?.click());
+  await page.waitForSelector('.aop-fs-page',{timeout:10000});
+  await page.evaluate(()=>document.querySelector('.vc-consent-dismiss')?.click());
   await input('#aop-fs-instruction','فقط A2 را پر کن');await submit();
   await page.waitForFunction(()=>document.querySelector('[data-ref="A2"] textarea').value==='برنامه A2');await idle();
   if(await page.$eval('[data-ref="A1"] textarea',el=>el.value)!=='')throw new Error('Unrequested cell changed');

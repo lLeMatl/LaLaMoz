@@ -17,5 +17,5 @@ export async function releaseFixture(source,{storage=new Map(),clock={now:100000
   setTimeout:(f,ms)=>{timeouts.push({f,ms});return timeouts.length;},clearTimeout(){},setInterval:(f,ms)=>{intervals.push({f,ms});},
   fetch:async(url,options)=>{requests.push({url,cache:options.cache});if(delay)await settle();if(failures)throw Error('offline');return {ok:true,json:async()=>({version:responseVersion})};}};
  vm.runInNewContext(source,context);await settle();
- return {clock,events,intervals,requests,replacements,timeouts,doc,storage,context,setVersion:v=>{responseVersion=v;},setFailure:v=>{failures=v;},async event(n,arg){events[n]?.(arg);await settle();},async poll(){intervals.find(x=>x.ms===60000).f();await settle();}};
+ return {clock,events,intervals,requests,replacements,timeouts,doc,storage,context,setVersion:v=>{responseVersion=v;},setFailure:v=>{failures=v;},async event(n,arg){events[n]?.(arg);await settle();},async poll(ms=30000){const list=intervals.filter(x=>x.ms===ms);if(!list.length)throw Error('no '+ms+'ms interval');list.forEach(x=>x.f());await settle();}};
 }

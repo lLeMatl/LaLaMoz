@@ -211,6 +211,46 @@ check('a click on an off-origin link is cancelled before it navigates', () => {
   assert.equal(ok.defaultPrevented, false, 'internal navigation must survive');
 });
 
+check('pinned eNamad trust-seal link is allowed without noreferrer, while spoofed URLs/popups/forms stay blocked', () => {
+  const ENAMAD_URL = 'https://trustseal.enamad.ir/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY';
+  const seal = makeNode('A', { href: ENAMAD_URL, target: '_blank', referrerpolicy: 'origin' });
+  const ev = { type: 'click', target: seal, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  doc.__fire('click', ev);
+  assert.equal(ev.defaultPrevented, false, 'direct click on pinned eNamad anchor must be permitted');
+  const relTokens = String(seal.getAttribute('rel') || '').split(/\s+/).filter(Boolean);
+  assert.ok(relTokens.includes('noopener'), 'eNamad anchor must still receive rel=noopener');
+  assert.ok(!relTokens.includes('noreferrer'), 'eNamad anchor must NOT receive rel=noreferrer (breaks referrerpolicy=origin)');
+
+  /* Without referrerpolicy=origin, even the exact URL gets hardened with noreferrer. */
+  const noRef = makeNode('A', { href: ENAMAD_URL, target: '_blank' });
+  doc.__fire('click', { type: 'click', target: noRef, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } });
+  assert.equal(noRef.getAttribute('rel'), 'noopener noreferrer');
+
+  /* Other paths/codes on trustseal.enamad.ir and lookalike hosts stay blocked. */
+  for (const bad of [
+    'https://trustseal.enamad.ir/?id=9122725&Code=WRONG',
+    'https://trustseal.enamad.ir/?id=9999999&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY',
+    'https://trustseal.enamad.ir/logo.aspx?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY',
+    'https://trustseal.enamad.ir.evil.example/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY',
+    'http://trustseal.enamad.ir/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY',
+  ]) {
+    assert.equal(api.classifyNavigation(bad, { link: true }).allow, false, bad + ' must stay blocked');
+  }
+
+  /* window.open() and <form action> remain blocked even for the exact eNamad URL. */
+  assert.equal(api.classifyNavigation(ENAMAD_URL, {}).allow, false, 'non-link navigation must stay blocked');
+  assert.equal(api.classifyPopup(ENAMAD_URL, { trustedGesture: true }).allow, false, 'popup to eNamad must stay blocked');
+  const form = makeNode('FORM', { action: ENAMAD_URL, method: 'post' });
+  const fev = { type: 'submit', target: form, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  doc.__fire('submit', fev);
+  assert.equal(fev.defaultPrevented, true, 'form submission to eNamad must stay blocked');
+  assert.equal(api.report().policy.popupOrigins.length, 0);
+  assert.equal(api.report().policy.scriptOrigins.length, 0);
+  assert.equal(api.report().policy.frameOrigins.length, 0);
+  assert.equal(api.report().policy.trustedExternalLinks.length, 1);
+  assert.equal(api.report().policy.trustedExternalLinks[0], ENAMAD_URL);
+});
+
 check('an off-origin form action is cancelled', () => {
   const form = makeNode('FORM', { action: 'https://evil.example/collect', method: 'post' });
   const ev = { type: 'submit', target: form, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };

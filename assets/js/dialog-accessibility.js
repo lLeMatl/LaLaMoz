@@ -60,7 +60,6 @@
   }
 
   function closeDialog(dialog) {
-    if (dialog.classList.contains('aop-start-choice')) return false;
     var closeButton = dialog.querySelector('.aop-help-close, .aop-menu-close, button[aria-label="بستن"], button[aria-label="بستن راهنما"]');
     if (closeButton) {
       closeButton.click();

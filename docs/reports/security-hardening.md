@@ -58,6 +58,7 @@ Vendored libraries were reviewed as untrusted code:
 | --- | --- | --- | --- |
 | `https://coarena.ai/api/v1` | `app.js` (`AIBase`) | existing AI gateway for chat/consult features | **yes** — allowed by CSP `connect-src` (path-scoped) |
 | `https://translate.google.com`, `https://translate.googleapis.com` | `aop-workout.js` (`speakCloud`) | existing cloud-TTS *fallback* when device speech fails | **yes** — allowed by CSP `media-src` + `connect-src` |
+| `https://trustseal.enamad.ir` | `index.html`, `aop-entry.html`, `security-guard.js` | official eNamad (اینماد) dynamic trust-seal logo (`id=9122725`) and pinned verification link (direct user anchor click only; `rel="noopener"` without `noreferrer` so `referrerpolicy="origin"` delivers `Referer` to `trustseal.enamad.ir`) | **yes** — allowed by CSP `img-src` (`logo.aspx`); `window.open` / `<form>` / other URLs stay blocked |
 | `github.com`, `react.dev`, `tailwindcss.com`, `www.w3.org` | comments, warning strings, namespaces | documentation only | no |
 
 No other origin appears in any shipped file. Anything else is refused by CSP and by the guard.
@@ -71,7 +72,7 @@ No other origin appears in any shipped file. Anything else is refused by CSP and
 | 1 | No Content-Security-Policy at all — any injected tag, remote script or framing was allowed | High | no CSP meta, no header config | **Fixed** (§4.1) |
 | 2 | No runtime defence against pop-ups/off-origin navigation: `window.open`, injected `<a href>` or `<meta refresh>` were unrestricted | High | `window.open` not wrapped anywhere | **Fixed** (§4.2) |
 | 3 | Two `target="_blank"` doc links shipped `rel="noopener"` but not `noreferrer` (referrer leak) | Low | `voice-control.js:53` | **Fixed** (§4.3) |
-| 4 | Hard-coded AI API key inside `assets/js/app.js` (`GetAiKey()` default) — public on Pages | **Critical** | key literal in bundle; already flagged in `README.md` | **Not fixed — out of scope** (would change the AI business logic and requires rotating the credential). See §7 |
+| 4 | Hard-coded AI API key inside `assets/js/app.js` (`GetAiKey()` default) — public on Pages | **Critical** | historical finding; current `GetAiKey()` reads an optional per-session value from `sessionStorage` and contains no embedded service key | **Verified absent in current source**; keep service credentials server-side in `AI_UPSTREAM_KEY` / `AI_UPSTREAM_KEYS`. Rotate any credential exposed by older releases. See §7 |
 | 5 | Cloud TTS sends workout text to `translate.google.com` | Medium (privacy) | `aop-workout.js` `speakCloud()` | **Kept as an existing feature**, allowlisted, documented (§5, §7) |
 | 6 | Android guidance builds an `intent://…` URL — hands navigation to the Chrome app | Low | `browser-guidance.js:25` | **Kept**, now constrained by the guard to this host + same-origin fallback (§4.2) |
 | 7 | `index-25-1.html` (legacy monolithic page) is checked in | Low | `index-25-1.html` | **Untouched** (hard constraint); excluded from the deploy step, so it is never published |
@@ -310,3 +311,16 @@ guard is JavaScript, not a browser-enforced boundary. What *is* claimed — and 
 audit, the unit tests and the diffs — is that the shipped pages no longer contain any mechanism
 that opens advertisements, pop-ups, pop-unders, extra tabs, or external pages without a deliberate
 user action, and that the checks which prove it now run on every push.
+
+## استثنای پخش زندهٔ بازی (۲۰۲۶-۱۲-۰۶)
+
+`security-guard.js` به‌صورت پیش‌فرض هر `<iframe>` تزریقی را حذف می‌کند. برای پخش زندهٔ
+بازیِ لالاموز کروسیدر در بخش QUICK ACCESS، یک استثنای **باریک و سه‌شرطی** اضافه شد:
+
+1. عنصر باید کلاس `aop-qa-live-frame` داشته باشد (نشانه‌گذاری فقط توسط کد اول‌طرف),
+2. `src`/`data-src` باید دقیقاً `./game/index.html` (با query اختیاری) باشد — هم‌مبدأ و مسیر ثابت،
+3. `tag === 'iframe'` — بقیهٔ تگ‌های خطرناک (`object/embed/applet/portal/frame/...`) بدون استثنا حذف می‌شوند.
+
+CSP سایت هم `frame-src 'self'` شد (قبلاً `'none'`) — فقط قاب‌های هم‌مبدأ مجاز. هر iframe
+دیگری همچنان در همان لحظهٔ تزریق حذف و در `aop:security-block` با `embedded-content` ثبت
+می‌شود (تست‌های `test_security_guard.js` و `test_security_browser.mjs` بدون تغییر سبز می‌مانند).

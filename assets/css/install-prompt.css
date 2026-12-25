@@ -1,0 +1,371 @@
+/* LaLaMoz — کارت نصب برنامه (PWA)
+ * ------------------------------------------------------------------
+ * تنها منبع استایلِ `install-prompt.js`. روی **هر دو** صفحه بارگذاری می‌شود
+ * (index.html و aop-entry.html)؛ قبلاً این استایل‌ها فقط داخل app.css بودند و
+ * کارت در آنبوردینگ کاملاً بی‌استایل و زشت دیده می‌شد.
+ *
+ * قواعد: RTL، هیچ متن زیر ۱۲px، هیچ هدف لمسی زیر ۴۴px، بدون اسکرول افقی تا ۳۲۰px،
+ * احترام به prefers-reduced-motion. رنگ‌ها عمداً صریح‌اند تا به توکن‌های صفحه
+ * وابسته نباشند (صفحهٔ ورود توکن‌های خودش را دارد).
+ */
+
+.aop-install-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(100% - 24px, 372px);
+  max-height: calc(100dvh - 24px);
+  padding: 18px 18px 16px;
+  border: 1px solid var(--t-line);
+  background: linear-gradient(180deg, var(--t-s3) 0%, var(--t-s2) 100%);
+  color: var(--t-ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.9;
+  text-align: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  /* همان گوشهٔ بریدهٔ کارت‌های خود برنامه — یک هویت، بدون سایهٔ اضافه */
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+
+.aop-install-dialog::backdrop {
+  background: rgba(var(--t-s0-rgb), 0.78);
+  backdrop-filter: blur(2px);
+}
+
+.aop-install-dialog * {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ── سر کارت: آیکون برنامه، عنوان، بستن ── */
+.aop-install-top {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.aop-install-appicon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  border: 1px solid var(--t-line);
+  background: var(--t-s2);
+  object-fit: cover;
+}
+
+.aop-install-eyebrow {
+  display: block;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--accent);
+}
+
+.aop-install-dialog h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.aop-install-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--t-line);
+  border-radius: 10px;
+  background: var(--t-s2);
+  color: var(--accent);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.aop-install-close svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.aop-install-close:hover {
+  border-color: var(--t-line2);
+  color: var(--t-ink);
+}
+
+/* ── متن و اقدام‌ها ── */
+.aop-install-dialog button:not([data-install]):not([data-later]):not(.aop-install-never) {
+  font-weight: 700;
+}
+
+.aop-install-dialog p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.95;
+  color: var(--accent);
+}
+
+.aop-install-actions {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.aop-install-dialog button {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--t-line);
+  border-radius: 10px;
+  background: var(--t-s3);
+  color: var(--t-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* فوکوس فقط برای حرکت با کیبورد؛ فوکوسِ اولیهٔ مودالِ خودکار، قاب نئونی روی
+   دکمه نمی‌کشد (قبلاً «باشه» با قاب آبی روشن، شبیه اقدام اصلی دیده می‌شد). */
+.aop-install-dialog button:focus {
+  outline: none;
+}
+
+.aop-install-dialog button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.aop-install-dialog [data-install] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--t-s4) 0%, var(--t-s3) 100%);
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.aop-install-dialog [data-install] svg {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.aop-install-dialog [data-install]:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, var(--t-s4) 0%, var(--t-s4) 100%);
+}
+
+.aop-install-dialog [data-install][disabled] {
+  border-color: var(--t-line);
+  background: var(--t-s3);
+  color: var(--t-ink);
+  cursor: default;
+}
+
+/* بدون رویداد نصب مرورگر، دکمهٔ نصبِ بی‌اثر اصلاً نمایش داده نمی‌شود. */
+.aop-install-dialog[data-ready="0"] [data-install] {
+  display: none;
+}
+
+.aop-install-later {
+  background: transparent;
+  border-color: var(--t-line);
+  color: var(--t-ink);
+  font-weight: 600;
+}
+
+.aop-install-later:hover {
+  border-color: var(--t-line2);
+  color: var(--accent);
+}
+
+/* ── راهنمای مرورگر (details): باز و خوانا، فقط وقتی نصب یک‌کلیکی ممکن نیست ── */
+.aop-install-help {
+  margin: 0 0 12px;
+  border: 1px solid var(--t-line);
+  border-radius: 10px;
+  background: var(--t-s2);
+  padding: 0 12px;
+}
+
+.aop-install-help[hidden] {
+  display: none;
+}
+
+.aop-install-help summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  list-style: none;
+}
+
+.aop-install-help summary::-webkit-details-marker {
+  display: none;
+}
+
+.aop-install-help ol {
+  counter-reset: aop-install-step;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.95;
+  color: var(--accent);
+}
+
+.aop-install-help li {
+  position: relative;
+  counter-increment: aop-install-step;
+  margin: 0 0 6px;
+  padding-inline-start: 26px;
+}
+
+/* شمارهٔ گام با ارقام فارسی و در سمت شروعِ متن */
+.aop-install-help li::before {
+  content: counter(aop-install-step, persian);
+  position: absolute;
+  inset-inline-start: 0;
+  top: 2px;
+  display: grid;
+  width: 19px;
+  height: 19px;
+  place-items: center;
+  border: 1px solid var(--t-line);
+  border-radius: 50%;
+  background: var(--t-s3);
+  color: var(--accent);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.aop-install-help .aop-install-help-note {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--t-mute);
+}
+
+/* ── پانویس ── */
+.aop-install-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--t-mute);
+}
+
+.aop-install-never {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--t-mute);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.aop-install-never[hidden] {
+  display: none;
+}
+
+.aop-install-revoke {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--t-line);
+  border-radius: 10px;
+  background: var(--t-s2);
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.aop-install-revoke[hidden] {
+  display: none;
+}
+
+/* ── صفحه‌های کوچک/کوتاه ── */
+/* گوشی‌های باریک (≤۳۳۰px): آیکون و عنوان کوچک‌تر تا عنوان در دو خط بماند. */
+@media (max-width: 330px) {
+  .aop-install-dialog {
+    padding: 14px;
+  }
+
+  .aop-install-top {
+    grid-template-columns: 36px minmax(0, 1fr) 40px;
+    gap: 8px;
+  }
+
+  .aop-install-appicon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+
+  .aop-install-close {
+    width: 40px;
+    height: 40px;
+  }
+
+  .aop-install-dialog h2 {
+    font-size: 16px;
+  }
+}
+
+@media (max-height: 640px) {
+  .aop-install-dialog {
+    padding: 14px;
+    line-height: 1.8;
+  }
+
+  .aop-install-dialog h2 {
+    font-size: 17px;
+  }
+
+  .aop-install-top {
+    margin-bottom: 8px;
+  }
+
+  .aop-install-dialog button:not([data-install]):not([data-later]):not(.aop-install-never) {
+  font-weight: 700;
+}
+
+.aop-install-dialog p {
+    margin-bottom: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aop-install-dialog {
+    transition: none;
+    scroll-behavior: auto;
+  }
+}

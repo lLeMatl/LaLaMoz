@@ -1,0 +1,37 @@
+{
+  "mode": "real",
+  "brain": "VERIFIER(github-actions) → dev-agents.yml",
+  "rounds": 2,
+  "agents_active": [
+    "architecture",
+    "frontend",
+    "backend",
+    "ai_chat",
+    "database",
+    "ui_ux",
+    "performance",
+    "security",
+    "qa"
+  ],
+  "round1": {
+    "tasks": 10,
+    "review": 0,
+    "blocked": 1,
+    "failed": 8,
+    "messages": 23,
+    "artifacts": 16,
+    "note": "پیکربندی اولیه؛ باگ‌های پل (هم‌زمانی/تشخیص run) پیدا شد"
+  },
+  "round2": {
+    "tasks": 10,
+    "review": 3,
+    "blocked": 3,
+    "failed": 0,
+    "note": "تا اتمام سهمیهٔ روزانهٔ مغز بالادست ادامه یافت (HTTP 429: Today's free usage is used up)"
+  },
+  "limits": [
+    "سندباکس به providerها دسترسی شبکه ندارد",
+    "سقف هم‌زمانی بالادست ۲ درخواست",
+    "سهمیهٔ روزانهٔ مغز در پایان کار تمام شد"
+  ]
+}

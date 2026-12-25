@@ -44,23 +44,21 @@ const u1 = `ui_alice_${suffix}`;
 const u2 = `ui_bob_${suffix}`;
 const PW = 'Ui-S3cure-pass!';
 
-async function registerViaUI(page, username) {
+/* سیاست محصول: هیچ مودال ورود/ثبت‌نامی نیست. حساب از مسیر API ساخته می‌شود و
+   «ثبت‌نام» برای کاربر همان آنبوردینگ است. بعد از آن، کوکی نشست همان مرورگر را
+   همگام می‌کند (account-sync.js) بدون هیچ UI حساب. */
+async function bootstrapSession(page, username) {
   await page.goto(BASE + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-  const gateUp = await waitFor(page, () => {
-    const g = document.getElementById('aop-auth-gate');
-    return g && !g.hidden;
-  });
-  if (!gateUp) throw new Error('auth gate did not appear');
-  await page.click('#aop-tab-register');
-  await page.type('#aop-form-register input[name="username"]', username);
-  await page.type('#aop-form-register input[name="display_name"]', 'کاربر مرورگر');
-  await page.type('#aop-form-register input[name="password"]', PW);
-  await page.click('#aop-form-register button[type="submit"]');
-  const ok = await waitFor(page, () => {
-    const g = document.getElementById('aop-auth-gate');
-    const chip = document.getElementById('aop-account-chip');
-    return g && g.hidden && chip && !chip.hidden;
-  });
+  const ok = await page.evaluate(async (u) => {
+    const csrf = await (await fetch('/api/v1/auth/csrf/', { credentials: 'same-origin' })).json();
+    const res = await fetch('/api/v1/auth/register/', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf.csrf },
+      body: JSON.stringify({ username: u, password: 'Ui-S3cure-pass!', display_name: 'کاربر مرورگر' }),
+    });
+    return res.status === 201;
+  }, username);
   return ok;
 }
 
@@ -71,12 +69,29 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
 
-  console.log('── ثبت‌نام از دروازهٔ UI ──');
-  check('gate appeared on entry page', await registerViaUI(page, u1));
-  check('landed on onboarding (entry)', page.url().includes('aop-entry.html'), page.url());
-  await page.screenshot({ path: `${SHOTS}/auth-gate-mobile.png` });
-  const syncActive = await waitFor(page, () => window.AOPSync && window.AOPSync.status().active);
-  check('sync active after register', syncActive);
+  console.log('── نشست (بدون هیچ مودال ورود/ثبت‌نام) ──');
+  check('session created via API', await bootstrapSession(page, u1));
+  const noAuthUI = await page.evaluate(() =>
+    !document.getElementById('aop-auth-gate') &&
+    !document.getElementById('aop-account-chip') &&
+    !document.getElementById('aop-account-panel'));
+  check('no login/register/account UI exists in the DOM', noAuthUI);
+  await page.goto(BASE + '/aop-entry.html', { waitUntil: 'domcontentloaded', timeout: 45000 });
+  const onboardingUp = await waitFor(page, () => !!document.getElementById('btnStart') || document.body.textContent.includes('سیستم شخصی'));
+  check('onboarding shows directly (no gate on top)', onboardingUp, page.url());
+  await page.screenshot({ path: `${SHOTS}/onboarding-mobile.png` });
+  await page.evaluate(() => {
+    localStorage.setItem('aop.state.v1', JSON.stringify({
+      v: 1,
+      profile: { name: 'کاربر مرورگر', focus: 'تست' },
+      settings: { onboarded: true },
+      quests: [], chat: [],
+    }));
+    location.replace('./index.html');
+  });
+  await page.waitForFunction(() => /index\.html$|\/$/.test(location.pathname), { timeout: 45000 }).catch(() => {});
+  const syncActive = await waitFor(page, () => window.AOPSync && window.AOPSync.status().active, 20000);
+  check('sync active for the existing session', syncActive);
 
   console.log('── نوشتن داده → push خودکار به سرور ──');
   await page.evaluate(() => {
@@ -106,33 +121,18 @@ try {
   check('state hydrated from server after reload', hydrated);
   await page.screenshot({ path: `${SHOTS}/app-desktop.png` });
 
-  console.log('── خروج → پاک‌سازی محلی → ورود مجدد → بازیابی ──');
-  page.on('dialog', (d) => d.accept());
-  await page.click('#aop-account-chip');
-  await waitFor(page, () => !document.getElementById('aop-account-panel').hidden);
-  await page.click('#aop-logout');
-  const gateBack = await waitFor(page, () => {
-    const g = document.getElementById('aop-auth-gate');
-    return g && !g.hidden;
-  });
-  check('gate returned after logout', gateBack);
-  const cleared = await page.evaluate(() => localStorage.getItem('aop.state.v1') === null);
-  check('local state cleared on logout (privacy)', cleared);
-  await page.type('#aop-form-login input[name="username"]', u1);
-  await page.type('#aop-form-login input[name="password"]', PW);
-  await page.click('#aop-form-login button[type="submit"]');
+  console.log('── نشست تازه: داده از سرور برمی‌گردد ──');
+  await page.evaluate(() => localStorage.removeItem('aop.state.v1'));
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 });
   const restored = await waitFor(page, () => {
-    try {
-      const chip = document.getElementById('aop-account-chip');
-      return chip && !chip.hidden && JSON.parse(localStorage.getItem('aop.state.v1')).profile.name === 'کاربر مرورگر';
-    } catch { return false; }
+    try { return JSON.parse(localStorage.getItem('aop.state.v1')).profile.name === 'کاربر مرورگر'; } catch { return false; }
   }, 25000);
-  check('login restored server data', restored);
+  check('server data restored after a fresh session', restored);
 
   console.log('── کاربر دوم: جداسازی کامل ──');
   const ctx2 = await browser.createBrowserContext();
   const page2 = await ctx2.newPage();
-  check('second user registered via UI', await registerViaUI(page2, u2));
+  check('second user session created via API', await bootstrapSession(page2, u2));
   const bobState = await page2.evaluate(async () => (await fetch('/api/v1/state/', { credentials: 'same-origin' })).json());
   check('second user has empty state', bobState.data === null || Object.keys(bobState.data).length === 0);
   const bobQuests = await page2.evaluate(async () => (await fetch('/api/v1/quests/', { credentials: 'same-origin' })).json());

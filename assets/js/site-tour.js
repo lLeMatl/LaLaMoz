@@ -12,8 +12,8 @@
     ['workout', 'ورزش با وزن بدن', 'برنامه‌ها را با بخش بدن و سطح فیلتر کن. پیش‌نمایش را ببین و برنامهٔ مناسب خودت را انتخاب کن. ورود به این صفحه از کارت TRAINING PLAN در سلامت است.'],
     ['inventory', 'انبار و آمار', 'با این زبانه‌ها بین دارایی‌ها و آمار پیشرفت جابه‌جا شو؛ بدون تغییر اطلاعات ذخیره‌شده.'],
     ['ai', 'چت؛ درخواست تا اجرا', 'در این کادر طبیعی بنویس: «برای امروز دو مأموریت بساز». نتیجه را بررسی کن؛ کار حساس تأیید می‌خواهد.'],
-    ['magicbox', 'جعبهٔ جادویی', 'این خانهٔ باز، ورودی آینده‌نگری است. خانه‌هایی که قفل دارند هنوز در دسترس نیستند.'],
-    ['magicbox', 'آینده‌نگری و پرامپت جدول', 'اینجا بگو جدول چه بسازد؛ مثلاً «A2 تا A5 نام درس‌ها، B خالی». فرمول‌ها زنده محاسبه می‌شوند.'],
+    ['magicbox', 'جعبهٔ جادویی', 'این خانهٔ باز، ورودی مینی اکسل است. خانه‌هایی که قفل دارند هنوز در دسترس نیستند.'],
+    ['magicbox', 'مینی اکسل و پرامپت جدول', 'اینجا بگو جدول چه بسازد؛ مثلاً «A2 تا A5 نام درس‌ها، B خالی». فرمول‌ها زنده محاسبه می‌شوند.'],
     ['settings', 'ظاهر و تنظیمات', 'از این کنترل، نرمی گوشه‌ها را انتخاب کن. تغییر فوراً اعمال و در همین مرورگر ذخیره می‌شود.'],
     ['settings', 'پشتیبان و ادامهٔ راه', 'با این کارت، فایل پشتیبان بگیر. پیش از تعویض دستگاه یا پاک‌کردن داده‌های مرورگر، آن را ذخیره کن.']
   ];
@@ -25,15 +25,69 @@
   ];
   let eligible = false, seen = false, active = false, timer, cleanup;
   try { seen = localStorage.getItem(key) === 'seen'; } catch (_) {}
+  /* #aop-fullscreen-gate یک بار که ساخته شود در DOM می‌ماند و بسته‌شدنش با
+     حذفِ کلاسِ is-open است (fullscreen-gate.js:113 — attribute‌ی hidden هیچ‌وقت
+     روی آن تنظیم نمی‌شود؛ start-choice.css:58/62 با display:none/flex کار می‌کند).
+     پس «:not([hidden])» همیشه true بود: کاربری که «ادامه بدون تمام‌صفحه» را زد،
+     دیگر هرگز پرسش راهنما را نمی‌دید — و test_site_tour روی ۲۰ ثانیه می‌مرد.
+     نشانهٔ درست همان .is-open است (هم‌راستا با آنچه install-prompt.js با
+     getClientRects() می‌سنجد). شرطِ aop-fullscreen-required بالارای همان hide()
+     پاک می‌شود، پس دست‌نخورده ماند. */
   function blocked() {
+    /* هر چیزی که «یک لایه باز است» حساب می‌شود: گیت تمام‌صفحه، مودال‌های React،
+       بنر نصب، پرسش رضایت صدا و خود تور. بدون این شرط، پرسش راهنما می‌توانست روی
+       گیت تمام‌صفحه بنشیند — همان «دو مودال پشت‌سرهم» که گزارش QA گرفته بود. */
     return document.hidden || !document.querySelector('main') ||
+      document.documentElement.classList.contains('aop-fullscreen-required') ||
+      !!document.querySelector('#aop-fullscreen-gate.is-open,.aop-tour-ask,.aop-site-tour,.aop-install-dialog[open],.vc-consent-layer:not([hidden])') ||
       [...document.querySelectorAll('[role="dialog"],.aop-quest-reward,.aop-menu-layer')].some(el => el.getBoundingClientRect().width && getComputedStyle(el).visibility !== 'hidden') ||
       document.body.innerText.includes('SYSTEM BOOT') ||
       /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
   }
+  /* بند ۲ گزارش QA: تور نباید خودش باز شود. اول یک پرسش کوچک می‌آید
+     («راهنمای کوتاه را ببینم؟») و فقط اگر کاربر «بله» را زد، تور شروع می‌شود.
+     یک بار «نه» = دیگر پرسیده نمی‌شود (کلید seen). */
+  var askKey = key + '.asked';
+  function askedAlready() { try { return localStorage.getItem(askKey) === 'yes'; } catch (_) { return false; } }
+  function markAsked() { try { localStorage.setItem(askKey, 'yes'); } catch (_) {} }
   function schedule() {
     if (seen || active || !eligible || timer) return;
-    timer = setTimeout(() => { timer = null; if (blocked()) schedule(); else start(); }, 1600);
+    timer = setTimeout(() => {
+      timer = null;
+      if (blocked()) { schedule(); return; }
+      if (askedAlready()) { start(); return; }   // پاسخ قبلی «بله» بود
+      ask();
+    }, 1600);
+  }
+  var asker = null;
+  function ask() {
+    if (asker || active || seen) return;
+    markAsked();
+    var layer = document.createElement('div');
+    layer.className = 'aop-tour-ask';
+    layer.setAttribute('role', 'dialog');
+    layer.setAttribute('aria-modal', 'false');
+    layer.setAttribute('aria-labelledby', 'aop-tour-ask-title');
+    layer.innerHTML = '<p id="aop-tour-ask-title" class="aop-tour-ask-text">راهنمای کوتاهی از بخش‌ها ببینیم؟ هر وقت خواستی می‌توانی رد کنی.</p>' +
+      '<div class="aop-tour-ask-actions">' +
+      '<button type="button" data-ask="yes">بله، نشانم بده</button>' +
+      '<button type="button" data-ask="no">نه، خودم می‌گردم</button>' +
+      '</div>';
+    document.body.appendChild(layer);
+    asker = layer;
+    function close(accept) {
+      if (asker) { asker.remove(); asker = null; }
+      try { localStorage.removeItem(askKey); } catch (_) {}
+      if (accept) { try { localStorage.setItem(askKey, 'yes'); } catch (_) {} start(); }
+      else { seen = true; try { localStorage.setItem(key, 'seen'); } catch (_) {} }
+    }
+    layer.querySelector('[data-ask="yes"]').addEventListener('click', function () { close(true); });
+    layer.querySelector('[data-ask="no"]').addEventListener('click', function () { close(false); });
+    layer.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(false); }
+    });
+    var yes = layer.querySelector('[data-ask="yes"]');
+    if (yes && yes.focus) { try { yes.focus({ preventScroll: true }); } catch (_) {} }
   }
   function start() {
     if (active) return;
@@ -67,6 +121,8 @@
       '[data-aop-page="goals"]', '[data-aop-page="health"]', '.aw-filters', '.aop-unified-tabs', '.aop-composer',
       '.aop-magic-cell.is-open', '.aop-fs-composer', '.aop-corner-settings', '@backup'
     ];
+    const FA='۰۱۲۳۴۵۶۷۸۹';
+    const toFa=n=>String(n).replace(/\d/g,d=>FA[+d]);
     let target = null, waiting = false, deadline = 0, readiness;
     function resolveTarget() {
       if (location.hash.replace(/^#\/?/, '') !== steps[step][0]) return null;
@@ -83,13 +139,14 @@
     groups.forEach((group,index)=>{
       const button=document.createElement('button');button.type='button';button.dataset.group=String(index);
       const title=document.createElement('strong');title.textContent=group.title;
-      const detail=document.createElement('span');detail.textContent=(group.end-group.start+1)+' مرحلهٔ کوتاه';
+      const detail=document.createElement('span');detail.textContent=toFa(group.end-group.start+1)+' مرحلهٔ کوتاه';
       button.append(title,detail);picker.appendChild(button);
     });
     function showMenu(){
       choosing=true;pointer.hidden=true;layer.classList.add('is-picker');waiting=false;target=null;clearInterval(readiness);targetObserver?.disconnect();ring.hidden=true;
       tip.dataset.mode='menu';tip.dataset.side='none';tip.dataset.step='menu';
-      tip.querySelector('.aop-site-tour-count').textContent='راهنمای تعاملی -';
+      /* در حالت انتخاب بخش، شمارنده معنا ندارد؛ متن باید کامل و بی‌جای‌نگهدار باشد. */
+      tip.querySelector('.aop-site-tour-count').textContent='راهنمای تعاملی';
       tip.querySelector('h2').textContent='از کجا شروع کنیم؟';
       tip.querySelector('.aop-site-tour-body').textContent='هر بخش ۳ تا ۴ مرحله دارد. بخش دلخواهت را انتخاب کن؛ هیچ اطلاعاتی تغییر نمی‌کند.';
       tip.querySelector('.aop-site-tour-status').textContent='';
@@ -196,7 +253,7 @@
       const kind=anchors[step].startsWith('[data-aop-page')?'صفحه':anchors[step]==='@stats'||anchors[step]==='@backup'?'کارت':'ابزار';
       tip.querySelector('.aop-site-tour-kind').textContent=kind;
       tip.dataset.kind=kind;
-      tip.querySelector('.aop-site-tour-count').textContent = `${groupForStep().title} · ${step-groupForStep().start+1} از ${groupForStep().end-groupForStep().start+1}`;
+      tip.querySelector('.aop-site-tour-count').textContent = `${groupForStep().title} · ${toFa(step-groupForStep().start+1)} از ${toFa(groupForStep().end-groupForStep().start+1)}`;
       tip.querySelector('progress').max=groupForStep().end-groupForStep().start+1;tip.querySelector('progress').value=step-groupForStep().start+1;
       tip.querySelector('h2').textContent = title; tip.querySelector('.aop-site-tour-body').textContent = body;
       tip.querySelector('.aop-site-tour-status').textContent='در حال پیدا کردن بخش…';

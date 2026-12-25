@@ -1,0 +1,370 @@
+/* =============================================================================
+   skeleton.css — Skeleton Loading (شبیه‌سازی محتوای در حال بارگذاری)
+   -----------------------------------------------------------------------------
+   PURPOSE
+   Every screen the app paints first shows a *skeleton of itself* — the same
+   blocks, at the same measured geometry — instead of an empty gutter. It runs
+   from the first byte of HTML until `app.js` mounts, and again for one short
+   beat on an in-app route change, and it is also the honest placeholder for
+   data-bound regions that have a pending fetch (auth check, backend pull,
+   lazy module chunks, weekly chart).
+
+   WHAT IT IS NOT
+   It is presentation only. No storage key, no state, no data is read or written;
+   the skeleton is a static child of #root that React replaces on mount (the same
+   contract as the boot card it replaces). Every skeleton is aria-hidden so a
+   screen reader never hears geometry, and the one live region
+   (`#aop-skel-live`) says «در حال بارگذاری…» once.
+
+   RULES IT KEEPS
+   • Tokens only (theme palette + spacing scale) — every APPEARANCE theme, light
+     or dark, recolours the skeleton with the rest of the shell.
+   • `prefers-reduced-motion` → the shimmer stops (a static tone remains).
+   • Geometry comes from measured renders (390×844, 1280×800), not from guesses.
+   • Never `overflow:hidden` on a real element, never a fake interactivity: the
+     skeleton blocks are inert (no focus target, no pointer target).
+   ========================================================================== */
+
+:root {
+  --skel-gap: 16px;
+  --skel-card-pad: 16px;
+  --skel-radius: 10px;
+  /* Measured against the dark shell: a block has to be visible at a glance
+     (it is the only thing on screen) without competing with real content. */
+  --skel-base: rgba(var(--t-line-rgb, 48, 65, 88), .42);
+  --skel-glow: rgba(var(--t-ink-rgb, 230, 241, 255), .16);
+  --skel-line: rgba(var(--t-line-rgb, 48, 65, 88), .85);
+  --skel-surface: rgba(var(--t-s2-rgb, 18, 28, 43), .72);
+  --skel-shimmer: 1.6s;
+}
+
+/* On a paper theme the dark tone is invisible; the ink tone reads on light.
+   Custom properties are inherited, so overriding them on <html> is enough. */
+html[data-theme="sage"],
+html[data-theme="dawn"] {
+  --skel-base: rgba(var(--t-line-rgb, 221, 229, 216), .9);
+  --skel-glow: rgba(var(--t-s0-rgb, 250, 250, 247), .95);
+}
+
+@keyframes aop-skel-sweep {
+  0%   { background-position: 150% 0; }
+  100% { background-position: -50% 0; }
+}
+
+/* One block token: every bar / chip / avatar is this. */
+.aop-sk {
+  display: block;
+  border-radius: 6px;
+  background-color: var(--skel-base);
+  background-image: linear-gradient(100deg,
+    transparent 20%,
+    var(--skel-glow) 42%,
+    transparent 64%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: aop-skel-sweep var(--skel-shimmer) ease-in-out infinite;
+  min-height: 10px;
+}
+
+.aop-sk--title { height: 22px; width: 62%; }
+.aop-sk--line { height: 12px; width: 100%; }
+.aop-sk--line.is-80 { width: 80%; }
+.aop-sk--line.is-60 { width: 60%; }
+.aop-sk--line.is-40 { width: 40%; }
+.aop-sk--chip { height: 34px; width: 100%; border-radius: 8px; }
+.aop-sk--btn { height: 44px; width: 100%; border-radius: 8px; }
+.aop-sk--icon { width: 34px; height: 34px; border-radius: 8px; flex: 0 0 auto; }
+.aop-sk--circle { width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto; }
+
+/* A card is the same frame the app uses, so the swap does not shift.
+   NOTE: the class is `.aop-skel-card` — the very same hook the runtime layer
+   (skeleton-loading.css/-.js) uses. This rule used to be written `.aop-sk-card`
+   (a one-letter typo), so no skeleton card ever got its frame, padding, radius
+   or gap: every bar sat flush on the page edge and the cards read as a ragged
+   pile instead of a page. scripts/test_skeleton.mjs now guards the name. */
+.aop-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--skel-card-pad);
+  border: 1px solid var(--skel-line);
+  border-radius: var(--skel-radius);
+  background: var(--skel-surface);
+}
+
+/* ── the shell: fills the viewport under the boot layer ───────────────────── */
+.aop-skel {
+  position: relative;
+  min-height: 100vh;
+  background: var(--t-s0, #090f1a);
+  pointer-events: none;
+  user-select: none;
+}
+
+.aop-skel-wrap {
+  width: min(100% - 2 * 16px, 1180px);
+  margin-inline: auto;
+  padding-block: 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--skel-gap);
+}
+
+/* ── header: exactly the real topbar (64px, same row, same gaps) ──────────── */
+.aop-skel-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 64px;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+  border-bottom: 1px solid var(--skel-line);
+  background: var(--t-s1, #0d1522);
+}
+
+.aop-skel-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+.aop-skel-brand .aop-sk--line { width: 68px; flex: 0 0 auto; }
+/* The real bar keeps only the wordmark text on a phone (68×15) and adds the
+   mark above sm — mirror that so the row never has to wrap. */
+.aop-skel-brand .aop-sk--icon { display: none; }
+@media (min-width: 640px) {
+  .aop-skel-brand .aop-sk--icon { display: block; }
+  .aop-skel-brand .aop-sk--line { width: 88px; }
+}
+
+.aop-skel-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+/* Real header controls (measured 390/1280): 44×44 menu, 80×44 chat, 107×44
+   voice, then the 32–49×44 stat chips that the real row hides below lg. */
+.aop-skel-controls .aop-sk--menu { width: 44px; height: 44px; border-radius: 8px; }
+.aop-skel-controls .aop-sk--chat { width: 80px; height: 44px; border-radius: 8px; }
+.aop-skel-controls .aop-sk--voice { width: 107px; height: 44px; border-radius: 8px; }
+.aop-skel-controls .aop-sk--stat { display: none; width: 44px; height: 44px; border-radius: 8px; }
+@media (min-width: 640px) {
+  .aop-skel-controls .aop-sk--stat { display: block; }
+}
+@media (max-width: 379px) {
+  .aop-skel-controls .aop-sk--chat,
+  .aop-skel-controls .aop-sk--voice { width: 44px; }
+  .aop-skel-brand .aop-sk--line { width: 56px; }
+}
+.aop-skel-greet { display: none; }
+
+@media (min-width: 1024px) {
+  .aop-skel-greet {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .aop-skel-greet .aop-sk--line { max-width: 240px; }
+}
+
+/* ── home ─────────────────────────────────────────────────────────────────── */
+.aop-skel-home {
+  display: grid;
+  gap: var(--skel-gap);
+}
+
+.aop-skel-hero { min-height: 168px; }
+.aop-skel-hero-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.aop-skel-hero-copy { display: grid; gap: 10px; flex: 1 1 240px; }
+.aop-skel-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex: 1 1 300px;
+}
+.aop-skel-kpi {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+  border: 1px solid var(--skel-line);
+  border-radius: 8px;
+}
+.aop-skel-kpi .aop-sk--line { width: 70%; }
+
+/* Columns follow the measured action row of the real page: one column on a
+   phone, two on a small tablet, three from 768px. (Guarded by
+   scripts/test_skeleton_browser.mjs, which measures the pre-paint shell.) */
+.aop-skel-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+@media (min-width: 560px) {
+  .aop-skel-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 768px) {
+  .aop-skel-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Below the lg break the real hero is a single column that reads
+     briefing copy → the three actions → the KPI trio.
+   The markup keeps the wide-screen pairing (copy | KPIs), so the phone layout
+   is re-ordered here instead of letting the KPI grid push the buttons away:
+   `display: contents` dissolves the wrapper and the card's own flex column
+   orders copy, actions, KPIs. Without this the skeleton promised a layout the
+   page never had, which is what made the load feel disordered. */
+@media (max-width: 1023px) {
+  .aop-skel-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .aop-skel-hero-row { display: contents; }
+  .aop-skel-hero-copy { order: 1; flex: 0 0 auto; }
+  .aop-skel-actions { order: 2; }
+  .aop-skel-kpis { order: 3; flex: 0 0 auto; }
+}
+
+/* From lg the real hero is two columns — briefing copy over its action row on
+   the right, the KPI trio on the left — so the skeleton draws exactly that
+   instead of one full-width row of buttons under both. */
+@media (min-width: 1024px) {
+  .aop-skel-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .aop-skel-hero-row { display: contents; }
+  .aop-skel-hero-copy { grid-column: 1; grid-row: 1; }
+  .aop-skel-actions { grid-column: 1; grid-row: 2; }
+  .aop-skel-kpis { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
+}
+
+/* The real check-in strip: 1 column on phones, 2 on tablets, 4 from 1200px
+   (measured at 390/560/1024/1280). `auto-fit` with a 150px floor used to make
+   two ragged columns plus an orphan tile on a 390px phone. */
+.aop-skel-checkin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+@media (min-width: 560px) {
+  .aop-skel-checkin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  .aop-skel-checkin-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.aop-skel-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--skel-line);
+  border-radius: 8px;
+}
+.aop-skel-tile .aop-skel-tile-copy { display: grid; gap: 8px; flex: 1 1 auto; }
+
+.aop-skel-columns {
+  display: grid;
+  gap: var(--skel-gap);
+}
+@media (min-width: 1024px) {
+  .aop-skel-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
+
+.aop-skel-list { display: grid; gap: 10px; }
+.aop-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--skel-line);
+  border-radius: 8px;
+}
+.aop-skel-row .aop-skel-row-copy { display: grid; gap: 8px; flex: 1 1 auto; }
+
+/* ── generic page shape used by quests / goals / stats / health / … ───────── */
+.aop-skel-page-head { display: grid; gap: 10px; }
+.aop-skel-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.aop-skel-filters .aop-sk--chip { width: 84px; flex: 0 0 auto; }
+.aop-skel-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.aop-skel-stat {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--skel-line);
+  border-radius: 8px;
+}
+/* ── the weekly chart (stats and the health week strip) ──────────────────── */
+.aop-week-skeleton-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 132px;
+  padding: 12px;
+  border: 1px solid var(--skel-line);
+  border-radius: var(--skel-radius);
+}
+.aop-week-skeleton-bars .aop-sk {
+  flex: 1 1 0;
+  align-self: flex-end;
+  border-radius: 4px 4px 0 0;
+}
+
+/* ── motion policy ────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .aop-sk { animation: none; background-image: none; }
+}
+@media (forced-colors: active) {
+  .aop-sk { background: CanvasText; opacity: .35; }
+  .aop-skel-card, .aop-skel-tile, .aop-skel-row, .aop-skel-stat,
+  .aop-week-skeleton-bars, .aop-skel-filters, .aop-skel-kpi, .aop-skel-stat { border-color: CanvasText; }
+}
+/* Hosts that mount a template inside an existing view: the template is a full
+   `.aop-skel` (100vh minimum) by design, so the host only has to place it. */
+.aop-magic-loading .aop-skel { min-height: 0; }
+.aop-magic-loading .aop-skel-wrap { padding-block: 0; }
+.aw-skel-host { display: block; }
+.aw-skel-host .aop-skel { min-height: 0; background: none; }
+.aw-skel-host .aop-skel-wrap { width: 100%; padding-block: 0; }
+
+/* Session check (auth-ui.js): the shell can be painted while /auth/me/ is still
+   in flight. The skeleton of the page covers it, then leaves — it never takes
+   input (the auth gate owns the pointer while it waits). */
+.aop-auth-skeleton {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  background: var(--t-s0, #090f1a);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .12s linear;
+}
+.aop-auth-skeleton.is-visible { opacity: 1; }
+.aop-auth-skeleton .aop-skel-wrap { padding-block: 84px 40px; }
+@media (prefers-reduced-motion: reduce) {
+  .aop-auth-skeleton { transition: none; }
+}

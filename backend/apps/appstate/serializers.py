@@ -21,7 +21,7 @@ class QuestWriteSerializer(serializers.Serializer):
 
     def validate_title(self, value):
         if not value.strip():
-            raise serializers.ValidationError("عنوان مأموریت نمی‌تواند خالی باشد.")
+            raise serializers.ValidationError("عنوان ماموریت رو وارد کن.")
         return value
 
 
@@ -44,7 +44,7 @@ class GoalWriteSerializer(serializers.Serializer):
 
     def validate_title(self, value):
         if not value.strip():
-            raise serializers.ValidationError("عنوان هدف نمی‌تواند خالی باشد.")
+            raise serializers.ValidationError("عنوان هدف نمی‌تونه خالی باشه.")
         return value
 
 

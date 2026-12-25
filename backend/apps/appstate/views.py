@@ -168,7 +168,7 @@ class QuestDetailView(APIView):
     def get(self, request, client_id):
         row = Quest.objects.filter(user=request.user, client_id=client_id).first()
         if row is None:
-            return Response({"detail": "مأموریت پیدا نشد.", "code": "not_found"}, status=404)
+            return Response({"detail": "ماموریت پیدا نشد.", "code": "not_found"}, status=404)
         return Response({"quest": row.payload})
 
     def patch(self, request, client_id):
@@ -177,14 +177,14 @@ class QuestDetailView(APIView):
         try:
             quest, revision = services.update_quest(request.user, client_id, ser.validated_data)
         except services.ClientNotFound:
-            return Response({"detail": "مأموریت پیدا نشد.", "code": "not_found"}, status=404)
+            return Response({"detail": "ماموریت پیدا نشد.", "code": "not_found"}, status=404)
         return Response({"quest": quest, "revision": revision})
 
     def delete(self, request, client_id):
         try:
             revision = services.delete_quest(request.user, client_id)
         except services.ClientNotFound:
-            return Response({"detail": "مأموریت پیدا نشد.", "code": "not_found"}, status=404)
+            return Response({"detail": "ماموریت پیدا نشد.", "code": "not_found"}, status=404)
         return Response({"revision": revision})
 
 

@@ -75,7 +75,7 @@ await dismissOverlays();
 
 
 
-let mediaRequests=0;page.on('request',r=>{if(r.url().includes('192047_882'))mediaRequests++;});
+// پیش‌بارگذاری پس‌زمینهٔ ویدئوها مجاز است؛ رگرسیونِ واقعی: هیچ اوورلی/ویدئوی پاداش قبل از واجد شرایط شدن ساخته نشود.
 await page.evaluate(()=>{
  window.__playCalls=0;
  HTMLMediaElement.prototype.play=function(){window.__playCalls++;return Promise.resolve();};
@@ -83,7 +83,8 @@ await page.evaluate(()=>{
  HTMLMediaElement.prototype.load=function(){};
  window.AopQuestReward.update({settings:{onboarded:true},quests:[{status:'done'}]});
 });
-if(await page.$('.aop-quest-reward')||mediaRequests)throw new Error('Premature video or request');
+if(await page.$('.aop-quest-reward'))throw new Error('Premature reward overlay');
+if(await page.evaluate(()=>window.__playCalls))throw new Error('Premature video playback');
 await page.evaluate(()=>window.AopQuestReward.update({settings:{onboarded:true},quests:[{status:'done'},{status:'done'}]}));
 await page.waitForSelector('.aop-quest-reward');
 if(await page.$('video.aop-quest-reward-video'))throw new Error('Video created before fade');

@@ -1,0 +1,725 @@
+/* =============================================================================
+   premium.css — execution layer (بازآراییِ کیفیت، بدون تغییر هویت)
+
+   This file does NOT introduce a new look. It is the "more mature version of
+   the same product" pass: same palette, same Vazirmatn/Chakra Petch pairing,
+   same calm dark structure, same destinations and same markup. What changes is
+   execution — depth, hierarchy, rhythm, state feedback and motion.
+
+   Rules of this layer
+   -------------------
+   • Every colour, edge, shadow and duration is a token from appearance.css
+     (--t-*, --t-elev-*, --t-accent-*, --t-ease-*, --t-dur-*). No literal colour
+     is allowed here, so all four themes and «تم من» apply by construction.
+   • app.js is a shipped bundle: nothing here depends on new markup or classes.
+     Selectors are scoped to the app shell (#root / #aop-main-content) so the
+     onboarding entry (index-25-1.html / aop-entry.html) is untouched.
+   • Motion is opt-in: it only runs inside
+     @media (prefers-reduced-motion: no-preference), and only on properties
+     that composite (opacity / transform / box-shadow / colour).
+   • Loading of this file is last in index.html, after appearance.css.
+   ========================================================================== */
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   1. MOTION CONTRACT
+   One easing family, four durations. --t-ease-spring has no overshoot beyond
+   ~1.02 so it reads as "settled", never bouncy. Everything that can move uses
+   these; no transition targets every property, and none animates layout.
+   ──────────────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  #root a,
+  #root button,
+  #root .btn,
+  #root [role="button"],
+  #root .aop-quest-item,
+  #root .frame,
+  #root nav,
+  #root header.sticky,
+  #root .aop-unified-tabs,
+  #root .aop-chip {
+    transition-property: background-color, border-color, color, box-shadow, opacity, transform, filter;
+    transition-duration: var(--t-dur-2);
+    transition-timing-function: var(--t-ease-spring);
+  }
+}
+
+@keyframes aopPremiumRise {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.995); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aopPremiumFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes aopPremiumDialog {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes aopPremiumSweep {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(220%); }
+}
+@keyframes aopPremiumRing {
+  0% { box-shadow: 0 0 0 0 var(--t-accent-glow); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   2. SURFACES — the card is a surface, not a rectangle
+   A hairline of accent at the top edge, a 1px rim inside, a shadow that is
+   few pixels of contact + one wide soft pass. Radius stays the product's own
+   (8px) — sharpening/rounding the identity is not a "premium" move.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root .frame {
+  /* the shell paints .frame with a 165deg wash; keep that wash (it is part of the
+     identity) but express it in tokens and add one sheen pass at the top edge. */
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--t-ink) 4.5%, transparent), transparent 92px),
+    linear-gradient(165deg,
+      color-mix(in srgb, var(--t-s2) 94%, transparent) 0%,
+      color-mix(in srgb, var(--t-s0) 96%, transparent) 100%) !important;
+  border: 1px solid var(--t-line);
+  box-shadow:
+    inset 0 1px 0 var(--t-rim),
+    var(--t-elev-2);
+}
+/* The hero already carries imagery; keep its own treatment, only lift it. */
+#root section.frame.relative.overflow-hidden {
+  box-shadow:
+    inset 0 1px 0 var(--t-rim),
+    var(--t-elev-3);
+}
+#root .frame > header {
+  padding-block-start: 14px;
+  padding-block-end: 2px;
+}
+/* Eyebrows (TODAY · QUESTS, VITALS …) read as editorial kickers, not labels. */
+#root .frame > header .tech,
+#root .frame > header > div > .tech {
+  letter-spacing: .2em;
+  color: var(--t-faint);
+}
+#root .frame h2,
+#root .frame .aop-section-title {
+  letter-spacing: -.01em;
+}
+/* The divider under a card header is a gradient hairline, never a hard rule. */
+#root .frame > header + div.h-px,
+#root .frame > div.h-px:first-of-type {
+  background: linear-gradient(90deg, transparent, var(--t-hair) 18%, var(--t-hair) 82%, transparent) !important;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   3. DASHBOARD — Personal Command Center / Bento
+   The shipped markup is: briefing (full width) · check-in · a 3-column grid that
+   holds missions, AI proposals and vitals. Above 1080px the wrapper becomes a
+   12-column bento and that inner grid dissolves (`display: contents`) so its
+   three panels join the parent grid — DOM order, and therefore tab order, is
+   exactly what it was. Below 1080px nothing changes at all.
+   ──────────────────────────────────────────────────────────────────────────── */
+@media (min-width: 1080px) {
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+  }
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > * {
+    margin-block-start: 0 !important;
+    grid-column: span 12;
+    min-width: 0;
+  }
+  /* let the shipped 3-column grid hand its panels to the parent grid */
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > div.grid {
+    display: contents;
+  }
+  /* row 2: today's check-in (5) beside the mission board (7) */
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > section.aop-daily-checkin {
+    grid-column: span 5;
+  }
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > div.grid > section:nth-child(1) {
+    grid-column: span 7;
+  }
+  /* row 3: AI proposals (5) beside vitals (7) */
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > div.grid > section:nth-child(2) {
+    grid-column: span 5;
+  }
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > div.grid > section:nth-child(3) {
+    grid-column: span 7;
+  }
+  /* a row shares one baseline — that is what makes it read as a bento */
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > section,
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > div.grid > section {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > section > .px-4:last-child,
+  #aop-main-content > div > div.space-y-4:has(div.grid > section.aop-today-quests) > div.grid > section > .px-4:last-child {
+    flex: 1 1 auto;
+  }
+}
+
+/* Briefing: the date/greeting block becomes the page's masthead. */
+#root section.frame.relative.overflow-hidden > div.relative {
+  gap: 20px;
+}
+/* On a phone the three briefing actions stacked into a list of equal bars.
+   The primary action keeps the full row; the two secondary ones share one. */
+@media (max-width: 640px) {
+  #root .aop-home-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #root .aop-home-actions > .btn-primary {
+    grid-column: 1 / -1;
+  }
+  #root .aop-home-actions > .btn {
+    min-height: 44px;
+    font-size: 12.5px;
+  }
+}
+#root .aop-greet {
+  letter-spacing: -.015em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   4. NAVIGATION — refined, adaptive, only a whisper of glass
+   Structure and destinations are untouched. States are what change: rest is
+   quiet, hover answers, current is unmistakable (bar + wash + weight), focus
+   is always visible above any blur.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root header.sticky {
+  background-image: linear-gradient(180deg,
+      color-mix(in srgb, var(--t-s1) 97%, var(--accent) 3%),
+      color-mix(in srgb, var(--t-s1) 90%, transparent)) !important;
+  -webkit-backdrop-filter: var(--t-glass-blur);
+  backdrop-filter: var(--t-glass-blur);
+  border-block-end: 1px solid var(--t-hair);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--t-s0) 60%, transparent);
+}
+#root header.sticky button {
+  border-radius: 7px;
+}
+#root header.sticky button:not(.btn):hover {
+  background-color: var(--t-accent-wash);
+  color: var(--t-ink);
+}
+#root header.sticky button:not(.btn):active {
+  transform: scale(.97);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root header.sticky button:not(.btn):active { transition-duration: var(--t-dur-1); }
+}
+/* header chips: numbers align, labels stop shouting */
+#root header.sticky .aop-stat {
+  background-color: color-mix(in srgb, var(--t-s2) 55%, transparent);
+  border: 1px solid var(--t-line-soft);
+  border-radius: 7px;
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#root header.sticky .aop-stat:hover {
+  border-color: var(--t-accent-line);
+  background-color: var(--t-accent-wash);
+}
+
+/* Sidebar (≥lg): the current section gets a lit rail and a soft wash, and the
+   Latin subtitle recedes so the Persian label leads. */
+#root aside nav button {
+  border-radius: 7px;
+  margin-inline: 8px;
+  width: calc(100% - 16px);
+  padding-inline: 12px;
+}
+#root aside nav button > span.absolute.inset-y-0 {
+  border-start-start-radius: 99px;
+  border-end-start-radius: 99px;
+  width: 3px;
+  box-shadow: 0 0 12px var(--t-accent-glow);
+}
+#root aside nav button[aria-current="page"] {
+  background-color: var(--t-accent-wash) !important;
+  background-image: linear-gradient(90deg, var(--t-accent-wash), transparent 85%);
+  color: var(--accent);
+  box-shadow: inset 0 1px 0 var(--t-rim);
+}
+#root aside nav button:not([aria-current="page"]):hover {
+  background-color: color-mix(in srgb, var(--t-s4) 62%, transparent) !important;
+  color: var(--t-ink);
+}
+#root aside nav button > span.tech {
+  opacity: .38;
+  letter-spacing: .16em;
+}
+#root aside nav button:hover > span.tech,
+#root aside nav button[aria-current="page"] > span.tech {
+  opacity: .72;
+}
+
+/* Bottom bar (<lg): a floating sheet, not a strip glued to the edge. */
+#root nav.fixed.bottom-0 {
+  background-image: linear-gradient(180deg,
+      color-mix(in srgb, var(--t-s1) 82%, transparent),
+      color-mix(in srgb, var(--t-s0) 96%, transparent)) !important;
+  -webkit-backdrop-filter: var(--t-glass-blur);
+  backdrop-filter: var(--t-glass-blur);
+  border-block-start: 1px solid var(--t-hair);
+  border-start-start-radius: 14px;
+  border-start-end-radius: 14px;
+  box-shadow: 0 -14px 34px -26px color-mix(in srgb, var(--t-shadow-c) 90%, transparent);
+}
+#root nav.fixed.bottom-0 button {
+  position: relative;
+  border-radius: 10px;
+  color: var(--t-mute);
+}
+#root nav.fixed.bottom-0 button[aria-current="page"] {
+  color: var(--accent);
+  background-color: var(--t-accent-wash) !important;
+}
+/* The active icon already contains its indicator; do not add a second line. */
+#root nav.fixed.bottom-0 button:active {
+  transform: scale(.96);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root nav.fixed.bottom-0 button:active { transition-duration: var(--t-dur-1); }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   5. SEGMENTED TABS (درون‌صفحه)
+   The same control is used on missions / stats / player / goals. It becomes a
+   proper segmented control: a sunken track, a raised active pill, and a focus
+   ring that is never clipped by the track.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root .aop-unified-tabs {
+  /* a segmented control should read as a control, not as a full-width bar */
+  max-inline-size: 560px;
+  background: color-mix(in srgb, var(--t-s0) 42%, var(--t-s1));
+  border: 1px solid var(--t-line-soft);
+  border-radius: 9px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--t-shadow-c) 34%, transparent);
+}
+#root .aop-unified-tabs button {
+  border-radius: 6px;
+  color: var(--t-mute);
+  font-weight: 700;
+}
+#root .aop-unified-tabs button:hover:not(.active) {
+  color: var(--t-ink);
+  background-color: color-mix(in srgb, var(--t-s4) 48%, transparent);
+}
+#root .aop-unified-tabs button.active {
+  color: var(--accent);
+  background: linear-gradient(180deg, var(--t-accent-wash-2), var(--t-accent-wash));
+  box-shadow:
+    inset 0 -2px var(--accent),
+    inset 0 1px 0 var(--t-rim),
+    var(--t-elev-1);
+}
+#root .aop-unified-tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   6. MISSIONS — tactical cards
+   A quest is a row with five readable facts: state (rail), title, difficulty,
+   reward, actions. Completion is signalled three ways (rail colour, muted
+   title, tick) so it is never colour-only. No new mechanics, no new data.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root li.aop-quest-item {
+  background-color: color-mix(in srgb, var(--t-s1) 55%, var(--t-s2)) !important;
+  border: 1px solid var(--t-line-soft);
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--t-rim) 60%, transparent);
+}
+#root li.aop-quest-item:hover {
+  border-color: var(--t-accent-line);
+  background-color: color-mix(in srgb, var(--t-s4) 34%, var(--t-s2)) !important;
+  box-shadow: inset 0 1px 0 var(--t-rim), var(--t-elev-1);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #root li.aop-quest-item:hover { transform: translateY(-1px); }
+}
+#root li.aop-quest-item > span.aop-quest-bar {
+  width: 3px;
+  border-radius: 99px;
+  filter: saturate(1.05);
+}
+/* completed quests: the row goes quiet instead of shouting */
+#root li.aop-quest-item.is-done,
+#root li.aop-quest-item[data-done="true"] {
+  background-color: color-mix(in srgb, var(--t-s1) 70%, var(--t-s2)) !important;
+  border-style: dashed;
+}
+#root li.aop-quest-item.is-done .aop-quest-title,
+#root li.aop-quest-item[data-done="true"] .aop-quest-title {
+  color: var(--t-mute);
+}
+#root .aop-quest-title {
+  letter-spacing: -.005em;
+}
+#root .aop-quest-meta > span {
+  font-variant-numeric: tabular-nums;
+}
+#root .aop-quest-actions .btn {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 7px;
+  color: var(--t-mute);
+}
+#root .aop-quest-actions .btn:hover:not(:disabled) {
+  color: var(--t-ink);
+  border-color: var(--t-accent-line) !important;
+  background-color: var(--t-accent-wash) !important;
+}
+#root .aop-quest-actions .btn-danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger) !important;
+  background-color: color-mix(in srgb, var(--danger) 12%, transparent) !important;
+}
+/* the filter chips above the list */
+#root section.aop-quest-filters .aop-chip {
+  border-radius: 999px;
+  border-color: var(--t-line-soft);
+  background-color: color-mix(in srgb, var(--t-s1) 60%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+#root section.aop-quest-filters .aop-chip:hover {
+  border-color: var(--t-accent-line);
+}
+/* chips used to sit in 220px columns and leave a dead band at the inline end */
+@media (min-width: 720px) {
+  #root section.aop-quest-filters .aop-filter-row {
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  }
+  #root section.aop-quest-filters .aop-chip {
+    min-height: 40px;
+  }
+}
+#root section.aop-quest-filters .aop-chip.is-active {
+  background: linear-gradient(180deg, var(--t-accent-wash-2), var(--t-accent-wash)) !important;
+  border-color: var(--t-accent-line) !important;
+  color: var(--accent) !important;
+  box-shadow: inset 0 1px 0 var(--t-rim), 0 4px 14px -10px var(--t-accent-glow);
+}
+#root section.aop-quest-filters .aop-chip.is-active .aop-chip-count {
+  color: var(--accent) !important;
+  background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+/* the summary strip above the missions list */
+#root .aop-quest-stats > div {
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--t-s1) 46%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   6b. NESTED SURFACES
+   `.hair` tiles inside cards are painted by a literal utility in the bundle
+   (bg-[#070b14]/70) — that is exactly the kind of colour that never followed a
+   theme. They now sit on the palette: a hair darker than the card in light
+   themes, a hair lighter in dark ones, with the quiet hairline.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root .hair {
+  background-color: color-mix(in srgb, var(--t-s1) 58%, transparent);
+  border-color: var(--t-line-soft);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   6c. DENSITY
+   Two panels in the shipped app stack one fact per row on a phone, which pushed
+   the real content (missions, charts) below the fold. Figures become a 2-up
+   grid on phones, 4-up on wide screens; the daily check-in uses four columns
+   once there is room for them. Nothing is hidden, nothing changes order.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root .aop-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#root .aop-kpis > * {
+  padding: 12px;
+  min-width: 0;
+}
+/* the figure is the tile's headline: align it with the label, not the far edge */
+#root .aop-kpis > * > [dir="ltr"] {
+  text-align: end;
+  line-height: 1.25;
+}
+/* an odd last tile takes the full row instead of leaving a hole */
+#root .aop-kpis > *:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+#root .aop-quest-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (min-width: 720px) {
+  #root .aop-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #root .aop-quest-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1200px) {
+  #root .aop-daily-checkin .aop-checkin-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   7. STATISTICS — personal analytics
+   Numbers get tabular figures and a quieter unit; each figure becomes a tile
+   with a hairline instead of a pile of equal-weight boxes; charts keep their
+   own SVG but inherit a calmer grid and a legible axis.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root .aop-kpis {
+  gap: 10px;
+}
+#root .aop-kpis > * {
+  border-radius: 9px;
+  background-color: var(--t-card-flat);
+  border: 1px solid var(--t-line-soft);
+  box-shadow: inset 0 1px 0 var(--t-rim);
+}
+#root .aop-kpis > *:hover {
+  border-color: var(--t-accent-line);
+}
+#root .num,
+#root .aop-kpis {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+#root .aop-report svg .grid,
+#root table {
+  border-color: var(--t-line-soft);
+}
+#root .aop-player-hero .aop-player-ring {
+  background-color: color-mix(in srgb, var(--t-s1) 62%, transparent) !important;
+  border-color: var(--t-line-soft) !important;
+  box-shadow: inset 0 1px 0 var(--t-rim);
+}
+#root .aop-level-number {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   8. DIALOGS & SHEETS — layered, frosted, focused
+   The scrim separates; the panel is a surface with a rim; entrance is a 180ms
+   settle. Focus rings are drawn by dialog-accessibility.js's trap, so we only
+   guarantee they are visible above the blur.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root [role="dialog"] {
+  border-radius: 12px;
+  border: 1px solid var(--t-line);
+  background-color: var(--t-glass-2);
+  background-image: var(--t-card);
+  -webkit-backdrop-filter: var(--t-glass-blur);
+  backdrop-filter: var(--t-glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--t-rim),
+    var(--t-elev-3);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root [role="dialog"]:not([hidden]) {
+    animation: aopPremiumDialog var(--t-dur-3) var(--t-ease-spring) both;
+  }
+}
+/* mobile: dialogs become bottom sheets without changing their behaviour */
+@media (max-width: 640px) {
+  #root [role="dialog"] {
+    border-start-start-radius: 16px;
+    border-start-end-radius: 16px;
+    border-end-start-radius: 10px;
+    border-end-end-radius: 10px;
+  }
+}
+#root [role="dialog"]:focus-visible,
+#root [role="dialog"] :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#root [role="dialog"] h2 {
+  letter-spacing: -.01em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   9. CONTROLS — press, focus, and a spinner that does not lie
+   ──────────────────────────────────────────────────────────────────────────── */
+#root .btn,
+#root .inp {
+  border-radius: 8px;
+}
+#root .btn:not(:disabled):active {
+  transform: translateY(.5px) scale(.995);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #root .btn:not(:disabled):active { transition-duration: var(--t-dur-1); }
+}
+#root :is(button, a, [role="button"], .inp, select, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+#root .btn-primary {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent),
+    0 6px 18px -12px var(--t-accent-glow);
+}
+/* the toast stack is the product's voice — give it the same depth as dialogs */
+#root .aop-toast-stack > * {
+  border-radius: 10px;
+  box-shadow: var(--t-elev-3);
+  border-color: var(--t-line);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   10. ACCESSIBILITY GUARDRAILS
+   Nothing in this layer may remove a focus ring, shrink a target below 44px,
+   or animate for users who asked not to be animated.
+   ──────────────────────────────────────────────────────────────────────────── */
+#root nav.fixed.bottom-0 button,
+#root aside nav button {
+  min-height: 44px;
+}
+#root .aop-quest-actions .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #root *,
+  #root *::before,
+  #root *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  #root .aop-quest-item:hover,
+  #root .btn:active,
+  #root nav.fixed.bottom-0 button:active,
+  #root header.sticky button:not(.btn):active {
+    transform: none !important;
+  }
+}
+@media (forced-colors: active) {
+  #root .frame,
+  #root [role="dialog"],
+  #root li.aop-quest-item {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* ── mission-complete stamp (quest-moment.js) ─────────────────────────────── */
+.aop-moment-host {
+  position: fixed;
+  /* همان قاعدهٔ aop-commit-toast: ۸۴px جایِ امن تاریخی روی نوار پایین است،
+     ولی نوار در عرض ۳۲۰px دوخط می‌شود (۷۳px) → از نوارِ اندازه‌گیری‌شده پیروی کن */
+  inset-block-end: calc(max(84px, var(--aop-nav-h, 58px) + 20px) + env(safe-area-inset-bottom, 0px));
+  inset-inline: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 96;
+  pointer-events: none;
+  align-items: center;
+}
+
+@media (min-width: 720px) {
+  .aop-moment-host {
+    /* ۷۲۰px با ۱۰۲۴px یکی نیست: در منظر افقیِ گوشی نوار پایین هنوز هست
+       (۸۴۴×۳۹۰ → nav 58px) و ۲۴px از کف، مُهر «ماموریت تمام شد» را روی تب‌ها
+       می‌انداخت. دسکتاپ که نوار ندارد همان ۲۴px می‌ماند. */
+    inset-block-end: calc(max(24px, var(--aop-nav-h, 0px) + 16px));
+    inset-inline-end: 24px;
+    inset-inline-start: auto;
+    align-items: flex-end;
+  }
+}
+
+.aop-moment {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-inline-size: 360px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--t-line2);
+  background: var(--t-glass, var(--t-card));
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .55);
+  opacity: 0;
+  transform: translateY(8px) scale(.98);
+  transition: opacity .22s var(--t-ease, ease), transform .22s var(--t-ease, ease);
+}
+
+.aop-moment.is-in { opacity: 1; transform: none; }
+
+.aop-moment.is-static { opacity: 1; transform: none; transition: none; }
+
+.aop-moment-seal {
+  flex: 0 0 32px;
+  inline-size: 32px;
+  block-size: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.aop-moment-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.aop-moment-body b {
+  font-size: 13px;
+  color: var(--t-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aop-moment-body small {
+  font-size: 11.5px;
+  color: var(--t-mute);
+}
+
+.aop-moment-close {
+  flex: 0 0 44px;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-start: auto;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--t-mute);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.aop-moment-close:hover { color: var(--t-ink); background: color-mix(in srgb, var(--t-ink) 8%, transparent); }
+.aop-moment-close:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
+
+/* Stats range chips: the 43px "۷ روز" pill failed the 44px target rule. */
+#aop-main button.num,
+#aop-main-content button.num {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+/* quest-filters tap floor: premium.css is the last sheet in the cascade, and
+   its own chip rules otherwise clamp the chip back to 40px on tablets. */
+@media (hover: none), (pointer: coarse) {
+  #root section.aop-quest-filters .aop-chip { min-height: 44px; }
+}

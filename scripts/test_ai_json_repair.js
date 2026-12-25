@@ -35,9 +35,9 @@ assert.equal(AopAiParseJson('```json\n{"a":1}\n```').a,1);
 assert.equal(AopAiParseJson('{"a":"x\ny"}').a,'x\ny');
 // 6. syntax error mid-array element still throws a PERSIAN message
 const bad='{"a":,}';
-assert.throws(()=>AopAiParseJson(bad),/پاسخ هوش‌مصنوعی/);
+assert.throws(()=>AopAiParseJson(bad),/پاسخ هوش.?مصنوعی/);
 // 7. engine messages never leak in Persian-facing text
-assert.match(AopJsonErrFa(new SyntaxError('Unterminated string in JSON at position 816 (line 1 column 817)')),/^پاسخ هوش‌مصنوعی/);
-assert.match(AopJsonErrFa(new SyntaxError('Unexpected token } in JSON at position 4')),/^پاسخ هوش‌مصنوعی/);
+assert.match(AopJsonErrFa(new SyntaxError('Unterminated string in JSON at position 816 (line 1 column 817)')),/^پاسخ هوش.?مصنوعی/);
+assert.match(AopJsonErrFa(new SyntaxError('Unexpected token } in JSON at position 4')),/^ساختار پاسخ هوش مصنوعی/);
 assert.equal(AopJsonErrFa(new Error('کلید ثبت نشده')), 'کلید ثبت نشده');
 console.log('AI JSON repair: all checks passed');

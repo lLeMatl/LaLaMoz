@@ -24,7 +24,7 @@ class CsrfSessionAuthentication(SessionAuthentication):
         check.process_request(request)
         reason = check.process_view(request, None, (), {})
         if reason:
-            raise PermissionDenied("توکن CSRF نامعتبر یا غایب است.")
+            raise PermissionDenied("توکن CSRF نامعتبر است.")
 
     def authenticate_header(self, request):
         # باعث می‌شود پاسخِ کاربرِ ناشناس 401 باشد (نه 403) تا کلاینت نشست را تازه کند

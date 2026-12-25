@@ -83,7 +83,7 @@ const entered = await page.evaluate(() => {
 await new Promise((r) => setTimeout(r, 1500));
 
 const board = await page.evaluate(() => {
-  const main = document.querySelector('main#aop-main');
+  const main = document.querySelector('main#aop-main-content') || document.querySelector('#aop-main main');
   const layer = document.querySelector('.aop-magic-layer');
   const cells = document.querySelectorAll('.aop-magic-cell');
   const route = document.querySelector('.aop-route-magicbox');
@@ -232,6 +232,9 @@ if (longEditor.resize !== 'none' || longEditor.overflow !== 'hidden' || longEdit
 await page.waitForFunction(text => JSON.parse(localStorage.getItem('aop.magicbox.v1') || '{}').lanes?.[0]?.blocks?.[0]?.raw === text, {}, longText);
 await page.reload({waitUntil:'networkidle2'});
 await dismissOverlays();
+/* بعد از reload اسکلت لودینگ یک بار فعال است («یک بار در هر بارگذاری»)؛
+   فوکوس/تعامل واقعی روی محتوا فقط بعد از پایان آن سنجیده می‌شود. */
+await page.waitForFunction(() => !/aop-skel-(on|cards|exit)/.test(document.documentElement.className), { timeout: 10000 });
 await page.waitForSelector('.aop-magic-cell.is-open',{timeout:20000});
 await page.evaluate(() => document.querySelector('.aop-magic-cell.is-open').click());
 await page.waitForFunction(text => { const el = document.querySelector('[data-ref="A1"] textarea'); return el && el.value === text && el.scrollHeight <= el.clientHeight + 1; }, {}, longText);
@@ -251,7 +254,7 @@ await input('[data-ref="A1"] textarea', '12');
 await page.waitForFunction(() => { const el = document.querySelector('[data-ref="A1"] textarea'); return el.value === '12' && el.clientHeight < 200 && el.scrollHeight <= el.clientHeight + 1; });
 // Existing saved formulas and links remain usable without the removed control strip.
 await page.evaluate(async()=>{
-  const E=await import('./assets/js/magicbox-engine.js?v=12');
+  const E=await import('./assets/js/magicbox-engine.js?v=13');
   let r=E.loadRegion(localStorage);
   r=E.patchBlock(r,r.lanes[1].blocks[0].id,{type:'formula',raw:'',formula:'A1+5'});
   r=E.addLink(r,r.lanes[0].blocks[0].id,r.lanes[1].blocks[0].id);
@@ -275,7 +278,7 @@ if (await page.$('.aop-magic-chip.is-link')) failures.push('اتصال ستون 
 
 // Rectangular spreadsheet: formula/error and long text share each row's height.
 await page.evaluate(async()=>{
- const E=await import('./assets/js/magicbox-engine.js?v=12');
+ const E=await import('./assets/js/magicbox-engine.js?v=13');
  let r=E.resizeGrid(E.newRegion(),3,4);
  r=E.patchBlock(r,r.lanes[0].blocks[0].id,{type:'formula',raw:'',formula:'(SUM(B2:B4)-SUM(C2:C4))*100/SUM(B2:B4)'});
  r=E.patchBlock(r,r.lanes[1].blocks[1].id,{raw:'متن بلند '.repeat(50),value:'متن بلند '.repeat(50)});
@@ -309,4 +312,4 @@ await browser.close();
 server.close();
 
 if (failures.length) { console.error('\nFAIL'); failures.forEach((f) => console.error(' - ' + f)); process.exit(1); }
-console.log('\nPASS — جعبهٔ جادویی و آینده‌نگری مسیر تمام‌صفحه‌اند، با شبکهٔ اسکرول‌پذیر و ذخیره‌سازی پایدار.');
+console.log('\nPASS — جعبهٔ جادویی و مینی اکسل مسیر تمام‌صفحه‌اند، با شبکهٔ اسکرول‌پذیر و ذخیره‌سازی پایدار.');

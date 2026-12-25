@@ -1,0 +1,16 @@
+[Unit]
+Description=Periodic safety check for AOP updates (pulls from GitHub if the branch moved)
+Documentation=file:///opt/aop/current/docs/backend/self-update.md
+
+[Timer]
+# تور ایمنی: حتی اگر وب‌هوک/پنل کار نکند، هر ۱۵ دقیقه نسخه بررسی می‌شود.
+# pull-latest.sh خودش idempotent است؛ اگر SHA عوض نشده باشد کاری نمی‌کند.
+OnBootSec=5min
+OnUnitActiveSec=15min
+Unit=aop-pull-latest.service
+Persistent=false
+# اجازه نده چند اجرای هم‌پوشان داشته باشیم.
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -1,4 +1,4 @@
-import {normalizeVoice, parseVoiceCommand} from './voice-commands.js?v=11';
+import {normalizeVoice, parseVoiceCommand} from './voice-commands.js?v=13';
 
 // Alternatives are only a conservative fallback for non-destructive movement.
 // Dictation, target clicks, edits and confirmations always use the first result.

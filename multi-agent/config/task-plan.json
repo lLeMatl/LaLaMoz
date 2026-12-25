@@ -1,0 +1,168 @@
+{
+  "$comment": "طرح وظایف تیم ۹ ایجنتی برای مأموریت فعلی. apply=1 یعنی اجازهٔ اعمال پچ در worktree و ادغام پس از review.",
+  "version": 1,
+  "mission": "زیرساخت چندایجنتی + رفع باگ چت + سیستم تعهد روزانه + ارتقای UI/UX",
+  "tasks": [
+    {
+      "task_id": "TASK-001",
+      "title": "نقشهٔ معماری و مرزهای ماژول سیستم تعهد روزانه",
+      "description": "طراحی ماژول‌های consent/task registry/penalty engine/daily billing/payment/dispute/notification/audit و مرزهای API روی Django فعلی، با ذکر فایل‌های دقیق و مهاجرت افزایشی.",
+      "phase": "design",
+      "agent": "architecture",
+      "reviewer": "qa",
+      "priority": "critical",
+      "files": [
+        "AGENTS.md",
+        "backend/config/urls.py",
+        "backend/apps/appstate/services.py",
+        "docs/backend/api.md"
+      ],
+      "acceptance": "نقشه با فایل/مسیر مشخص، ریسک حقوقی پرداخت در ایران و طرح مهاجرت افزایشی",
+      "apply": 0
+    },
+    {
+      "task_id": "TASK-002",
+      "title": "تحلیل ریشه‌ای تاریخچهٔ باگ فریز چت و نگهبان رگرسیون",
+      "description": "مشکل گزارش‌شده: کلیک روی Chat کل سایت را فریز می‌کند. علت قبلی (MutationObserver در ai-fast-chat.js) در QA-BACKLOG ثبت شده. باید صحت فعلی کد بررسی و یک نگهبان رگرسیون واقعی پیشنهاد شود.",
+      "phase": "bugfix",
+      "agent": "ai_chat",
+      "reviewer": "architecture",
+      "priority": "critical",
+      "files": [
+        "assets/js/ai-fast-chat.js",
+        "QA-BACKLOG.md",
+        "scripts/test_ai_fast_chat_dom.mjs"
+      ],
+      "acceptance": "علت ریشه‌ای مستند + مسیر بازتولید + تست نگهبان",
+      "apply": 0
+    },
+    {
+      "task_id": "TASK-003",
+      "title": "طرح امنیتی سیستم تعهد: پرداخت، idempotency، دسترسی",
+      "description": "Threat model کامل: جعل مبلغ، درخواست تکراری، صورتحساب تکراری، دسترسی به دادهٔ کاربر دیگر، برداشت خودکار، اعتراض، لاگ حسابرسی.",
+      "phase": "design",
+      "agent": "security",
+      "reviewer": "qa",
+      "priority": "critical",
+      "files": [
+        "docs/backend/security.md",
+        "backend/apps/aiproxy/views.py",
+        "backend/config/settings/base.py"
+      ],
+      "acceptance": "یافته‌های P0/P1 با فایل و مسیر بهره‌برداری",
+      "apply": 0
+    },
+    {
+      "task_id": "TASK-004",
+      "title": "سنجش کارایی واقعی باز شدن صفحهٔ چت",
+      "description": "اندازه‌گیری frame gap، زمان رندر و حجم Context با Chromium واقعی روی مسیر #ai و ارائهٔ بودجهٔ کارایی با سنجه.",
+      "phase": "measure",
+      "agent": "performance",
+      "reviewer": "qa",
+      "priority": "high",
+      "files": [
+        "assets/js/app.js",
+        "assets/js/ai-fast-chat.js",
+        "QA-BACKLOG.md"
+      ],
+      "acceptance": "سنجهٔ قبل/بعد با روش اندازه‌گیری مشخص",
+      "apply": 0
+    },
+    {
+      "task_id": "TASK-005",
+      "title": "توکن‌ها و کلاس‌های پایهٔ مدال/شیت تعهد در CSS (بدون تغییر رفتار موجود)",
+      "description": "فقط CSS جدید اضافه کن: کلاس‌های .aop-commit-* برای مدال معرفی، تأیید نهایی، خلاصهٔ جریمه، جزئیات فعالیت، صورتحساب، وضعیت‌های loading/error/success، با پشتیبانی RTL، prefers-reduced-motion، Bottom-Sheet زیر 768px و Modal مرکزی بالای آن. هیچ کلاس موجود را تغییر نده و هیچ فایل دیگری را لمس نکن.",
+      "phase": "ui",
+      "agent": "ui_ux",
+      "reviewer": "frontend",
+      "priority": "high",
+      "files": [
+        "assets/css/"
+      ],
+      "acceptance": "CSS معتبر (ux.py check بدون خطای جدید) + کلاس‌های مستقل و بی‌تداخل",
+      "apply": 1
+    },
+    {
+      "task_id": "TASK-006",
+      "title": "طرح اسکیمای دیتابیس تعهد روزانه با قید تکرار",
+      "description": "جدول‌های commitments, commitment_rules, commitment_tasks, penalties, invoices, payments, disputes, audit_logs با قید یکتایی (کاربر، روز) برای صورتحساب و idempotency.",
+      "phase": "design",
+      "agent": "database",
+      "reviewer": "architecture",
+      "priority": "high",
+      "files": [
+        "backend/apps/appstate/models.py",
+        "backend/apps/accounts/models.py"
+      ],
+      "acceptance": "مهاجرت افزایشی + قیدهای یکتایی + تراکنش اتمیک",
+      "apply": 0
+    },
+    {
+      "task_id": "TASK-007",
+      "title": "طرح قرارداد API تعهد روزانه (نقطه‌های پایانی و اعتبارسنجی)",
+      "description": "نقطه‌های consent/invoice/payment/dispute/stop با احراز نشست، CSRF، محاسبهٔ فقط سمت سرور، پاسخ‌های خطای استاندارد پروژه.",
+      "phase": "design",
+      "agent": "backend",
+      "reviewer": "qa",
+      "priority": "high",
+      "files": [
+        "docs/backend/api.md",
+        "backend/apps/appstate/views.py",
+        "backend/config/urls.py"
+      ],
+      "acceptance": "هر endpoint با بدنه/پاسخ/خطا و قید دسترسی request.user",
+      "apply": 0
+    },
+    {
+      "task_id": "TASK-008",
+      "title": "طرح فرانت‌اند تعهد: مسیر رندر مدال بدون قفل thread",
+      "description": "جریان مدال معرفی/پذیرش/رد، اتصال به API با CSRF، و تضمین اینکه هیچ MutationObserver حلقه‌ای در مسیر جدید نباشد.",
+      "phase": "design",
+      "agent": "frontend",
+      "reviewer": "architecture",
+      "priority": "medium",
+      "files": [
+        "index.html",
+        "assets/js/ai-fast-chat.js",
+        "assets/css/app.css"
+      ],
+      "acceptance": "طرح بدون وابستگی جدید و با cache-bust ?v=N",
+      "apply": 0
+    },
+    {
+      "task_id": "TASK-009",
+      "title": "تست رگرسیون واقعی: قفل نشدن صفحهٔ چت (پایهٔ نگهبان)",
+      "description": "یک تست مستقل Node/Puppeteer/Chromium بساز که با سرور استاتیک محلی، صفحه را باز کند، MutationObserver را بشمارد و ثابت کند باز کردن کادر چت thread اصلی را قفل نمی‌کند (frame gap و تعداد callback). فایل جدید در scripts/ بساز و در صورت نیاز ?v=N را لمس نکن. خروجی باید با node اجرا شود.",
+      "phase": "test",
+      "agent": "qa",
+      "reviewer": "architecture",
+      "priority": "medium",
+      "files": [
+        "scripts/"
+      ],
+      "acceptance": "فایل تست جدید در scripts/ + اجرای واقعی PASS با شواهد عددی",
+      "apply": 1
+    },
+    {
+      "task_id": "TASK-010",
+      "title": "مرور یکپارچگی: تعهد روزانه در برابر قیدهای امنیتی و AppState",
+      "description": "بررسی نهایی طرح‌ها و تطابق با AppState.data به‌عنوان منبع یگانه، projectionها، و مکانیزم sync موجود.",
+      "phase": "review",
+      "agent": "architecture",
+      "reviewer": "qa",
+      "priority": "high",
+      "deps": [
+        "TASK-001",
+        "TASK-006",
+        "TASK-007"
+      ],
+      "files": [
+        "AGENTS.md",
+        "backend/apps/appstate/services.py",
+        "assets/js/backend-sync.js"
+      ],
+      "acceptance": "تصمیم صریح دربارهٔ محل ذخیرهٔ تعهد (سند یا جدول رابطه‌ای) با دلیل",
+      "apply": 0
+    }
+  ]
+}

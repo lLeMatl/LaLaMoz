@@ -1,0 +1,329 @@
+# تشخیص زندهٔ مسیر آرمان — فقط دستی (workflow_dispatch)، فقط‌خواندنی.
+# خروجی: وضعیت auth/مغز/Coarena/لاگ‌های اخیر — هیچ کلید/نشست/متن خصوصی چاپ نمی‌شود.
+name: Diagnose ARMAN (read-only)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+    steps:
+      - name: Setup SSH key
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Probe VPS (ssh, read-only)
+        run: |
+          set +e
+          OUT=$(ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15 \
+               "$VPS_USER@$VPS_HOST" 'bash -s' 2>&1 <<'REMOTE'
+          echo "==0 path forensics (diag access) =="
+          id
+          umask
+          ls -ld /opt /opt/aop /opt/aop/current /opt/aop/shared 2>&1
+          ls -l /opt/aop/shared/update.log /opt/aop/shared/.env /opt/aop/shared/arman-diag.log 2>&1
+          readlink -f /opt/aop/shared 2>&1
+          echo "==1 endpoint unauth (local gunicorn) =="
+          curl -s -o /dev/null -w '%{http_code}\n' --max-time 8 -X POST \
+            -H 'Content-Type: application/json' -H 'X-Forwarded-Proto: https' \
+            -d '{"text":"x"}' http://127.0.0.1:8001/api/v1/arman/message/
+          echo "==2 coarena from VPS =="
+          curl -s -o /dev/null -w '%{http_code}\n' --max-time 8 https://coarena.ai/api/v1/models
+          echo "==3 brain: deploy-user .env access =="
+          if [ -r /opt/aop/shared/.env ]; then
+            echo "env_readable=yes (unusual — .env should be 600 root)"
+            cd /opt/aop/current/backend 2>/dev/null || cd /opt/aop/current || { echo cd_fail; exit 0; }
+            set -a; . /opt/aop/shared/.env; set +a
+            PY=/opt/aop/venv/bin/python
+            [ -x "$PY" ] || PY=python3
+            "$PY" manage.py shell -c "from django.conf import settings; from apps.arman import brain; print('cfg', getattr(settings,'ARMAN_ENABLED',None), getattr(settings,'AI_PROXY_ENABLED',None), len(brain._keys()), brain.available())" 2>&1 | tail -3
+            echo "==4 one real brain call =="
+            "$PY" manage.py shell -c "from apps.arman import brain
+            try:
+                out = brain.complete('فقط کلمه سلام را برگردان.', [{'role':'user','content':'سلام'}], temperature=0)
+                print('brain_call OK', len(out))
+            except Exception as e:
+                print('brain_call FAIL', type(e).__name__)" 2>&1 | tail -3
+          else
+            echo "env_readable=no (expected: .env is 600 root)"
+            echo "-- brain status from root-written diag (arman-diag.log) --"
+            tail -8 /opt/aop/shared/arman-diag.log 2>&1 | cut -c1-220
+          fi
+          echo "==5 recent arman log lines =="
+          timeout 20 journalctl -u aop-gunicorn --since '-3 days' --no-pager 2>/dev/null | grep -aiE 'arman|brain' | tail -10 | cut -c1-200
+          echo "==6 recent arman request statuses =="
+          timeout 20 journalctl -u aop-gunicorn --since '-3 days' --no-pager 2>/dev/null | grep -a '/api/v1/arman/' | tail -10 | cut -c1-200
+          echo "==7 nginx aop.access.log: arman paths (status codes) =="
+          ls -la /var/log/nginx/ 2>&1 | head -8
+          grep -a 'arman' /var/log/nginx/aop.access.log 2>/dev/null | tail -20 | cut -c1-240
+          echo "==7e2 last20 lines of aop.access.log =="
+          tail -20 /var/log/nginx/aop.access.log 2>/dev/null | grep -aE 'arman| (4[0-9][0-9]|5[0-9][0-9]) ' | cut -c1-240
+          echo "==7b journal readability =="
+          journalctl -u aop-gunicorn -n 2 --no-pager 2>&1 | head -4
+          echo "==7c env file readable by deploy =="
+          test -r /opt/aop/shared/.env && echo env_readable || echo env_unreadable
+          echo "==7d health scalars (names+bool/int only) =="
+          curl -s --max-time 8 -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ \
+            | python3 -c "import json,sys
+          try:
+              d=json.load(sys.stdin)
+              print({k:v for k,v in d.items() if isinstance(v,(bool,int))})
+          except Exception as e:
+              print('health_parse_fail', type(e).__name__)"
+          echo "==7e arman 4xx/5xx =="
+          grep -a 'arman' /var/log/nginx/aop.access.log 2>/dev/null | grep -aE ' (4[0-9][0-9]|5[0-9][0-9]) ' | tail -10 | cut -c1-240
+          echo "==8 update.log arman_diag (root-written) =="
+          awk '/=== arman_diag /,/=== end arman_diag ===/' /opt/aop/shared/update.log 2>/dev/null | tail -45 | cut -c1-240
+          echo "==9 files (shared dir) =="
+          ls -la /opt/aop/shared/ 2>&1 | head -14
+          echo "==diagfile tail=="
+          tail -c 500 /opt/aop/shared/arman-diag.log 2>&1 | tr '\n' '|' | cut -c1-500
+          echo "==10 connectivity tokens =="
+          SS_BIN=$(command -v ss || command -v netstat || echo none)
+          echo "ss_bin=$SS_BIN"
+          LISTEN=$( ($SS_BIN -tln 2>/dev/null || true) | grep -oE ':(80|443)\b' | sort -u | tr -d ':' | tr '\n' ',')
+          echo "listen_ports=${LISTEN:-none}"
+          if sudo -n true 2>/dev/null; then SUDO_N=yes; else SUDO_N=no; fi
+          echo "sudo_n=$SUDO_N"
+          NGX_OUT=""
+          if [ "$SUDO_N" = yes ]; then NGX_OUT=$(sudo -n /usr/sbin/nginx -T 2>/dev/null); fi
+          if [ -z "$NGX_OUT" ]; then NGX_OUT=$(/usr/sbin/nginx -T 2>/dev/null); NGX_SRC=user; else NGX_SRC=sudo; fi
+          echo "nginx_T=$([ -n "$NGX_OUT" ] && echo ok || echo fail) source=$NGX_SRC"
+          echo "$NGX_OUT" | grep -oE 'ssl_protocols [^;]+;' | head -2 | sed 's/^/proto=/'
+          echo "$NGX_OUT" | grep -c 'listen.*443' | sed 's/^/listen443_lines=/'
+          echo "$NGX_OUT" | grep -oE 'ssl_certificate [^;]+;' | head -4 | sed 's/^/certfile=/'
+          echo "$NGX_OUT" | grep -oE 'server_name [^;]+;' | head -4 | sed 's/^/sname=/'
+          echo "$NGX_OUT" | grep -oE 'limit_req[^;]*;|limit_conn [^;]+;' | head -4 | sed 's/^/limit=/'
+          echo "==11 local cert probe =="
+          echo | timeout 10 openssl s_client -connect 127.0.0.1:443 -servername lalamoz.ir 2>/dev/null | openssl x509 -noout -dates 2>/dev/null | tr '\n' ' ' | sed 's/^/local_cert=/'
+          echo
+          echo "==12 firewall/fail2ban =="
+          if [ "$SUDO_N" = yes ]; then
+            sudo -n ufw status 2>/dev/null | head -1 | sed 's/^/ufw=/'
+            echo "ufw_allows=$(sudo -n ufw status 2>/dev/null | grep -c ALLOW)"
+          else
+            echo "ufw=unknown_no_sudo"
+          fi
+          if command -v fail2ban-client >/dev/null 2>&1; then echo "f2b=present"; else echo "f2b=absent"; fi
+          echo "==13 access aggregates =="
+          echo "alog_exists=$(test -e /var/log/nginx/aop.access.log && echo yes || echo no)"
+          echo "alog_readable=$(test -r /var/log/nginx/aop.access.log && echo yes || echo no)"
+          ls -la /var/log/nginx/ 2>&1 | head -10
+          grep -rs 'access_log\|error_log' /etc/nginx/nginx.conf /etc/nginx/sites-available/ /etc/nginx/conf.d/ 2>/dev/null | head -8
+          awk '{print $9}' /var/log/nginx/aop.access.log 2>/dev/null | sort | uniq -c | sort -rn | head -6 | tr -s ' ' | tr '\n' ';' | sed 's/^/hist=/'
+          echo "recent_statuses=$(tail -30 /var/log/nginx/aop.access.log 2>/dev/null | awk '{print $9}' | tr '\n' ',')"
+          echo "distinct_ips_last30=$(tail -30 /var/log/nginx/aop.access.log 2>/dev/null | awk '{print $1}' | sort -u | wc -l)"
+          echo "last_line_ts=$(tail -1 /var/log/nginx/aop.access.log 2>/dev/null | grep -oE '\[[^]]+\]' | head -1)"
+          echo "==14 errors (client IPs redacted) =="
+          if [ "$SUDO_N" = yes ]; then ERRF=$(sudo -n tail -6 /var/log/nginx/error.log 2>/dev/null); else ERRF=$(tail -6 /var/log/nginx/error.log 2>/dev/null); fi
+          if [ -n "$ERRF" ]; then echo "$ERRF" | sed -E 's/client [0-9]{1,3}(\.[0-9]{1,3}){3}/client IP/g' | cut -c1-220 | sed 's/^/err=/'; else echo "err=unreadable"; fi
+          HSEC=$(grep -acE 'SSL_do_handshake|handshake failed|no shared cipher' /var/log/nginx/error.log 2>/dev/null)
+          echo "tls_handshake_errs=${HSEC:-na}"
+          echo "::notice title=diag-vps-conn::sudo=$SUDO_N ports=${LISTEN:-none} ss=$SS_BIN nginxT=$([ -n "$NGX_OUT" ] && echo ok || echo fail) f2b=$(command -v fail2ban-client >/dev/null 2>&1 && echo present || echo absent)"
+          echo "::notice title=diag-vps-tls::$(echo "$NGX_OUT" | grep -oE 'ssl_protocols [^;]+;|listen [^;]*443[^;]*;|ssl_certificate [^;]+;|server_name [^;]+;' | head -10 | tr '\n' ' ') | local_cert=$(echo | timeout 8 openssl s_client -connect 127.0.0.1:443 -servername lalamoz.ir 2>/dev/null | openssl x509 -noout -dates 2>/dev/null | tr '\n' ' ')"
+          echo "::notice title=diag-vps-firewall::$(if [ "$SUDO_N" = yes ]; then sudo -n ufw status 2>/dev/null | head -1; else echo no_sudo; fi | tr '\n' ' ') allows=$( [ "$SUDO_N" = yes ] && sudo -n ufw status 2>/dev/null | grep -c ALLOW || echo na)"
+          echo "::notice title=diag-vps-access::hist=$(awk '{print $9}' /var/log/nginx/aop.access.log 2>/dev/null | sort | uniq -c | sort -rn | head -6 | tr '\n' ',') recent=$(tail -30 /var/log/nginx/aop.access.log 2>/dev/null | awk '{print $9}' | tr '\n' ',') distinct=$(tail -30 /var/log/nginx/aop.access.log 2>/dev/null | awk '{print $1}' | sort -u | wc -l) last=$(tail -1 /var/log/nginx/aop.access.log 2>/dev/null | grep -oE '\[[^]]+\]' | head -1)"
+          echo "::notice title=diag-vps-errors::tls_errs=${HSEC:-na} $(echo "$ERRF" | sed -E 's/client [0-9]{1,3}(\.[0-9]{1,3}){3}/IP/g' | tr '\n' '~' | cut -c1-350)"
+          echo "::notice title=diag-vps-alog::exists=$(test -e /var/log/nginx/aop.access.log && echo yes || echo no) readable=$(test -r /var/log/nginx/aop.access.log && echo yes || echo no) files=$(ls /var/log/nginx/ 2>/dev/null | tr '\n' ',') conf=$(grep -rs 'access_log' /etc/nginx/nginx.conf /etc/nginx/sites-available/ /etc/nginx/conf.d/ 2>/dev/null | head -3 | tr '\n' '~' | cut -c1-300)"
+          exit 0
+          REMOTE
+          )
+          RC=$?
+          echo "diag_rc=$RC"
+          printf '%s\n' "$OUT"
+          # notice عمومی فقط بخش‌های امن: forensics/کدها/brain/health —
+          # لاگ خام journalctl و access.log (بخش‌های5-7) فقط در step log می‌ماند.
+          SAFE=$(printf '%s\n' "$OUT" | awk '/^==5 /{skip=1} /^==8 /{skip=0} /^==10 /{skip=1} !skip' | tr '\n' '|' | tr -s '|' | cut -c1-1500)
+          echo "::notice title=diag-armans::rc=$RC | $SAFE"
+          exit 0
+
+      - name: Probe public endpoint from runner
+        run: |
+          set +e
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 -X POST \
+            -H 'Content-Type: application/json' \
+            -d '{"text":"x"}' https://lalamoz.ir/api/v1/arman/message/ 2>/dev/null)
+          [ -n "$code" ] || code=000
+          echo "public_post_status=$code (403=csrf/auth gate normal, 401=auth, 5xx=server)"
+          echo "::notice title=diag-armans-public::POST /api/v1/arman/message/ status=$code"
+          echo "== public GET matrix (runner → lalamoz.ir) =="
+          CODES=""
+          for path in "/" "/api/v1/health/" "/api/v1/auth/csrf/" "/api/v1/auth/me/" "/api/v1/state/" "/assets/js/api-client.js?v=1" "/assets/js/arman.js?v=6" "/assets/css/app.css"; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' --max-time 12 "https://lalamoz.ir${path}")
+            echo "GET ${path} → ${c}"
+            CODES="${CODES} ${path}=${c}"
+          done
+          echo "::notice title=diag-public-matrix::$CODES"
+          echo -n "health body: "
+          curl -s --max-time 12 -H 'X-Forwarded-Proto: https' "https://lalamoz.ir/api/v1/health/" | head -c 300
+          echo
+          exit 0
+
+      - name: Connectivity audit (DNS/TLS from runner)
+        run: |
+          set +e
+          echo "== DNS multi-resolver (runner → public resolvers) =="
+          # IPها در annotation ماسک می‌شوند → نقطه‌ها را _ می‌کنیم تا مقدار خوانا بماند
+          A8=""; W8=""
+          for r in 8.8.8.8 1.1.1.1 9.9.9.9; do
+            a=$(dig +time=3 +tries=1 +short @"$r" lalamoz.ir A 2>/dev/null | head -3 | tr '.' '_' | tr '\n' ',')
+            w=$(dig +time=3 +tries=1 +short @"$r" www.lalamoz.ir A 2>/dev/null | head -3 | tr '.' '_' | tr '\n' ',')
+            rn=$(echo "$r" | tr '.' '_')
+            echo "@$rn apex=[${a:-NXDOMAIN_or_timeout}] www=[${w:-NXDOMAIN_or_timeout}]"
+            [ "$r" = "8.8.8.8" ] && { A8="$a"; W8="$w"; }
+          done
+          echo "== NS + SOA =="
+          NSLIST=$(dig +short @8.8.8.8 lalamoz.ir NS | tr '\n' ' ')
+          echo "ns=$NSLIST"
+          dig +time=3 +tries=1 @8.8.8.8 lalamoz.ir SOA +noall +answer | head -2
+          echo "== direct authoritative query =="
+          NSIP=$(dig +short @8.8.8.8 dew.parspack.net A | head -1)
+          echo "auth_ns_ip=$(echo "${NSIP:-unknown}" | tr '.' '_')"
+          if [ -n "$NSIP" ]; then
+            AUTH=$(dig +time=4 +tries=1 @"$NSIP" lalamoz.ir A +short 2>/dev/null | head -3 | tr '.' '_' | tr '\n' ',')
+            echo "auth_answer=[${AUTH:-timeout}]"
+          fi
+          echo "== HTTPS/HTTP from runner =="
+          AX=$(curl -sS -o /dev/null -w '%{http_code} t=%{time_total}' --max-time 15 https://lalamoz.ir/ 2>/dev/null || echo FAIL)
+          WX=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://www.lalamoz.ir/ 2>/dev/null || echo FAIL)
+          HT=$(curl -sS -o /dev/null -w '%{http_code} redirect=%{redirect_url}' --max-time 15 http://lalamoz.ir/ 2>/dev/null || echo FAIL)
+          echo "apex_https=$AX"; echo "www_https=$WX"; echo "apex_http=$HT"
+          echo "== certificate =="
+          CERT=$(echo | timeout 15 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir 2>/dev/null | openssl x509 -noout -subject -issuer -dates 2>/dev/null | tr '\n' ' ')
+          echo "cert=${CERT:-probe_FAILED}"
+          echo | timeout 15 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir 2>/dev/null | openssl x509 -noout -text 2>/dev/null | grep -A1 'Subject Alternative Name' | head -2
+          echo "== direct IP with SNI (bypass DNS) =="
+          IPX=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -k -H 'Host: lalamoz.ir' https://188.212.99.237/ 2>/dev/null || echo FAIL)
+          echo "ip_https=$IPX"
+          echo "== TLS protocol versions =="
+          for v in -tls1_2 -tls1_3; do
+            vo=$(echo | timeout 8 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir $v 2>/dev/null | grep -E 'Protocol *:|Cipher *:|alert|errno' | head -2 | tr '\n' ' ')
+            echo "$v: ${vo:-no_output}"
+          done
+          echo "::notice title=diag-connectivity::dns_apex=[${A8:-none}] dns_www=[${W8:-none}] apex=$AX www=$WX http=$HT ip=$IPX cert=${CERT:-FAILED} auth_ns=$(echo "${NSIP:-unk}" | tr '.' '_') auth_ans=[${AUTH:-na}]"
+          exit 0
+
+      - name: Iran vantage (Iranian resolvers + multi-node check)
+        run: |
+          set +e
+          echo "== Iranian recursive resolvers (runner → IR, UDP53) =="
+          # کنترل با google.com: پاسخ کنترل ≠ پاسخ lalamoz.ir → شواهد فیلترینگ DNS
+          IRDNS="91.99.101.12 37.156.145.229 91.239.100.100 80.191.40.41 217.218.155.155 213.176.123.5 185.51.200.10"
+          RES=""
+          for d in $IRDNS; do
+            dn=$(echo "$d" | tr '.' '_')
+            ctrl=$(dig +time=3 +tries=1 +short @"$d" google.com A 2>/dev/null | head -1 | tr '.' '_')
+            ans=$(dig +time=3 +tries=1 +short @"$d" lalamoz.ir A 2>/dev/null | head -3 | tr '.' '_' | tr '\n' ',')
+            www=$(dig +time=3 +tries=1 +short @"$d" www.lalamoz.ir A 2>/dev/null | head -2 | tr '.' '_' | tr '\n' ',')
+            echo "$dn ctrl=[${ctrl:-none}] apex=[${ans:-none}] www=[${www:-none}]"
+            RES="$RES $dn:ctrl=${ctrl:-x}/apex=${ans:-x}/www=${www:-x};"
+          done
+          echo "::notice title=diag-iran-dns::$RES"
+          echo "== check-host.net multi-node HTTP =="
+          CH=$(curl -sS --max-time 15 -H 'Accept: application/json' 'https://check-host.net/check-http?host=https%3A%2F%2Flalamoz.ir%2F&max_nodes=10' 2>/dev/null)
+          RID=$(echo "$CH" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("request_id",""))' 2>/dev/null)
+          echo "rid=${RID:-none}"
+          if [ -n "$RID" ]; then
+            echo "$CH" | python3 -c 'import json,sys; d=json.load(sys.stdin).get("nodes",{}); print("node_countries=" + ",".join(sorted({(v.get("country") or "?") for v in d.values()})))' 2>/dev/null
+            sleep 15
+            CHRES=$(curl -sS --max-time 15 -H 'Accept: application/json' "https://check-host.net/check-result/$RID" 2>/dev/null)
+            SUMMARY=$(echo "$CHRES" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(", ".join((nid + "=pending" if not vals else (nid + "=err" if (vals[0] or {}).get("error") else nid + "=" + str((vals[0] or {}).get("status_code") or (vals[0] or {}).get("status") or "?"))) for nid, vals in d.items())[:900])' 2>/dev/null)
+            echo "CH: $SUMMARY"
+            echo "::notice title=diag-checkhost::$SUMMARY"
+          else
+            echo "::notice title=diag-checkhost::request_failed"
+          fi
+          exit 0
+
+      - name: Post-fix verification (cookie + apex-first + check-host)
+        run: |
+          set +e
+          echo "== health cookie =="
+          HDRS=$(curl -sS -D - -o /dev/null --max-time 12 https://lalamoz.ir/api/v1/health/ 2>/dev/null)
+          HAS_VID=$(printf '%s' "$HDRS" | grep -ci 'set-cookie: aop_vid=' || true)
+          HCODE=$(printf '%s' "$HDRS" | head -1 | tr -d '\r')
+          VID=$([ "${HAS_VID:-0}" -gt 0 ] && echo present || echo absent)
+          echo "aop_vid=$VID $HCODE"
+          echo "== apex-first dig (rate-limit vs filter disambiguation) =="
+          AFD=""
+          for d in 37.156.145.229 80.191.40.41 213.176.123.5 217.218.155.155; do
+            dn=$(echo "$d" | tr '.' '_')
+            ans=$(dig +time=4 +tries=1 +short @"$d" lalamoz.ir A 2>/dev/null | head -2 | tr '.' '_' | tr '\n' ',')
+            sleep 4
+            ctrl=$(dig +time=4 +tries=1 +short @"$d" google.com A 2>/dev/null | head -1 | tr '.' '_')
+            echo "$dn first_apex=[${ans:-none}] then_ctrl=[${ctrl:-none}]"
+            AFD="$AFD $dn:first=${ans:-x}/ctrl=${ctrl:-x};"
+          done
+          echo "== check-host debug =="
+          RAW=$(curl -sS --max-time 15 -H 'Accept: application/json' 'https://check-host.net/check-http?host=https%3A%2F%2Flalamoz.ir%2F&max_nodes=8' 2>/dev/null)
+          RID=$(printf '%s' "$RAW" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("request_id",""))' 2>/dev/null)
+          CHEAD=$(printf '%s' "$RAW" | head -c 120)
+          echo "rid=${RID:-none} head=$CHEAD"
+          SUM="rid=${RID:-none}"
+          if [ -n "$RID" ]; then
+            sleep 15
+            CHRES=$(curl -sS --max-time 15 -H 'Accept: application/json' "https://check-host.net/check-result/$RID" 2>/dev/null)
+            PART=$(printf '%s' "$CHRES" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(", ".join((nid + "=pending" if not vals else (nid + "=err" if (vals[0] or {}).get("error") else nid + "=" + str((vals[0] or {}).get("status_code") or "?"))) for nid, vals in d.items())[:700])' 2>/dev/null)
+            echo "CH: $PART"
+            SUM="$SUM | $PART"
+          fi
+          echo "::notice title=diag-post::vid=$VID health=[$HCODE] apex_first=$AFD checkhost=$SUM"
+          exit 0
+
+      - name: Infra audit (TLS depth + VPS layer)
+        run: |
+          set +e
+          echo "== TLS handshake detail (runner → lalamoz.ir) =="
+          TLSINFO=$(echo | timeout 15 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir -showtls 2>/dev/null | grep -E "Protocol|Cipher is|ALPN|Verify return" | head -6 | tr '\n' '|')
+          echo "tls13: $TLSINFO"
+          T12=$(echo | timeout 15 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir -tls1_2 2>/dev/null | grep -E "Protocol|Cipher is" | head -2 | tr '\n' '|')
+          echo "tls12: ${T12:-FAILED}"
+          CHAIN=$(echo | timeout 15 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir -showcerts 2>/dev/null | grep -E "s:|i:|Verify return code" | head -8 | tr '\n' '|')
+          echo "chain: $CHAIN"
+          SAN=$(echo | timeout 15 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir 2>/dev/null | openssl x509 -noout -text 2>/dev/null | grep -A1 "Subject Alternative Name" | tail -1 | sed 's/^ *//')
+          echo "san: $SAN"
+          H2=$(curl -sS -o /dev/null -w 'http2=%{http_code} ver=%{http_version} t=%{time_total}' --http2 --max-time 15 https://lalamoz.ir/ 2>/dev/null)
+          H1=$(curl -sS -o /dev/null -w 'http11=%{http_code} ver=%{http_version}' --http1.1 --max-time 15 https://lalamoz.ir/ 2>/dev/null)
+          RED=$(curl -sS -o /dev/null -w '%{http_code}→%{redirect_url}' --max-time 10 http://lalamoz.ir/ 2>/dev/null)
+          echo "$H2 | $H1 | redirect=$RED"
+          CODES=$(for p in / /api/v1/health/ /assets/css/app.css /assets/js/app.js /assets/images/icon-192.png; do curl -sS -o /dev/null -w "%{http_code}:%{time_total} " --max-time 12 "https://lalamoz.ir$p" 2>/dev/null; done)
+          echo "asset_matrix: $CODES"
+          echo "::notice title=diag-tls::v13=[${TLSINFO}] v12=[${T12:-FAILED}] $H2 $H1 redirect=$RED san=${SAN:-?}"
+          echo "::notice title=diag-assets::$CODES"
+          echo "== VPS layer (read-only, no sudo) =="
+          echo "ipv6_global=$(ip -6 addr show scope global 2>/dev/null | grep -c inet6 || echo0)"
+          echo "ipv6_default=$(ip -6 route show default 2>/dev/null | head -1 || echo none)"
+          echo "mtu=$(ip link show 2>/dev/null | grep -oE 'mtu [0-9]+' | sort -u | tr '\n' ',' )"
+          echo "ufw_conf=$(cat /etc/ufw/ufw.conf 2>/dev/null | tr '\n' ' ' | cut -c1-160 || echo unreadable)"
+          echo "nginx_site_readable=$(test -r /etc/nginx/sites-available/aop.conf && echo yes || echo no)"
+          if [ -r /etc/nginx/sites-available/aop.conf ]; then
+            grep -nE "ssl_protocols|ssl_ciphers|ssl_prefer|listen |http2|server_name|limit_req|access_log|gzip " /etc/nginx/sites-available/aop.conf | head -20
+          fi
+          echo "services: nginx=$(systemctl is-active nginx 2>/dev/null) gunicorn=$(systemctl is-active aop-gunicorn 2>/dev/null)"
+          echo "cert_files=$(ls /etc/letsencrypt/live/ 2>/dev/null | tr '\n' ',' || echo none)"
+          OUT2=$(journalctl -u aop-gunicorn --since '-12 hours' --no-pager 2>/dev/null | grep -cE '" (4[0-9][0-9]|5[0-9][0-9]) ')
+          echo "gunicorn_4xx5xx_12h=${OUT2:-unreadable}"
+          echo "::notice title=diag-vps-layer::ipv6_global=$(ip -6 addr show scope global 2>/dev/null | grep -c inet6 || echo0) mtu=$(ip link show 2>/dev/null | grep -oE 'mtu [0-9]+' | sort -u | tr '\n' ',') ufw=$(grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || echo unreadable) site_conf=$(test -r /etc/nginx/sites-available/aop.conf && echo readable || echo no) nginx=$(systemctl is-active nginx 2>/dev/null) gunicorn=$(systemctl is-active aop-gunicorn 2>/dev/null) err12h=${OUT2:-na}"
+          echo "== procs (ps) =="
+          ps aux2>/dev/null | grep -E "nginx: worker|gunicorn" | grep -v grep | head -4 | awk '{print $11,$12,$13}' | tr '\n' '|'
+          echo
+          echo "== TLS1.3 explicit =="
+          T13=$(echo | timeout 12 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir -tls1_3 2>&1 | grep -E "Protocol *:|Cipher is|alert|no protocols" | head -3 | tr '\n' '|')
+          echo "tls13: ${T13:-empty}"
+          echo "::notice title=diag-followup::tls13=[${T13:-empty}] procs=$(ps aux 2>/dev/null | grep -E 'nginx: worker|gunicorn' | grep -v grep | wc -l) ufw=$(grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || echo na)"
+          exit 0

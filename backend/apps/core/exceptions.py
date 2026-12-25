@@ -3,13 +3,13 @@ from rest_framework.views import exception_handler
 
 _FA = {
     "not_authenticated": "برای این کار باید وارد حساب شوی.",
-    "authentication_failed": "احراز هویت ناموفق بود.",
+    "authentication_failed": "ورود تأیید نشد.",
     "permission_denied": "اجازهٔ این کار را نداری.",
-    "not_found": "مورد درخواستی پیدا نشد.",
+    "not_found": "مورد پیدا نشد.",
     "method_not_allowed": "این متد برای این مسیر مجاز نیست.",
     "throttled": "تعداد درخواست‌ها زیاد بود؛ کمی بعد دوباره تلاش کن.",
     "parse_error": "بدنهٔ درخواست قابل خواندن نیست.",
-    "unsupported_media_type": "قالب درخواست پشتیبانی نمی‌شود.",
+    "unsupported_media_type": "قالب درخواست پشتیبانی نمی‌شه.",
 }
 
 
@@ -32,5 +32,5 @@ def fa_exception_handler(exc, context):
     elif isinstance(data, dict):
         data.setdefault("code", "validation_error")
     elif isinstance(data, list):
-        response.data = {"detail": "داده‌های ارسالی معتبر نیست.", "code": "validation_error", "errors": data}
+        response.data = {"detail": "اطلاعات ارسالی معتبر نیست.", "code": "validation_error", "errors": data}
     return response

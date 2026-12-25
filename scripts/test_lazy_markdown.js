@@ -35,7 +35,14 @@ assert.ok(!/^import |\brequire\(/m.test(app.slice(start,end)),'injector must not
 assert.ok(!/src="[^"]*lottie\.min\.js/.test(fs.readFileSync(path.join(root,'index.html'),'utf8')),
   'lottie.min.js must not be a static script tag');
 assert.match(workout,/scriptChunk\('\.\/assets\/js\/lottie\.min\.js\?v=16', 'lottie'/);
-assert.match(workout,/Promise\.all\(\[ensureLottieRuntime\(\), ensureLottie\(\)\]\)/);
+/* The guide downloads only the shard that holds its own exercise; the "load
+   everything" entry point still exists for explicit callers. */
+/* The player must wait for this exercise's own shard, and must skip the shards
+   entirely when the animation is already embedded in the data file. */
+assert.match(workout,/const hasInline = !!\(exercise && exercise\.lottie\)/);
+assert.match(workout,/hasInline \? null : ensureAnimations\(\[exercise\?\.id\]\)/);
+assert.match(workout,/function ensureAnimations\(ids\)/);
+assert.match(workout,/function ensureShard\(n\)/);
 assert.match(workout,/window\.AopLottieFailed/,'failed player must be remembered');
 
 console.log('lazy KaTeX/Lottie loading: OK');

@@ -1,0 +1,69 @@
+name: VPS bootstrap (self-update source)
+
+# Repairs the server-side GitHub -> VPS update path.
+#
+#   status  - read only report: deployed commit, deploy-source.env, timer, health
+#   source  - point /opt/aop/shared/deploy-source.env at this repository and
+#             prove the server can download its main branch
+#   deploy  - force a full deploy of the current main (backup -> migrate ->
+#             restart -> health -> automatic rollback on failure)
+#
+# Only ever runs when dispatched by hand: nothing here fires on push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "status (read only) | source (fix repo pointer) | deploy (ship main now)"
+        type: choice
+        options: [status, source, deploy]
+        default: status
+      repo_slug:
+        description: "owner/repo the server should pull from"
+        required: false
+        default: "lLeMatl/LaLaMoz"
+      branch_name:
+        description: "branch the server should follow"
+        required: false
+        default: "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vps-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bootstrap
+        env:
+          MODE: ${{ github.event.inputs.mode }}
+          REPO_SLUG: ${{ github.event.inputs.repo_slug }}
+          BRANCH_NAME: ${{ github.event.inputs.branch_name }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOSTNAME: ${{ secrets.VPS_HOSTNAME }}
+          VPS_IP: ${{ secrets.VPS_IP }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          VPS_SSH_USER: ${{ secrets.VPS_SSH_USER }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          VPS_SSH_PRIVATE: ${{ secrets.VPS_SSH_PRIVATE }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KEY: ${{ secrets.VPS_KEY }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          VPS_APP_DIR: ${{ vars.VPS_APP_DIR }}
+        run: |
+          chmod +x .github/scripts/vps-bootstrap.sh
+          bash .github/scripts/vps-bootstrap.sh
