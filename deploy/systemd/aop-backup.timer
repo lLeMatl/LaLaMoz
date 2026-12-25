@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily AOP database backup (03:30 Tehran-ish server time)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

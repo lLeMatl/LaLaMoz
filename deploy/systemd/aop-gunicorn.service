@@ -1,0 +1,26 @@
+[Unit]
+Description=AOP Gunicorn (Django backend)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=notify
+User=aop
+Group=aop
+WorkingDirectory=/opt/aop/current/backend
+EnvironmentFile=/opt/aop/shared/.env
+ExecStart=/opt/aop/venv/bin/gunicorn config.wsgi:application --config /opt/aop/current/deploy/gunicorn.conf.py
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=30
+LimitNOFILE=65535
+MemoryMax=1500M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/aop /var/log/aop /opt/aop
+
+[Install]
+WantedBy=multi-user.target

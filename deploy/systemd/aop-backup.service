@@ -1,0 +1,8 @@
+[Unit]
+Description=AOP PostgreSQL backup
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/aop/current/deploy/backup.sh

@@ -1,0 +1,35 @@
+/* Shared across dashboard and onboarding: quieter light, unchanged hit areas. */
+:is(button,[role="button"],input[type="button"],input[type="submit"],.btn,.aw-btn),
+:is(button,[role="button"],input[type="button"],input[type="submit"],.btn,.aw-btn):is(:hover,:active,:focus){
+  box-shadow:0 1px 2px rgba(0,0,0,.16)!important;
+  text-shadow:none!important;
+  filter:none!important;
+}
+:is(button,[role="button"],.btn,.aw-btn)::before,
+:is(button,[role="button"],.btn,.aw-btn)::after{box-shadow:none!important;text-shadow:none!important;filter:none!important}
+/* Solid, subdued primary surfaces keep white labels legible without neon halos. */
+.btn-primary,.aw-btn-primary{background:#153344!important;border-color:#42697b!important;color:#edf4fa!important}
+.btn-primary:hover:not(:disabled),.aw-btn-primary:hover:not(:disabled){background:#1a4052!important;border-color:#678d9e!important}
+.btn:not(.btn-primary):not(.btn-danger):not(.btn-gold):hover:not(:disabled){background-color:rgba(var(--accent-rgb,59,232,255),.08)!important}
+/* Preserve native/explicit keyboard outlines; do not dim content or disabled states. */
+:is(button,[role="button"],.btn,.aw-btn):focus-visible{outline:2px solid #91c9dd!important;outline-offset:3px!important}
+
+.aop-meal-card,.aop-daily-activity,.aop-smart-activity{
+  background:#0a111d!important;border-color:#2e4258!important;
+  box-shadow:0 3px 10px rgba(0,0,0,.16)!important;
+}
+.aop-meal-card::before{opacity:.3;box-shadow:none!important}
+:is(.aop-meal-card,.aop-daily-activity,.aop-smart-activity) *{text-shadow:none!important}
+.aop-meal-heading-icon,.aop-meal-total-card,.aop-meal-form,.aop-meal-macro-card{
+  background:#0d1825!important;border-color:#30475b!important;box-shadow:none!important;
+}
+.aop-meal-heading-icon{color:#9ac8d9!important}
+.aop-meal-kicker,.aop-activity-header .tech{color:#9ac8d9!important}
+.aop-meal-submit,.aop-activity-submit{
+  background:#173b4a!important;border-color:#527f91!important;color:#edf5fa!important;
+}
+.aop-meal-submit:hover:not(:disabled),.aop-activity-submit:hover:not(:disabled){background:#204858!important;border-color:#749cad!important}
+:is(.aop-meal-card,.aop-daily-activity,.aop-smart-activity) :is(input,textarea,select):focus{box-shadow:none!important}
+:is(.aop-meal-card,.aop-daily-activity,.aop-smart-activity) :is(input,textarea,select):focus-visible{outline:2px solid #91c9dd!important;outline-offset:2px!important}
+/* Retain warning colours and progress amounts, lower only emitted glow. */
+.aop-meal-progress-fill,.aop-meal-progress-fill::after,.aop-meal-macro-bar i{box-shadow:none!important;filter:none!important}

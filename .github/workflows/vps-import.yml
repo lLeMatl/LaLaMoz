@@ -1,0 +1,128 @@
+name: Import LaLaMoz from VPS
+
+# Pulls the LaLaMoz project tree off the VPS on this runner and commits it to
+# the branch the workflow runs on.
+#
+# Credentials come from repository secrets (Settings -> Secrets and variables
+# -> Actions). For every slot the first populated variable wins:
+#   host        VPS_HOST | VPS_HOSTNAME | VPS_IP | SSH_HOST
+#   port        VPS_SSH_PORT | VPS_PORT | SSH_PORT                  (default 22)
+#   user        VPS_SSH_USER | VPS_USER | VPS_USERNAME | SSH_USER | DEPLOY_USER
+#                                                                  (default root)
+#   private key VPS_SSH_PRIVATE | VPS_SSH_PRIVATE_KEY | VPS_SSH_KEY | VPS_KEY |
+#               SSH_PRIVATE_KEY | VPS_SSH_KEY_PEM | VPS_PRIVATE_KEY |
+#               PRIVATE_KEY | SSH_KEY | DEPLOY_KEY | VPS_DEPLOY_KEY | ...
+#   password    VPS_SSH_PASSWORD | VPS_PASSWORD | VPS_PASS | SSH_PASSWORD
+#   host key    VPS_SSH_PUBLIC | VPS_SSH_HOST_KEY | VPS_HOST_KEY
+#   fingerprint VPS_SSH_FINGERPRINT | VPS_HOST_FINGERPRINTS | VPS_FINGERPRINT
+#   remote path VPS_LALAMOZ_PATH | LALAMOZ_PATH | VPS_PROJECT_PATH | VPS_PATH
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "import = copy the tree into the repo, discover = only report candidates"
+        type: choice
+        options: [import, discover]
+        default: import
+      candidates:
+        description: "Comma separated paths to evaluate instead of the auto-detected ones"
+        required: false
+        default: ""
+      remote_path:
+        description: "Path of the LaLaMoz tree on the VPS (empty = auto-detect)"
+        required: false
+        default: ""
+      branch:
+        description: "Branch to import into (empty = current branch)"
+        required: false
+        default: ""
+      max_total_mb:
+        description: "Refuse the import above this total size"
+        required: false
+        default: "900"
+  push:
+    branches:
+      - "arena/**"
+    paths:
+      - ".github/workflows/vps-import.yml"
+      - ".github/scripts/vps-import.sh"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vps-import-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Import from VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOSTNAME: ${{ secrets.VPS_HOSTNAME }}
+          VPS_IP: ${{ secrets.VPS_IP }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          VPS_SSH_USER: ${{ secrets.VPS_SSH_USER }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          VPS_SSH_PRIVATE: ${{ secrets.VPS_SSH_PRIVATE }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KEY: ${{ secrets.VPS_KEY }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          VPS_SSH_KEY_PEM: ${{ secrets.VPS_SSH_KEY_PEM }}
+          VPS_SSH_PEM: ${{ secrets.VPS_SSH_PEM }}
+          VPS_PEM: ${{ secrets.VPS_PEM }}
+          VPS_PRIVATE_KEY: ${{ secrets.VPS_PRIVATE_KEY }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+          LALAMOZ_SSH_KEY: ${{ secrets.LALAMOZ_SSH_KEY }}
+          VPS_SSH_ID_RSA: ${{ secrets.VPS_SSH_ID_RSA }}
+          VPS_SSH_PRIVKEY: ${{ secrets.VPS_SSH_PRIVKEY }}
+          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+          VPS_PASS: ${{ secrets.VPS_PASS }}
+          SSH_PASSWORD: ${{ secrets.SSH_PASSWORD }}
+          SSH_PASS: ${{ secrets.SSH_PASS }}
+          VPS_SSH_PASS: ${{ secrets.VPS_SSH_PASS }}
+          VPS_ROOT_PASSWORD: ${{ secrets.VPS_ROOT_PASSWORD }}
+          VPS_SSH_ROOT_PASSWORD: ${{ secrets.VPS_SSH_ROOT_PASSWORD }}
+          VPS_SSH_PUBLIC: ${{ secrets.VPS_SSH_PUBLIC }}
+          VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_SSH_PUBKEY: ${{ secrets.VPS_SSH_PUBKEY }}
+          VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          VPS_HOST_FINGERPRINTS: ${{ secrets.VPS_HOST_FINGERPRINTS }}
+          VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
+          VPS_SSH_HOST_FINGERPRINT: ${{ secrets.VPS_SSH_HOST_FINGERPRINT }}
+          VPS_LALAMOZ_PATH: ${{ secrets.VPS_LALAMOZ_PATH }}
+          LALAMOZ_PATH: ${{ secrets.LALAMOZ_PATH }}
+          VPS_PROJECT_PATH: ${{ secrets.VPS_PROJECT_PATH }}
+          VPS_PATH: ${{ secrets.VPS_PATH }}
+          VPS_APP_PATH: ${{ secrets.VPS_APP_PATH }}
+          MODE: ${{ github.event.inputs.mode || (github.event_name == 'push' && 'discover' || 'import') }}
+          CANDIDATE_INPUT: ${{ github.event.inputs.candidates }}
+          REMOTE_PATH_INPUT: ${{ github.event.inputs.remote_path }}
+          BRANCH: ${{ github.event.inputs.branch }}
+          MAX_TOTAL_MB: ${{ github.event.inputs.max_total_mb || '900' }}
+          GIT_AUTHOR_NAME: lalamoz-import-bot
+          GIT_AUTHOR_EMAIL: lalamoz-import-bot@users.noreply.github.com
+        run: |
+          chmod +x .github/scripts/vps-import.sh
+          bash .github/scripts/vps-import.sh

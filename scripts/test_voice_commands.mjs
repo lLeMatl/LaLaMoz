@@ -1,0 +1,40 @@
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const source=await readFile(new URL('../assets/js/voice-commands.js',import.meta.url),'utf8');
+const {normalizeVoice,parseVoiceCommand}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+assert.equal(normalizeVoice('  مَأموريت‌ها!  '),'ماموریت ها');
+for(const [phrase,route] of [['برو به خانه','home'],['صفحه سلامت','health'],['برو به تمرین','workout'],['برو به ماموریت‌ها','quests'],['باز کن تنظیمات','settings'],['صفحه اصلی','home'],['لطفا سلامت رو باز کن','health'],['اهداف و نقشه','goals'],['ببرم به تغذیه','health'],['برو صفحه سلامت','health'],['برو به صفحه اصلی','home']])assert.deepEqual(parseVoiceCommand(phrase),{type:'route',route});
+for(const [phrase,type] of [['اسکرول پایین','down'],['برو بالا','up'],['توقف شنیدن','stop'],['آخر صفحه','bottom'],['دیروز','yesterday'],['امروز','today'],['ماموریت‌های تکمیل‌شده','quest-done'],['میکروفون را خاموش کن','stop'],['راهنمای صوتی','guide'],['صفحه رو ببر پایین','down']])assert.deepEqual(parseVoiceCommand(phrase),{type});
+for(const phrase of ['حذف همه داده ها','خانه را پاک کن','برو به خانه و حذف کن','', 'ارسال پیام','لطفا برو به سلامت و حذف کن','همه ماموریت ها را پاک کن'])assert.equal(parseVoiceCommand(phrase),null);
+console.log('voice command allow-list: OK');
+
+for(const phrase of ['برو به بخش مامورت برام یه ماموریت جدید ثبت کن','یه ماموریت جدید بساز','ثبت ماموریت'])assert.deepEqual(parseVoiceCommand(phrase),{type:'quest-create',title:''});
+assert.deepEqual(parseVoiceCommand('ماموریت جدید با عنوان مطالعه کتاب ثبت کن'),{type:'quest-create',title:'مطالعه کتاب'});
+assert.deepEqual(parseVoiceCommand('عنوانش مطالعه کتاب'),{type:'quest-title',title:'مطالعه کتاب'});
+assert.deepEqual(parseVoiceCommand('تأیید ثبت ماموریت'),{type:'quest-confirm'});
+assert.deepEqual(parseVoiceCommand('برو به سلامت و دیروز'),{type:'navigate-action',route:'health',action:'yesterday'});
+assert.deepEqual(parseVoiceCommand('برو به ماموریت ها و فیلتر در انتظار'),{type:'navigate-action',route:'quests',action:'quest-todo'});
+for(const phrase of ['برو به سلامت و حذف همه داده ها','تایید حذف ماموریت','ماموریت را پاک کن','تایید ثبت ماموریت و حذف همه'])assert.equal(parseVoiceCommand(phrase),null);
+console.log('voice draft and compound commands: OK');
+assert.deepEqual(parseVoiceCommand('سختی افسانه‌ای'),{type:'quest-field',field:'difficulty',value:'legendary'});
+assert.deepEqual(parseVoiceCommand('مهلت فردا'),{type:'quest-field',field:'due',value:'فردا'});
+assert.deepEqual(parseVoiceCommand('توضیح مطالعه کتاب'),{type:'quest-field',field:'note',value:'مطالعه کتاب'});
+assert.deepEqual(parseVoiceCommand('برو به ماموریت ها و ماموریت های سخت'),{type:'navigate-action',route:'quests',action:'quest-diff-hard'});
+assert.equal(normalizeVoice('برو\u200e به سَلامت'),'برو به سلامت');
+assert.deepEqual(parseVoiceCommand('اسکرول کن پایین'),{type:'down'});
+assert.deepEqual(parseVoiceCommand('صفحه رو بالا ببر'),{type:'up'});
+
+assert.equal(parseVoiceCommand('دوربین رو خاموش کن'),null);
+for(const [phrase,route] of [['میخوام برم به صفحه سلامت','health'],['میشه منو ببر به بخش ماموریت ها','quests'],['لطفا صفحه تنظیمات رو نشون بده','settings'],['میخوام برم به نقشه ذهنی','mind']])assert.deepEqual(parseVoiceCommand(phrase),{type:'route',route});
+for(const [phrase,type] of [['میشه صفحه رو یکم اسکرول کن پایین','down'],['لطفا کمی بریم بالا','up'],['میشه میکروفون رو خاموش کن','stop']])assert.deepEqual(parseVoiceCommand(phrase),{type});
+assert.deepEqual(parseVoiceCommand('میخوام برای مطالعه کتاب یه ماموریت جدید بساز'),{type:'quest-create',title:'مطالعه کتاب'});
+assert.deepEqual(parseVoiceCommand('میشه یه ماموریت با اسم مطالعه بساز'),{type:'quest-create',title:'مطالعه'});
+for(const phrase of ['میخوام برم به سلامت و همه چیز رو پاک کن','میشه حذف همه داده ها','لطفا صفحه سلامت رو باز کن و حذف کن','میخوام تایید ثبت ماموریت و حذف همه'])assert.equal(parseVoiceCommand(phrase),null);
+console.log('local conversational phrasing and safety: OK');
+for(const separator of ['سپس','بعد','بعدش'])assert.deepEqual(parseVoiceCommand('برو به سلامت '+separator+' ثبت خوراک را بزن'),{type:'navigate-target',route:'health',target:'ثبت خوراک را بزن'});
+assert.deepEqual(parseVoiceCommand('برو به جعبه جادویی'),{type:'route',route:'magicbox'});
+for(const phrase of ['برو به سلامت سپس ثبت کن و تایید کن','برو به سلامت سپس تایید فرمان','برو به سلامت سپس ثبت خوراک سپس حذف','حذف کن سپس تایید کن'])assert.equal(parseVoiceCommand(phrase),null);
+for(const phrase of ['آینده نگری','آینده‌نگری','برو به آینده نگری','لطفا بخش آینده نگری رو باز کن'])assert.deepEqual(parseVoiceCommand(phrase),{type:'subroute',route:'magicbox',view:'region'});
+assert.equal(parseVoiceCommand('آینده نگری را حذف کن'),null);
+
+for(const phrase of ['ماموریت‌ها','مأموریت‌ها','ماموریت ها'])assert.deepEqual(parseVoiceCommand(phrase),{type:'route',route:'quests'});

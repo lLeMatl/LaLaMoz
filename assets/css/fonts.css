@@ -1,0 +1,82 @@
+/* AOP — self-hosted fonts (Vazirmatn + Chakra Petch), replaces Google Fonts CDN.
+
+   Only the weights the UI actually renders (400/700/800) are declared: the other
+   five Vazirmatn weights were fetched by every visitor and never used. Arabic
+   subsets come first per weight so the first Persian paint never waits on Latin. */
+
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/vazirmatn/vazirmatn-arabic-400.woff2') format('woff2');
+  unicode-range: U+0600–06FF, U+0750–077F, U+0880–089F, U+08A0–08FF, U+FB50–FDFF, U+FE70–FEFF;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/vazirmatn/vazirmatn-latin-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20BF;
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/chakra-petch/chakra-petch-latin-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/chakra-petch/chakra-petch-latin-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/chakra-petch/chakra-petch-latin-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/vazirmatn/vazirmatn-arabic-700.woff2') format('woff2');
+  unicode-range: U+0600–06FF, U+0750–077F, U+0880–089F, U+08A0–08FF, U+FB50–FDFF, U+FE70–FEFF;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/vazirmatn/vazirmatn-latin-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20BF;
+}
+@font-face {
+  font-family: 'Chakra Petch';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/chakra-petch/chakra-petch-latin-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/vazirmatn/vazirmatn-arabic-800.woff2') format('woff2');
+  unicode-range: U+0600–06FF, U+0750–077F, U+0880–089F, U+08A0–08FF, U+FB50–FDFF, U+FE70–FEFF;
+}
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/vazirmatn/vazirmatn-latin-800.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+2000-206F, U+20A0-20BF;
+}
