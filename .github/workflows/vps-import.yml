@@ -1,8 +1,18 @@
 name: Import LaLaMoz from VPS
 
 # Pulls the LaLaMoz project tree off the VPS onto the runner and commits it to
-# the branch this workflow runs on. Triggered automatically when the pipeline
-# itself changes, and manually via workflow_dispatch.
+# the branch this workflow runs on.
+#
+# Credentials come from repository secrets (Settings -> Secrets and variables
+# -> Actions). Recognised slots, first non-empty one wins:
+#   host        VPS_HOST | VPS_HOSTNAME | VPS_IP | SSH_HOST
+#   port        VPS_SSH_PORT | VPS_PORT | SSH_PORT              (default 22)
+#   user        VPS_SSH_USER | VPS_USER | VPS_USERNAME | SSH_USER (default root)
+#   private key VPS_SSH_PRIVATE | VPS_SSH_PRIVATE_KEY | VPS_SSH_KEY | VPS_KEY | SSH_PRIVATE_KEY
+#   password    VPS_SSH_PASSWORD | VPS_PASSWORD | VPS_PASS | SSH_PASSWORD
+#   host key    VPS_SSH_PUBLIC | VPS_SSH_HOST_KEY | VPS_HOST_KEY
+#   fingerprint VPS_SSH_FINGERPRINT | VPS_HOST_FINGERPRINTS | VPS_FINGERPRINT
+#   remote path VPS_LALAMOZ_PATH | LALAMOZ_PATH | VPS_PROJECT_PATH | VPS_PATH
 
 on:
   workflow_dispatch:
@@ -43,29 +53,66 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Report credential slots
+      - name: Check credential slots
         env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOSTNAME: ${{ secrets.VPS_HOSTNAME }}
+          VPS_IP: ${{ secrets.VPS_IP }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          VPS_SSH_USER: ${{ secrets.VPS_SSH_USER }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_PRIVATE: ${{ secrets.VPS_SSH_PRIVATE }}
+          VPS_SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KEY: ${{ secrets.VPS_KEY }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          VPS_SSH_PASSWORD: ${{ secrets.VPS_SSH_PASSWORD }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+          VPS_SSH_PUBLIC: ${{ secrets.VPS_SSH_PUBLIC }}
+          VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          VPS_HOST_FINGERPRINTS: ${{ secrets.VPS_HOST_FINGERPRINTS }}
+          VPS_LALAMOZ_PATH: ${{ secrets.VPS_LALAMOZ_PATH }}
+          LALAMOZ_PATH: ${{ secrets.LALAMOZ_PATH }}
         run: |
-          # only the *names* of available secrets are printed, never values
-          python3 - <<'PY'
-          import json, os
-          raw = os.environ.get("SECRETS_JSON") or "{}"
-          try:
-              data = json.loads(raw)
-          except Exception:
-              data = {}
-          print("available repository secret names:")
-          for name in sorted(data):
-              print(" -", name)
-          PY
+          set -u
+          check() {
+            name="$1"; value="$2"
+            if [ -n "$value" ]; then printf '  %-22s : set\n' "$name"
+            else printf '  %-22s : -\n' "$name"; fi
+          }
+          echo "credential slots:"
+          check VPS_HOST "$VPS_HOST"
+          check VPS_HOSTNAME "$VPS_HOSTNAME"
+          check VPS_IP "$VPS_IP"
+          check SSH_HOST "$SSH_HOST"
+          check VPS_SSH_USER "$VPS_SSH_USER"
+          check VPS_USER "$VPS_USER"
+          check VPS_USERNAME "$VPS_USERNAME"
+          check VPS_SSH_PORT "$VPS_SSH_PORT"
+          check VPS_PORT "$VPS_PORT"
+          check VPS_SSH_PRIVATE "$VPS_SSH_PRIVATE"
+          check VPS_SSH_PRIVATE_KEY "$VPS_SSH_PRIVATE_KEY"
+          check VPS_SSH_KEY "$VPS_SSH_KEY"
+          check VPS_KEY "$VPS_KEY"
+          check SSH_PRIVATE_KEY "$SSH_PRIVATE_KEY"
+          check VPS_SSH_PASSWORD "$VPS_SSH_PASSWORD"
+          check VPS_PASSWORD "$VPS_PASSWORD"
+          check VPS_SSH_PUBLIC "$VPS_SSH_PUBLIC"
+          check VPS_SSH_HOST_KEY "$VPS_SSH_HOST_KEY"
+          check VPS_HOST_KEY "$VPS_HOST_KEY"
+          check VPS_SSH_FINGERPRINT "$VPS_SSH_FINGERPRINT"
+          check VPS_HOST_FINGERPRINTS "$VPS_HOST_FINGERPRINTS"
+          check VPS_LALAMOZ_PATH "$VPS_LALAMOZ_PATH"
+          check LALAMOZ_PATH "$LALAMOZ_PATH"
 
       - name: Import from VPS
         env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
-          SECRET_NAME_HOST_KEY: VPS_SSH_PUBLIC
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_HOSTNAME: ${{ secrets.VPS_HOSTNAME }}
           VPS_IP: ${{ secrets.VPS_IP }}
