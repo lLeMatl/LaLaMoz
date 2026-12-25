@@ -1,0 +1,2157 @@
+/*
+ * AOP workout module styles (v2)
+ * Uses AOP design tokens only: --color-void/abyss/panel/line/ink/mute/cyan/gold/blue/danger,
+ * --accent, --accent-rgb, --font-fa, --font-tech. Buttons and inputs reuse app.css (.btn, .inp, .frame).
+ * app.css is compiled from the app's own markup, so every utility the module needs is defined here.
+ */
+
+/* Full-screen takeover: the module owns the viewport while the route is active.
+ * Kept outside #root deliberately — the main app never reconciles this subtree. */
+.aop-workout-mount {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  background: var(--color-void);
+  overflow: hidden;
+}
+
+body.aop-workout-open {
+  overflow: hidden;
+}
+
+.aop-workout-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Integration-owned exit bar (outside both React trees) — a slim app bar above the module, never floats over its content. */
+.aop-workout-exit {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: var(--color-mute);
+  font-family: var(--font-fa);
+  font-size: 0.95rem;
+  cursor: pointer;
+  justify-content: flex-start;
+}
+.aop-workout-exit svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+.aop-workout-exit:hover {
+  color: var(--color-ink);
+}
+.aop-workout-exit:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: -2px;
+}
+
+.aw-touch {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.aw-icon {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: 0 0 auto;
+}
+
+.aw-icon-spacer {
+  width: 44px;
+  flex: 0 0 auto;
+}
+
+.aw-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.aw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aw-between {
+  justify-content: space-between;
+}
+
+.aw-end-row {
+  justify-content: flex-end;
+}
+
+.aw-grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.aw-center {
+  text-align: center;
+  align-items: center;
+}
+
+.aw-end {
+  text-align: end;
+  margin-inline-start: auto;
+}
+
+.aw-wide {
+  width: 100%;
+}
+
+.aw-wide-row > * {
+  flex: 1 1 0;
+}
+
+.aw-lg {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+.aw-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+
+.aw-title-sm {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+
+.aw-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--color-mute);
+}
+
+.aw-pre {
+  white-space: pre-line;
+}
+
+.aw-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--color-cyan);
+}
+
+.aw-big {
+  font-size: 40px;
+  line-height: 1.2;
+  color: var(--color-cyan);
+}
+
+.aw-hero {
+  padding: 4px 2px;
+}
+
+.aw-card {
+  min-width: 0;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--color-line);
+  background: linear-gradient(180deg, rgba(14, 21, 36, 0.92), rgba(10, 15, 27, 0.94));
+}
+
+.aw-compact {
+  padding: 12px;
+}
+
+.aw-grid-2,
+.aw-grid-3,
+.aw-grid-4 {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 560px) {
+  .aw-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aw-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aw-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .aw-grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .aw-grid-4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.aw-filters {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 640px) {
+  .aw-filters {
+    grid-template-columns: 1fr 1fr 2fr;
+  }
+}
+
+.aw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aw-chip {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: rgba(138, 160, 191, 0.06);
+  color: var(--color-mute);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.aw-chip:hover,
+.aw-chip.is-active {
+  border-color: var(--accent);
+  color: var(--color-ink);
+  background: rgba(var(--accent-rgb), 0.1);
+}
+
+.aw-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.aw-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--color-line);
+  background: rgba(5, 7, 14, 0.6);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.aw-choice.is-active {
+  border-color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.08);
+  box-shadow: 0 0 18px -8px var(--accent);
+}
+
+.aw-choice-t {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.aw-choice-d {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--color-mute);
+}
+
+.aw-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.aw-badge-cyan {
+  color: var(--color-cyan);
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.aw-badge-gold {
+  color: var(--color-gold);
+  border-color: rgba(242, 179, 61, 0.35);
+  background: rgba(242, 179, 61, 0.08);
+}
+
+.aw-badge-blue {
+  color: #8fb3ff;
+  border-color: rgba(30, 79, 216, 0.5);
+  background: rgba(30, 79, 216, 0.12);
+}
+
+.aw-badge-danger {
+  color: var(--color-danger);
+  border-color: rgba(255, 77, 109, 0.35);
+  background: rgba(255, 77, 109, 0.08);
+}
+
+.aw-badge-mute {
+  color: var(--color-mute);
+  border-color: var(--color-line);
+  background: rgba(138, 160, 191, 0.06);
+}
+
+.aw-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.aw-bar > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-blue), var(--color-cyan));
+  box-shadow: 0 0 10px var(--accent);
+  transform: scaleX(var(--p, 0));
+  transform-origin: 100% 50%; /* RTL: grow from the inline-start (right) edge */
+  transition: transform 0.4s ease;
+  will-change: transform;
+}
+
+.aw-bar-gold > span {
+  background: linear-gradient(90deg, #a86f12, var(--color-gold));
+  box-shadow: 0 0 10px rgba(242, 179, 61, 0.6);
+}
+
+.aw-stat {
+  text-align: center;
+}
+
+.aw-stat-v {
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-text-cyan {
+  color: var(--color-cyan);
+}
+
+.aw-text-gold {
+  color: var(--color-gold);
+}
+
+.aw-text-blue {
+  color: #8fb3ff;
+}
+
+.aw-text-danger {
+  color: var(--color-danger);
+}
+
+.aw-text-mute {
+  color: var(--color-mute);
+}
+
+/* ------------------------------------------------------------ session */
+.aw-session {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.aw-session-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aw-exname {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--color-ink);
+}
+
+.aw-timer {
+  font-family: var(--font-tech);
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--color-cyan);
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-timer-gold {
+  color: var(--color-gold);
+}
+
+.aw-reps {
+  font-size: 28px;
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-anim {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 480 / 420;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  background: radial-gradient(circle at 50% 40%, rgba(var(--accent-rgb), 0.08), transparent 60%), var(--color-panel);
+  color: var(--color-mute);
+}
+
+.aw-anim-sm {
+  max-width: 260px;
+  margin-inline: auto;
+}
+
+.aw-lottie {
+  position: absolute;
+  inset: 0;
+}
+
+.aw-lottie svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.aw-ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aw-ph svg {
+  width: 38%;
+  height: 38%;
+  max-width: 120px;
+  max-height: 120px;
+  opacity: 0.35;
+}
+
+.aw-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px dashed rgba(var(--accent-rgb), 0.35);
+}
+
+.aw-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.aw-log-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-mute);
+}
+
+.aw-log-row b {
+  min-width: 2em;
+  text-align: center;
+  color: var(--color-cyan);
+  font-weight: 700;
+}
+
+.aw-modal-back {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(2, 4, 10, 0.72);
+}
+
+.aw-modal {
+  width: min(560px, 100%);
+  max-height: 88vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  background: var(--color-panel);
+}
+
+.aw-tips {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--color-mute);
+}
+
+/* ------------------------------------------------------------- programs */
+.aw-program {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aw-program.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 22px -10px var(--accent);
+}
+
+.aw-stats {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--color-mute);
+}
+
+.aw-preview-list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-mute);
+}
+
+/* ------------------------------------------------------------ AI chat */
+.aw-chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.aw-msg {
+  display: flex;
+}
+
+.aw-msg-bot,
+.aw-msg-ai {
+  justify-content: flex-start;
+}
+
+.aw-msg-user {
+  justify-content: flex-end;
+}
+
+.aw-bubble {
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--color-line);
+  background: rgba(14, 21, 36, 0.9);
+  font-size: 14px;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--color-ink);
+}
+
+.aw-msg-user .aw-bubble {
+  border-color: rgba(var(--accent-rgb), 0.35);
+  background: rgba(var(--accent-rgb), 0.08);
+}
+
+.aw-msg-ai .aw-bubble {
+  border-color: rgba(242, 179, 61, 0.3);
+}
+
+.aw-typing {
+  letter-spacing: 0.3em;
+  color: var(--color-mute);
+}
+
+.aw-chat-input {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.aw-chat-input .inp {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+.aw-textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+/* ---------------------------------------------------------- start / misc */
+.aw-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 120px;
+  font: inherit;
+  text-align: start;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.aw-action:hover {
+  border-color: var(--accent);
+}
+
+.aw-action-icon {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.aw-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.aw-switch input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-cyan);
+}
+
+.aw-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-mute);
+}
+
+.aw-range {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--color-cyan);
+}
+
+.aw-loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 40vh;
+  color: var(--color-mute);
+}
+
+.aw-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--color-line);
+  border-top-color: var(--color-cyan);
+  animation: aw-spin 0.8s linear infinite;
+}
+
+@keyframes aw-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ------------------------------------------- navigation items (injected) */
+.aop-side-nav-item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  color: var(--color-mute);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.aop-side-nav-item:hover {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--color-ink);
+}
+
+.aop-side-nav-item.is-active {
+  background: rgba(var(--accent-rgb), 0.08);
+  color: var(--color-cyan);
+}
+
+.aop-side-nav-item.is-active::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--color-cyan);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.aop-side-nav-icon {
+  display: inline-flex;
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+
+.aop-side-nav-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.aop-side-nav-latin {
+  margin-inline-start: auto;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aw-bar > span,
+  .aw-chip,
+  .aop-side-nav-item,
+  .aw-spinner {
+    transition: none;
+    animation: none;
+  }
+}
+
+.aop-side-nav-label {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.aw-ring {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  margin: 0 auto;
+}
+.aw-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.aw-ring-bg,
+.aw-ring-fg {
+  fill: none;
+  stroke-width: 7;
+}
+.aw-ring-bg {
+  stroke: var(--color-line);
+}
+.aw-ring-fg {
+  stroke: var(--color-cyan);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s linear;
+}
+.aw-ring-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.aw-ring .aw-timer {
+  font-size: 38px;
+}
+
+/* Animation chunk still downloading (off critical path) */
+.aw-anim-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  color: var(--color-mute);
+}
+
+/* ==========================================================================
+   v3 — the workout pages are ordinary AOP pages: same square cards, same
+   tokens, same header. No full-screen takeover, no rounded corners.
+   ========================================================================== */
+
+.aop-workout-mount{position:static;inset:auto;z-index:auto;width:auto;min-height:0;display:none}
+/* Fallback shell only (old bundle without the in-shell route). */
+body.aop-workout-open .aop-workout-mount{position:fixed;inset:0;z-index:55}
+
+.aop-workout-panel{overflow:visible;display:block}
+
+/* Every rounded surface in the module becomes a square AOP surface. */
+.aw-card,
+.aw-chip,
+.aw-choice,
+.aw-badge,
+.aw-anim,
+.aw-cta,
+.aw-modal,
+.aw-panel,
+.aw-mini,
+.aw-session{
+  border-radius:0 !important;
+}
+
+.aw-card{
+  border:1px solid var(--color-line,#1b2740) !important;
+  background:linear-gradient(150deg,#0a1120 0%,#060b14 68%) !important;
+  padding:clamp(12px,2vw,16px) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05) !important;
+  min-width:0;
+}
+
+.aw-title{font-size:clamp(18px,3vw,22px) !important;line-height:1.5 !important}
+.aw-title-sm{font-size:13.5px !important;line-height:1.7 !important}
+.aw-sub{font-size:12px !important;line-height:1.9 !important;color:var(--color-mute,#8aa0bf)}
+.aw-kicker{font-size:12px !important;letter-spacing:.08em}
+
+/* Header row of every view: title block + actions that wrap instead of colliding. */
+.aw-stack > .aw-row.aw-between{
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:flex-end;
+}
+.aw-stack > .aw-row.aw-between > div:first-child{min-width:0;flex:1 1 200px}
+
+/* Buttons inside the module follow the platform button metrics. */
+.aw-row > .btn,
+.aw-stack > .btn{
+  min-height:34px;
+  font-size:12.5px !important;
+}
+
+/* Compact, standard voice transport (replaces the old speed matrix). */
+.aw-transport{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  padding:8px 10px;
+  border:1px solid var(--color-line,#1b2740);
+  background:#070c16;
+}
+.aw-transport-btn{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  min-height:30px;
+  padding:0 10px;
+  border:1px solid #22355a;
+  background:#0a1120;
+  color:#8aa0bf;
+  font:inherit;
+  font-size:12px;
+  font-weight:700;
+  cursor:pointer;
+}
+.aw-transport-btn svg{flex:0 0 auto;display:block}
+.aw-transport-btn:hover,
+.aw-transport-btn:focus-visible{color:var(--accent);border-color:rgba(var(--accent-rgb),.5)}
+.aw-transport-btn.is-on{color:var(--color-gold,#f2b33d);border-color:rgba(242,179,61,.5)}
+
+/* Session/video frames keep an exact pixel ratio so GIFs never jump. */
+.aw-anim{aspect-ratio:480/420;contain:layout paint}
+.aw-anim img,.aw-anim canvas,.aw-anim svg{width:100%;height:100%;object-fit:cover}
+
+/* Small screens: single column, no sideways scroll. */
+@media(max-width:640px){
+  .aw-grid-2,.aw-grid-3,.aw-grid-4{grid-template-columns:minmax(0,1fr) !important}
+  .aw-row{flex-wrap:wrap}
+  .aw-timer{font-size:clamp(34px,11vw,46px) !important}
+  .aw-exname{font-size:18px !important}
+  .aw-card{padding:12px !important}
+  .aw-filters,.aw-chips{gap:6px}
+  .aw-chip{font-size:12px !important}
+  .aw-badge{font-size:12px !important}
+}
+
+/* In-shell mode the shell's own header is the way back; the module never needs its own bar. */
+body:not(.aop-workout-open) .aop-workout-mount{display:none !important}
+
+/* Leading icon in a module button: fixed box so text keeps one baseline. */
+.aw-btn-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 16px}
+.aw-btn-icon svg{width:16px;height:16px;display:block}
+.aw-card.aw-action{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:start;cursor:pointer;border-radius:0!important}
+.aw-action-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #22355a;color:var(--accent,#3be8ff)}
+.aw-action-icon svg{width:20px;height:20px;display:block}
+
+/* خوانایی آمار و فرم گفت‌وگو در همهٔ عرض‌ها */
+.aw-level-meta{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:4px;color:var(--color-mute);font-size:12px;line-height:1.8}
+.aw-level-meta span{white-space:nowrap;unicode-bidi:isolate}
+.aw-chat-input{align-items:center}
+.aw-chat-input .inp{min-width:0;flex:1 1 0;height:48px;min-height:48px}
+.aw-chat-input .btn{flex:0 0 auto;min-width:64px;min-height:48px;white-space:nowrap;padding-inline:12px}
+.aw-kicker{font-size:12px!important}
+
+/* صفحهٔ آماده‌سازی یک نمای مستقل است؛ در ارتفاع بسیار کم، دسترسی بر عدم اسکرول مقدم است. */
+@media(min-height:360px){
+  html:has(.aw-session.is-ready),body:has(.aw-session.is-ready){overflow:hidden}
+  .anim-rise:has(.aw-session.is-ready),.frame:has(.aw-session.is-ready){animation:none!important;transform:none!important;filter:none!important;perspective:none!important}
+  .aw-session.is-ready{position:fixed;inset:0;z-index:1000;box-sizing:border-box;background:#05070e;padding:calc(env(safe-area-inset-top, 0px) + 12px) max(16px,env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(16px,env(safe-area-inset-left, 0px));gap:10px;align-items:stretch;overflow-y:auto}
+  .aw-session.is-ready>*{width:100%;max-width:560px;margin-inline:auto}
+  .aw-session.is-ready>.aw-card{flex:1 1 0;min-height:0;gap:8px;justify-content:center}
+  .aw-session.is-ready .aw-anim{width:auto;max-width:100%;height:min(42vh,340px);max-height:100%;flex:0 1 auto;aspect-ratio:480/420}
+  .aw-session.is-ready .aw-exname{font-size:clamp(16px,4vw,22px);line-height:1.4}
+  .aw-session.is-ready>.btn{flex:0 0 auto;min-height:48px}
+  .aw-session.is-ready .aw-modal-back{max-width:none}
+}
+.aw-chat-input .btn{min-width:64px!important;min-height:48px!important}
+@media(min-width:480px) and (max-height:359px){
+  html:has(.aw-session.is-ready),body:has(.aw-session.is-ready){overflow:hidden}
+  .anim-rise:has(.aw-session.is-ready),.frame:has(.aw-session.is-ready){animation:none!important;transform:none!important;filter:none!important;perspective:none!important}
+  .aw-session.is-ready{position:fixed;inset:0;z-index:1000;box-sizing:border-box;background:#05070e;padding:8px 16px;gap:6px;overflow-y:auto}
+  .aw-session.is-ready>*{width:100%;max-width:700px;margin-inline:auto}
+  .aw-session.is-ready>.aw-card{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,32%);grid-template-rows:auto auto auto;align-content:center;align-items:center;gap:4px 12px;text-align:start}
+  .aw-session.is-ready .aw-anim{grid-column:2;grid-row:1 / 4;width:auto;height:min(43vh,150px);max-width:100%;justify-self:center}
+  .aw-session.is-ready .aw-exname{font-size:16px;line-height:1.4}
+  .aw-session.is-ready>.btn{flex:0 0 auto;min-height:44px}
+  .aw-session.is-ready .aw-modal-back{max-width:none}
+}
+
+/* ==========================================================================
+   Session view — the reference idea, rebuilt in AOP: the exercise art is the
+   stage, the movement name sits under it with one help affordance, the time is
+   the single hero number, and the transport is one row of three.
+
+   AOP owns everything visible here: square corners (the sheet zeroes its own
+   radius because the platform's `border-radius:0 !important` pass comes first
+   in this file), the cyan primary, the ink/mute palette, Vazirmatn + Chakra
+   Petch, and the 44px minimum target.
+   ========================================================================== */
+
+.aw-session .aw-work,
+.aw-session .aw-rest,
+.aw-session .aw-session-ready {
+  border-radius: 0 !important;
+}
+
+/* --- the page behind a live session never scrolls ----------------------- */
+/* Locked at every width: the 4px tail the shell leaves under the footer is
+   enough to slide the app header under a live session on any screen. */
+/* The player puts `aw-session-live` on <html> while the transport is on screen.
+   Locking the document (not just the sheet) stops the shell's 4px tail and iOS
+   rubber-banding from dragging the app header under the session. */
+html.aw-session-live,
+html.aw-session-live body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* --- the sheet: the session owns the whole viewport --------------------- */
+/* --aw-head-h / --aw-nav-h / --aw-main-pad / --aw-main-pad-b are measured by
+   the player from the three real boxes (app header, tab bar, shell padding)
+   on mount and on resize, so the sheet is sized to the space that is actually
+   left — never to a guess. */
+@media (max-width: 1023px) {
+  .aw-session.is-live {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-block-start: calc(-1 * var(--aw-main-pad, 0px));
+    margin-block-end: calc(-1 * var(--aw-main-pad-b, 0px));
+    /* --aw-h is written by the player from the sheet's real top to the tab bar.
+       The fallback keeps the sheet sane before the first measurement. */
+    height: var(--aw-h, calc(100vh - var(--aw-head-h, 64px) - var(--aw-nav-h, 58px) - 8px));
+    max-height: var(--aw-h, calc(100vh - var(--aw-head-h, 64px) - var(--aw-nav-h, 58px) - 8px));
+    padding-block: 4px 6px;
+    overflow: hidden;
+  }
+  .aw-session.is-live .aw-session-head {
+    flex: 0 0 auto;
+    min-height: 44px;
+  }
+  .aw-session.is-live .aw-session-meta,
+  .aw-session.is-live .aw-session-title {
+    font-size: 12px !important;
+  }
+  .aw-session.is-live .aw-rail {
+    flex: 0 0 auto;
+  }
+  /* the stage is the only elastic block: it takes whatever is left */
+  .aw-session.is-live .aw-session-scroll {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .aw-session.is-live .aw-card.aw-work {
+    flex: 1 1 auto;
+  }
+  .aw-session.is-live .aw-dock {
+    flex: 0 0 auto;
+  }
+}
+
+/* --- header: back, where you are, guide — centred, so the row never shifts - */
+.aw-session .aw-round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 1px solid rgba(80, 100, 138, 0.45);
+  border-radius: 0;
+  background: #0a1120;
+  color: var(--color-ink, #e6f1ff);
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease;
+}
+.aw-session .aw-round:hover,
+.aw-session .aw-round:focus-visible {
+  color: var(--color-cyan, #3be8ff);
+  border-color: rgba(59, 232, 255, 0.6);
+}
+.aw-session .aw-round svg {
+  display: block;
+}
+.aw-session .aw-round-spacer {
+  width: 44px;
+  flex: 0 0 44px;
+}
+/* the same pause/resume action lives in the corner: a thumb reaches it without
+   crossing the screen, and its icon carries the state (pause ⇄ play) */
+.aw-session .aw-round-pause {
+  border-color: rgba(59, 232, 255, 0.45);
+  color: var(--color-cyan, #3be8ff);
+}
+.aw-session .aw-round-pause.is-paused {
+  border-color: rgba(242, 179, 61, 0.6);
+  color: var(--color-gold, #f2b33d);
+}
+/* the row is: 44px control · centred text · 44px control */
+.aw-session.is-live .aw-session-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+}
+.aw-session.is-live .aw-session-meta {
+  align-items: center;
+  text-align: center;
+}
+
+/* --- header: back to the app, where you are, how to read the movement ---- */
+.aw-session .aw-session-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.aw-session-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+}
+.aw-session .aw-session-meta .aw-kicker {
+  font-size: 12px !important;
+  letter-spacing: 0.04em;
+}
+.aw-session-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.6;
+  color: var(--color-ink, #e6f1ff);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* --- rail: position in words, then one thin bar ------------------------- */
+.aw-session .aw-rail {
+  display: flex !important;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.aw-rail-head {
+  display: flex !important;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-session .aw-rail-text,
+.aw-session .aw-rail-pct {
+  font-size: 12px !important;
+  white-space: nowrap;
+  unicode-bidi: isolate;
+}
+.aw-session .aw-rail-pct {
+  font-weight: 700;
+  color: var(--color-ink, #e6f1ff);
+}
+.aw-session .aw-rail-track {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(80, 100, 138, 0.45);
+  background: #0b1220;
+}
+.aw-session .aw-rail-track > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #1e4fd8, #3be8ff);
+  transform: scaleX(var(--p, 0));
+  transform-origin: 100% 50%; /* RTL: grows from the start (right) edge */
+  transition: transform 0.4s ease;
+}
+.aw-session.is-complete .aw-rail-track > span {
+  background: linear-gradient(90deg, #a86f12, #f2b33d);
+}
+
+/* --- the stage: art, then name + help, then the hero number ------------- */
+.aw-session .aw-card.aw-work {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden;
+  background: linear-gradient(165deg, #0a1120 0%, #060b14 70%) !important;
+  border: 1px solid #333d5c !important;
+}
+.aw-session .aw-work-visual {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 64px;
+  overflow: hidden;
+}
+/* AOP works dark-only, so the stage stays dark: the pose art is drawn dark and
+   both silhouettes (light + dark) read against it. The dot grid is the AOP
+   "screen" texture, not a new idea. */
+.aw-session .aw-work-visual .aw-anim {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  margin: 0;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(59, 232, 255, 0.07), transparent 62%),
+    repeating-linear-gradient(0deg, rgba(80, 100, 138, 0.06) 0 1px, transparent 1px 26px),
+    repeating-linear-gradient(90deg, rgba(80, 100, 138, 0.06) 0 1px, transparent 1px 26px),
+    #05080f;
+}
+.aw-session .aw-pos {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  padding: 2px 8px;
+  border: 1px solid rgba(80, 100, 138, 0.6);
+  background: rgba(5, 7, 14, 0.9);
+  color: var(--color-ink, #e6f1ff);
+  font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+}
+.aw-session .aw-badge {
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 12px !important;
+  line-height: 1.6;
+  white-space: nowrap;
+  border-radius: 0 !important;
+}
+.aw-session .aw-badge.aw-phase {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  border-color: rgba(59, 232, 255, 0.45);
+  background: rgba(5, 7, 14, 0.9) !important;
+}
+
+/* info block = the reference's centred caption + the big timer */
+.aw-session .aw-work-info {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border-block-start: 1px solid rgba(80, 100, 138, 0.4);
+}
+.aw-session .aw-exname {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap; /* the movement name is one line: it ellipsises, never stacks */
+  font-size: clamp(19px, 5.2vw, 25px) !important;
+  font-weight: 800;
+  line-height: 1.3 !important;
+  text-align: center;
+  color: var(--color-ink, #e6f1ff);
+}
+.aw-session .aw-work-badges {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.aw-session .aw-next-hint {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px !important;
+  line-height: 1.7;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-session .aw-next-hint b {
+  color: var(--color-ink, #e6f1ff);
+  font-weight: 700;
+}
+
+/* the hero number: one reading, one bar. No ring — the reference's timer is
+   the only thing the eye should land on. */
+.aw-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.aw-strip-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+.aw-session .aw-timer {
+  font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
+  /* `body` turns on the "ss01" stylistic set for the whole app. The self-hosted
+     Vazirmatn subsets (all weights) ship no ss01, and Chrome applies fallback
+     substitutions for it — on Android that turned «۸» into a generic double-bowl
+     glyph and made the timer look stuck. The clock is a number: ask only for the
+     tabular figures the font actually has. */
+  font-feature-settings: "tnum" !important;
+  font-variant-numeric: tabular-nums;
+  /* the string is Persian digits + a colon: Chakra Petch has no ۰–۹, so the
+     digits were falling back to Vazirmatn while the colon stayed Chakra — two
+     typefaces in one number. Read the whole clock in the Persian face. */
+  font-family: var(--font-fa, "Vazirmatn", sans-serif) !important;
+  font-size: clamp(54px, 17vw, 82px) !important;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: var(--color-ink, #e6f1ff);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 26px rgba(59, 232, 255, 0.16);
+}
+.aw-session .aw-timer-cap {
+  display: block;
+  font-family: var(--font-fa, "Vazirmatn", sans-serif);
+  font-size: 12px !important;
+  font-weight: 700;
+  line-height: 1.7;
+  text-align: center;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-strip-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(80, 100, 138, 0.45);
+  background: #0b1220;
+}
+.aw-strip-track > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #1e4fd8, #3be8ff);
+  transform: scaleX(var(--p, 0));
+  transform-origin: 100% 50%;
+  transition: transform 0.4s ease;
+}
+/* reps get the same gravity: the pair is the hero, then one caption, one bar */
+.aw-session .aw-reps {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  font-weight: 400;
+}
+.aw-session .aw-reps-v {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--color-ink, #e6f1ff);
+}
+.aw-session .aw-reps-v b {
+  font-size: clamp(50px, 16vw, 72px) !important;
+  font-weight: 700;
+}
+.aw-session .aw-reps-v span {
+  font-family: var(--font-fa, "Vazirmatn", sans-serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-session .aw-reps-cap {
+  font-family: var(--font-fa, "Vazirmatn", sans-serif);
+  font-size: 12px !important;
+  line-height: 1.7;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-session .aw-reps .aw-bar {
+  width: 100%;
+  margin-top: 2px;
+}
+.aw-session .aw-bar {
+  height: 8px;
+  border: 1px solid rgba(80, 100, 138, 0.45);
+  background: #0b1220;
+}
+
+/* --- transport: four equal corner controls, then the wide primary --------- */
+.aw-session .aw-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+/* previous · پایان جلسه · next — one centred trio, with the named end action in
+   the middle. Pause/resume lives in the top corner; the movement's primary action
+   is the only wide button, and it sits in its own row below. */
+.aw-session .aw-transport {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+/* every control in the row is one tile: never narrower than a 56px touch
+   target, never squeezed until its word is cut */
+.aw-session .aw-transport .aw-tbtn:not(.aw-tbtn-primary) {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 56px;
+}
+/* a named tile: one type size for the whole dock (the primary included), so the
+   row reads as one set of controls rather than a label under three tiles */
+.aw-session .aw-transport .aw-tbtn-named,
+.aw-session .aw-transport .aw-tbtn-primary {
+  font-family: var(--font-fa, "Vazirmatn", sans-serif);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0;
+  padding-inline: 14px;
+}
+/* The primary action keeps its own line (it is the row's widest word) but is a
+   tile, not a billboard: the same 56px height, the same 1px border and the same
+   15px type as the three words above it, and no drop shadow to lift it off. */
+.aw-session .aw-transport .aw-tbtn-primary {
+  flex: 1 0 100%;
+  width: 100%;
+  box-shadow: none;
+}
+.aw-session .aw-transport .aw-tbtn.aw-tbtn-end {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: max-content;
+  max-width: 180px;
+}
+/* The row is one size. The primary used to be 60px tall in a row of 56px
+   squares, so the whole dock read as a billboard under three tiles. Every
+   control in the dock is 56px now, including the primary — same height, same
+   border, same square corners; only the fill says "this is the action". */
+.aw-session .aw-transport .aw-tbtn-primary {
+  min-height: 56px;
+  height: 56px;
+}
+/* the end action is the row's widest word; it gets a little more of the width
+   than «قبلی»/«بعدی» so it leads, and it keeps the same tile height */
+.aw-session .aw-tbtn-end {
+  gap: 0;
+  white-space: nowrap;
+}
+.aw-session .aw-tbtn-end .aw-tbtn-label {
+  overflow: visible;
+  text-overflow: clip;
+}
+/* square, ink/mute, hairline border — the AOP control, not the reference's grey */
+.aw-tbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 1px solid #33496d;
+  background: #0a1120;
+  color: var(--color-mute, #8aa0bf);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+.aw-tbtn svg {
+  display: block;
+  flex: 0 0 auto;
+}
+.aw-tbtn:hover:not(:disabled),
+.aw-tbtn:focus-visible {
+  color: var(--color-ink, #e6f1ff);
+  border-color: rgba(59, 232, 255, 0.65);
+}
+.aw-tbtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+/* the one primary action: AOP cyan fill, dark ink, square corners */
+.aw-tbtn-primary {
+  gap: 0;
+  padding-inline: 16px;
+  border-color: rgba(59, 232, 255, 0.85);
+  background: linear-gradient(180deg, #7ef1ff, #23c9e6);
+  color: #041018;
+  font-family: var(--font-fa, "Vazirmatn", sans-serif);
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 10px 26px -18px rgba(59, 232, 255, 0.95);
+}
+.aw-tbtn-primary:hover:not(:disabled),
+.aw-tbtn-primary:focus-visible {
+  color: #041018;
+  background: linear-gradient(180deg, #9df6ff, #3be8ff);
+  border-color: #3be8ff;
+}
+.aw-tbtn-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.aw-tbtn-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+/* Movement names are English (Latin). Inside an RTL line a Latin run sits at the
+   wrong end and can be reordered around hyphens, so the name is one LTR island
+   with `unicode-bidi: isolate`; the rest of the card stays RTL. */
+.aw-ex-en {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: inherit;
+}
+/* Latin has no descender-heavy Arabic metrics: the 800-weight name reads tighter
+   at the same px, so the tracking is opened a hair instead of the size. */
+.aw-exname .aw-ex-en,
+.aw-sheet-title .aw-ex-en {
+  letter-spacing: 0.01em;
+}
+/* the ready screen's name is centred like the heading it replaces */
+.aw-session-ready .aw-exname-btn {
+  text-align: center;
+  align-self: center;
+}
+/* the movement name is the guide's opener: a label that reveals help, not a button
+   in a box — one «نحوه‌ی اجرا» in the whole screen, on the name itself */
+.aw-exname-btn {
+  margin: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.35;
+  border-bottom: 1px dashed rgba(59, 232, 255, 0.3);
+}
+.aw-exname-btn:hover,
+.aw-exname-btn:focus-visible {
+  border-bottom-color: rgba(59, 232, 255, 0.55);
+  color: var(--color-cyan, #3be8ff);
+}
+/* the back corner: the arrow is the label, so it keeps the plain round shape */
+.aw-session .aw-round-back {
+  border-color: rgba(80, 100, 138, 0.55);
+}
+/* guide: the reference's «?», moved out of the title row and into the transport
+   row so the movement name is never crowded and the help is always in reach */
+.aw-session .aw-tbtn-ghost {
+  border-color: rgba(80, 100, 138, 0.35);
+  background: transparent;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-session .aw-tbtn-ghost:hover:not(:disabled),
+.aw-session .aw-tbtn-ghost:focus-visible {
+  color: var(--color-cyan, #3be8ff);
+  border-color: rgba(59, 232, 255, 0.5);
+}
+
+/* --- guide sheet ------------------------------------------------------- */
+/* The guide is a sheet, not a scroll-trap: it never grows past the viewport,
+   its title and close button stay put, and only the reading area scrolls.
+   It is fixed-positioned and centred without a flex parent — the session it
+   opens inside is a flex column, and that is what was clipping the top. */
+.aw-sheet-back {
+  position: fixed;
+  inset: 0;
+  /* above the workout module's fixed layer (55) and the ready screen's own
+     full-viewport layer (1000) */
+  z-index: 1100;
+  background: rgba(2, 4, 10, 0.78);
+}
+.aw-sheet {
+  position: fixed;
+  inset-block: max(10px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-bottom, 0px));
+  inset-inline: 12px;
+  z-index: 1101;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: 560px;
+  margin-inline: auto;
+  padding: 0;
+  border: 1px solid #333d5c;
+  border-radius: 0;
+  background: linear-gradient(165deg, #0a1120, #060b14);
+  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
+  overflow: hidden;
+}
+@media (min-height: 640px) {
+  .aw-sheet {
+    inset-block: max(40px, env(safe-area-inset-top, 0px)) max(40px, env(safe-area-inset-bottom, 0px));
+  }
+}
+.aw-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 8px 8px 8px 14px;
+  border-block-end: 1px solid rgba(80, 100, 138, 0.4);
+}
+.aw-sheet-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.6;
+  color: var(--color-ink, #e6f1ff);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aw-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  padding: 0;
+  border: 1px solid #33496d;
+  background: #0a1120;
+  color: var(--color-mute, #8aa0bf);
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aw-sheet-close:hover,
+.aw-sheet-close:focus-visible {
+  color: var(--color-ink, #e6f1ff);
+  border-color: rgba(59, 232, 255, 0.6);
+}
+/* the panel itself takes first focus, so the reading order starts at the title;
+   it is a container, not a control, so its own ring is suppressed and the ring
+   returns on the first real control the reader tabs to (`.aw-sheet :focus-visible`) */
+.aw-sheet:focus,
+.aw-sheet:focus-visible {
+  outline: none;
+}
+.aw-sheet :focus-visible {
+  outline: 2px solid var(--color-cyan, #3be8ff);
+  outline-offset: 2px;
+}
+.aw-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 10px 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* the demo is the first thing read, not a full-width banner: 132px is enough to
+   show the pose, and it leaves the copy room on short screens */
+.aw-sheet-body .aw-anim {
+  width: 132px;
+  height: 116px;
+  aspect-ratio: auto;
+  margin: 0 auto;
+  flex: 0 0 auto;
+  border-radius: 0;
+}
+.aw-sheet-kicker {
+  font-size: 12px !important;
+  letter-spacing: 0.06em;
+  color: var(--color-cyan, #3be8ff);
+}
+.aw-sheet-lead {
+  margin: 0;
+  font-size: 13px;
+  line-height: 2;
+  color: var(--color-mute, #8aa0bf);
+}
+/* the tips are «نکات», one row each with a cyan bullet — not a wall of text */
+.aw-sheet-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.aw-sheet-tips li {
+  position: relative;
+  padding-inline-start: 16px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-sheet-tips li[dir="ltr"] {
+  text-align: start;
+  direction: ltr;
+}
+.aw-sheet-tips li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.72em;
+  inset-inline-start: 0;
+  width: 5px;
+  height: 5px;
+  background: var(--color-cyan, #3be8ff);
+}
+.aw-sheet-actions {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border-block-start: 1px solid rgba(80, 100, 138, 0.4);
+}
+.aw-sheet-actions .btn {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+@media (min-width: 720px) {
+  .aw-sheet-back {
+    align-items: center;
+  }
+  .aw-sheet {
+    max-height: 86vh;
+    max-height: 86dvh;
+  }
+}
+
+/* --- rest: the time, then what is coming -------------------------------- */
+.aw-session .aw-card.aw-rest {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: 14px;
+  margin: 0;
+  padding: 16px !important;
+}
+/* rest is a countdown, so it gets the same gravity as the timer: label, number,
+   bar, then what is coming — all centred in the stage */
+.aw-session .aw-rest-head {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+}
+.aw-rest-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.aw-session .aw-rest-head .aw-timer {
+  font-size: clamp(54px, 17vw, 78px) !important;
+  color: var(--color-gold, #f2b33d);
+  text-shadow: 0 0 26px rgba(242, 179, 61, 0.18);
+}
+.aw-session .aw-rest-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px dashed rgba(80, 100, 138, 0.6) !important;
+  background: rgba(5, 7, 14, 0.5) !important;
+}
+.aw-rest-next-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.aw-session .aw-rest-next .aw-anim-sm,
+.aw-session .aw-anim-sm {
+  width: 84px;
+  height: 84px;
+  max-width: none;
+  margin: 0;
+  aspect-ratio: 1 / 1;
+  border-radius: 0;
+}
+
+/* the finished screen fills the sheet; its content sits in the middle, with the
+   two ways out anchored to the bottom by the dock */
+.aw-session.is-complete .aw-card.aw-done {
+  justify-content: center;
+  flex: 1 1 auto;
+}
+
+/* --- ready + complete: three facts in one strip ------------------------- */
+.aw-session .aw-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  width: 100%;
+  border: 1px solid rgba(80, 100, 138, 0.5) !important;
+  background: rgba(5, 7, 14, 0.55) !important;
+}
+.aw-session .aw-fact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 10px 6px;
+  text-align: center;
+}
+.aw-session .aw-fact + .aw-fact {
+  border-inline-start: 1px solid rgba(80, 100, 138, 0.3);
+}
+.aw-session .aw-fact b {
+  font-family: var(--font-fa, "Vazirmatn", sans-serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-ink, #e6f1ff);
+}
+.aw-session .aw-fact span {
+  font-size: 12px !important;
+  line-height: 1.6;
+  color: var(--color-mute, #8aa0bf);
+}
+.aw-session .aw-ready-hint {
+  text-align: center;
+}
+.aw-session .aw-done .aw-big {
+  color: var(--color-gold, #f2b33d);
+}
+
+/* --- tiny phones (≤ 600px tall): the position badge already says «۲ / ۱۸»,
+       so the rail line and the "next" hint go and the stage keeps its art ---- */
+@media (max-width: 1023px) and (max-height: 600px) {
+  .aw-session.is-live .aw-rail {
+    display: none !important;
+  }
+  .aw-session.is-live .aw-next-hint {
+    display: none;
+  }
+}
+
+/* --- very short phones (521–640px tall): tighten the stage, not the number */
+@media (max-width: 1023px) and (max-height: 640px) and (min-height: 521px) {
+  .aw-session.is-live .aw-work-info {
+    padding: 6px 10px 8px;
+    gap: 2px;
+  }
+  .aw-session.is-live .aw-timer {
+    font-size: clamp(40px, 12.5vw, 52px) !important;
+  }
+  .aw-session.is-live .aw-reps-v b {
+    font-size: clamp(38px, 12vw, 48px) !important;
+  }
+  .aw-session.is-live .aw-rest-head .aw-timer {
+    font-size: clamp(42px, 13vw, 56px) !important;
+  }
+  .aw-session.is-live .aw-card.aw-rest {
+    gap: 10px;
+    padding: 12px !important;
+  }
+}
+
+/* --- landscape / short phones: art beside the numbers ------------------- */
+/* the guide sheet is a fixed overlay, not part of the session layout: it must look
+   the same on a landscape phone as on a tall one */
+@media (max-height: 700px) {
+  /* on a short phone the sheet is the whole screen: a floating card leaves the
+     copy behind a scroll for no reason */
+  .aw-sheet {
+    inset-block: 0;
+    inset-inline: 0;
+    max-width: none;
+    border: 0;
+  }
+  .aw-sheet-body .aw-anim {
+    width: 96px;
+    height: 84px;
+  }
+  .aw-sheet-body {
+    gap: 8px;
+    padding: 8px 12px 12px;
+  }
+  .aw-sheet-lead {
+    font-size: 12px;
+    line-height: 1.9;
+  }
+}
+@media (max-height: 560px) {
+  .aw-sheet {
+    inset-block: max(8px, env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-bottom, 0px));
+  }
+  .aw-sheet-head {
+    padding: 4px 6px 4px 12px;
+  }
+  .aw-sheet-body {
+    gap: 8px;
+    padding: 8px 12px 10px;
+  }
+  .aw-sheet-body .aw-anim {
+    display: none; /* the pose art is decoration on a 200px-tall sheet */
+  }
+  .aw-sheet-lead {
+    font-size: 12px;
+    line-height: 1.9;
+  }
+}
+
+@media (max-width: 1023px) and (max-height: 520px) {
+  .aw-session.is-live {
+    gap: 6px;
+    padding-block: 2px 4px;
+  }
+  /* landscape: the stage keeps the little height there is. The name is a single
+     16px line and the number is 30px — their natural heights, not the work-area
+     paddings that were sized for a portrait card. */
+  .aw-session.is-live .aw-card.aw-work {
+    padding-block: 4px;
+  }
+  /* the name here is a label, not a button box: no 44px floor fighting the
+     stage's remaining height */
+  .aw-session.is-live .aw-exname-btn {
+    min-height: 0 !important;
+  }
+  /* the number is 47px at this type size, so 44 is not the target here: the
+     name's own line box is, and the timer is a read-out, not a control */
+  .aw-session.is-live .aw-exname,
+  .aw-session.is-live .aw-exname-btn,
+  .aw-session.is-live .aw-timer {
+    min-height: 0;
+  }
+  /* 360px of glass: the timer's own track is not worth a row. The rail in the
+     header already shows how far the session has gone. */
+  .aw-session.is-live .aw-strip-track {
+    display: none;
+  }
+  .aw-session.is-live .aw-exname {
+    min-height: 0;
+    line-height: 1.25 !important;
+  }
+  .aw-session.is-live .aw-exname-btn {
+    /* a 44px hit target is for the thumb, but the glass in landscape is the
+       scarce thing: the name is a label that reveals help, so it takes its own
+       line and the padded box goes */
+    min-height: 0;
+    padding-block: 0;
+    line-height: 1.25;
+    align-self: center;
+  }
+  .aw-session.is-live .aw-strip-track {
+    margin-block-start: 0;
+  }
+  /* the strip is a column: on a 62px-tall panel it must not add a third row */
+  .aw-session.is-live .aw-strip,
+  .aw-session.is-live .aw-strip-in {
+    width: auto;
+    max-width: 100%;
+    min-height: 0;
+  }
+  .aw-session.is-live .aw-strip-track {
+    width: 100%;
+  }
+  .aw-session.is-live .aw-session-title,
+  .aw-session.is-live .aw-rail-pct {
+    display: none;
+  }
+  .aw-session.is-live .aw-session-head {
+    min-height: 0;
+  }
+  .aw-session.is-live .aw-rail {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .aw-session.is-live .aw-rail-head {
+    display: contents !important;
+  }
+  .aw-session.is-live .aw-rail-text {
+    order: 1;
+  }
+  .aw-session.is-live .aw-rail-track {
+    order: 2;
+  }
+  .aw-session.is-live .aw-card.aw-work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0;
+  }
+  .aw-session.is-live .aw-session-head .aw-session-title {
+    display: none;
+  }
+  .aw-session.is-live .aw-work-visual {
+    min-height: 0;
+    height: auto;
+  }
+  .aw-session.is-live .aw-pos,
+  .aw-session.is-live .aw-phase {
+    display: none;
+  }
+  .aw-session.is-live .aw-work-info {
+    justify-content: center;
+    gap: 0;
+    padding: 2px 10px;
+    border-block-start: 0;
+    border-inline-start: 1px solid rgba(80, 100, 138, 0.4);
+  }
+  .aw-session.is-live .aw-exname {
+    justify-content: flex-start;
+    font-size: 16px !important;
+    text-align: start;
+  }
+  /* ≤ 360px tall: the type badge and the "next" hint are the first things to go;
+     the movement name and the number are what the screen is for */
+  .aw-session.is-live .aw-work-badges {
+    display: none;
+  }
+  .aw-session.is-live .aw-strip,
+  .aw-session.is-live .aw-strip-in,
+  .aw-session.is-live .aw-reps {
+    align-items: flex-start;
+  }
+  .aw-session.is-live .aw-timer {
+    font-size: 30px !important;
+  }
+  .aw-session.is-live .aw-timer-cap {
+    display: none;
+  }
+  .aw-session.is-live .aw-reps-v b {
+    font-size: 30px;
+  }
+  /* landscape keeps one row: four 44px squares beside the primary, so the stage
+     keeps its height instead of paying for a second button row */
+  .aw-session.is-live .aw-transport {
+    display: flex !important;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .aw-session.is-live .aw-transport .aw-tbtn:not(.aw-tbtn-primary) {
+    flex: 0 1 auto;
+    min-width: 44px;
+    order: 1;
+  }
+  /* the named end action keeps its word: it may not shrink to a 44px square */
+  .aw-session.is-live .aw-transport .aw-tbtn.aw-tbtn-end {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 92px;
+  }
+  /* 360px tall: the row is already at its smallest, so the labels tighten
+     before they wrap */
+  .aw-session.is-live .aw-transport .aw-tbtn-named,
+  .aw-session.is-live .aw-transport .aw-tbtn-primary {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  /* landscape keeps ONE row: the three controls, then the wide primary */
+  .aw-session.is-live .aw-transport .aw-tbtn-primary {
+    flex: 1 1 auto;
+    order: 2;
+    min-width: 140px;
+    min-height: 44px;
+    height: 44px;
+  }
+  .aw-session.is-live .aw-tbtn {
+    height: 44px;
+    min-height: 44px;
+  }
+  .aw-session.is-live .aw-tbtn-primary {
+    font-size: 13px;
+  }
+}
+
+/* --- very short landscape (≤ 360px tall): keep name, number, transport --- */
+@media (max-width: 1023px) and (max-height: 360px) {
+  .aw-session.is-live .aw-rail {
+    display: none !important;
+  }
+}
+
+/* --- desktop: one centred column, art beside the numbers ---------------- */
+@media (min-width: 1024px) {
+  .aw-session.is-live {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 880px;
+    margin-inline: auto;
+    padding-block: 8px 12px;
+  }
+  .aw-session.is-live .aw-card.aw-work {
+    flex-direction: row;
+    min-height: 320px;
+  }
+  .aw-session.is-live .aw-work-visual {
+    flex: 1 1 56%;
+    min-height: 300px;
+  }
+  .aw-session.is-live .aw-work-info {
+    flex: 0 0 44%;
+    justify-content: center;
+    padding: 16px;
+    border-block-start: 0;
+    border-inline-start: 1px solid rgba(80, 100, 138, 0.4);
+  }
+  .aw-session.is-live .aw-dock {
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+  }
+  .aw-session.is-live .aw-card.aw-rest {
+    max-width: 620px;
+    margin-inline: auto;
+  }
+  .aw-session.is-live .aw-rest-head {
+    flex-direction: row !important;
+    justify-content: space-between;
+  }
+  .aw-session.is-live .aw-rest-label {
+    align-items: flex-start;
+    text-align: start;
+  }
+}
+
+/* --- motion preferences ------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .aw-session .aw-rail-track > span,
+  .aw-strip-track > span,
+  .aw-tbtn {
+    transition: none !important;
+  }
+}

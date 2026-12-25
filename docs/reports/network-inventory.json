@@ -1,0 +1,330 @@
+{
+  "scope": "both active HTML entrypoints, all assets/js/*.js and assets/css/*.css; excludes protected legacy HTML/data and archived zip",
+  "warning": "Static reference counts, not runtime requests. Browser speech, image/video, CSS fonts and script injection also use network; browser/CDN caching changes totals.",
+  "filesScanned": 44,
+  "surfaces": [
+    {
+      "file": "index.html",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 20,
+        "stylesheetLinks": 10,
+        "cssURLs": 0,
+        "preloadLinks": 3
+      },
+      "externalHostsMentioned": [
+        "coarena.ai",
+        "translate.google.com",
+        "translate.googleapis.com;"
+      ],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "aop-entry.html",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 9,
+        "stylesheetLinks": 6,
+        "cssURLs": 2,
+        "preloadLinks": 2
+      },
+      "externalHostsMentioned": [
+        "coarena.ai",
+        "translate.google.com",
+        "translate.googleapis.com;"
+      ],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/aop-workout.js",
+      "calls": {
+        "fetch": 1,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 3,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [
+        "translate.google.com",
+        "translate.googleapis.com"
+      ],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/api-client.js",
+      "calls": {
+        "fetch": 1,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/app.js",
+      "calls": {
+        "fetch": 2,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 8,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [
+        "coarena.ai"
+      ],
+      "bundledOrVendor": true
+    },
+    {
+      "file": "assets/js/backend-sync.js",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [
+        "coarena.ai"
+      ],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/browser-guidance.js",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 2,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/entry-restore.js",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 1,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/highlight.js",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [
+        "github.com"
+      ],
+      "bundledOrVendor": true
+    },
+    {
+      "file": "assets/js/katex.js",
+      "calls": {
+        "fetch": 27,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 1,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": true
+    },
+    {
+      "file": "assets/js/lottie.min.js",
+      "calls": {
+        "fetch": 0,
+        "xhr": 3,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 16,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": true
+    },
+    {
+      "file": "assets/js/magicbox-view.js",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 2,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/platform-updates.js",
+      "calls": {
+        "fetch": 1,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 3,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/security-guard.js",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 1
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 15,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/css/app.css",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 20,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [
+        "tailwindcss.com"
+      ],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/css/fonts.css",
+      "calls": {
+        "fetch": 0,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 10,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    }
+  ]
+}

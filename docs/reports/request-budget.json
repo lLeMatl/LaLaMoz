@@ -1,0 +1,61 @@
+{
+  "kind": "deterministic execution of real release-check modules with mocked fetch/clock; not production analytics",
+  "baseline": "178b786",
+  "scenario": {
+    "sessions": 4,
+    "minutesPerSession": 15,
+    "focusEventsPerSession": 10
+  },
+  "releaseChecks": {
+    "before": 100,
+    "after": 60,
+    "reductionPercent": 40
+  },
+  "customBackendRequests": {
+    "before": 0,
+    "after": 0
+  },
+  "futureBackendIllustration": {
+    "implemented": false,
+    "rows": [
+      [
+        "bootstrap",
+        24,
+        4
+      ],
+      [
+        "sectionReads",
+        48,
+        8
+      ],
+      [
+        "autosave",
+        240,
+        20
+      ],
+      [
+        "ordinaryChanges",
+        60,
+        12
+      ],
+      [
+        "protectedActions",
+        10,
+        10
+      ],
+      [
+        "realtime",
+        120,
+        4
+      ],
+      [
+        "AI",
+        12,
+        12
+      ]
+    ],
+    "before": 514,
+    "after": 70,
+    "reductionPercent": 86.38132295719845
+  }
+}

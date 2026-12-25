@@ -1,0 +1,18 @@
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const source=await readFile(new URL('../assets/js/app.js',import.meta.url),'utf8');
+assert(source.includes('var R4="https://coarena.ai/api/v1",'));
+assert(source.includes('`${P?P.base:AIBase()}/chat/completions`'));
+assert(source.includes('pe=()=>"gpt-6-luna"'));
+const start=source.indexOf('function O4('),end=source.indexOf('var Hx=',start);
+assert(start>=0&&end>start);
+const context=vm.createContext({Dt:class extends Error{constructor(code,message,status){super(message);this.code=code;this.status=status}}});
+const classify=vm.runInContext(source.slice(start,end)+';O4',context);
+assert.equal(classify(404,'Not Found').code,'ENDPOINT');
+assert.equal(classify(404,'model not found').code,'MODEL');
+assert.equal(classify(400,'unknown model').code,'MODEL');
+assert.equal(classify(401,'unauthorized').code,'AUTH');
+assert.equal(classify(402,'insufficient balance').code,'PAY');
+assert.equal(classify(429,'rate limited').code,'RATE');
+console.log('Coarena endpoint and error classification: OK');

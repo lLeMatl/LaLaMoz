@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Security policy (GitHub Pages cannot send headers; meta CSP is the equivalent).
+         Harden/redirect policy: docs/reports/security-hardening.md.
+         Regenerate the inline-script hashes with: python3 scripts/audit_security.py --write-csp -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' 'sha256-vetMA17ZWOlw94ByvaTKaXZXVmLUET+CRxOL4PxQ3x0=' 'sha256-aeSlIX6CfJTrBuj0FzbkfnWCsudIr9AwXJ5civYjpQI=' 'sha256-g7cn+yE0mOu81F5Q997JWoftS627AZu/uDpholmz7gA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob: https://translate.google.com https://translate.googleapis.com; connect-src 'self' https://coarena.ai/api/v1/ https://translate.google.com https://translate.googleapis.com; manifest-src 'self' blob:; worker-src 'self' blob:" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <!-- First script on purpose: blocks pop-ups, off-origin navigation and injected
+         frames/scripts before any app code runs. It is same-origin and synchronous. -->
+    <script src="./assets/js/security-guard.js?v=1"></script>
+<meta name="aop-release" content="development">
+<script src="./assets/js/platform-updates.js?v=3" defer></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#090F1A" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="application-name" content="LaLaMoz" />
+    <meta name="apple-mobile-web-app-title" content="LaLaMoz" />
+    <meta name="description" content="LaLaMoz — پلتفرم مدیریت و تکامل زندگی با هوش مصنوعی. داشبورد، ماموریت، پروژه، مهارت، سلامت و هستهٔ هوش مصنوعی." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="LaLaMoz" />
+    <meta property="og:site_name" content="LaLaMoz" />
+    <meta property="og:description" content="پلتفرم مدیریت و تکامل زندگی با هوش مصنوعی" />
+    <title>LaLaMoz — سیستم شخصیِ در حال تکامل</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/images/icon-192.png?v=15" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./assets/images/icon-512.png?v=15" />
+    <link rel="stylesheet" href="./assets/css/start-choice.css?v=16" />
+
+    <style>.aop-boot{position:fixed;inset:0;display:grid;place-items:center;background:#05070e;color:#e6f1ff;font-family:Vazirmatn,"Segoe UI",Tahoma,system-ui,sans-serif;font-size:13px;letter-spacing:.02em}
+    .aop-boot-slow{display:none;color:#8aa0bf;font-size:12px;margin-top:8px;text-align:center;line-height:1.9}
+    .aop-boot-slow a{color:#3be8ff}
+    .aop-boot.is-waiting .aop-boot-fast{display:none}
+    .aop-boot.is-waiting .aop-boot-slow{display:block}
+    html,body{margin:0;background:#05070e;color:#e6f1ff}</style>
+
+    <!-- must stay blocking: reads AOP_START_CHOICE_PENDING set by the inline script right below -->
+    <script src="./assets/js/fullscreen-gate.js?v=23"></script>
+
+    <script>
+      /* AOP link: route to onboarding until the profile is initialized. */
+      (function () {
+        if (window.AOP_START_CHOICE_PENDING) return;
+        var HASH = /^#\/?[A-Za-z0-9_-]/.test(location.hash) ? location.hash : "";
+        var ENTRY_URL = "./aop-entry.html" + HASH;
+        try {
+          var raw = localStorage.getItem("aop.state.v1"), s = raw ? JSON.parse(raw) : null;
+          var done = !!(s && ((s.settings && s.settings.onboarded) || (s.profile && s.profile.name)));
+          if (!done && location.search.indexOf("skip-entry") < 0) location.replace(ENTRY_URL);
+        } catch (e) {
+          if (location.search.indexOf("skip-entry") < 0) location.replace(ENTRY_URL);
+        }
+      })();
+    </script>
+
+    <script>
+      /* Fade from the onboarding clip into the already-loaded main dashboard. */
+      (function () {
+        try {
+          var key = "aop.onboarding.video-arrival.v1";
+          if (sessionStorage.getItem(key) !== "1") return;
+          sessionStorage.removeItem(key);
+          document.addEventListener("DOMContentLoaded", function () {
+            var veil = document.createElement("div");
+            veil.className = "aop-video-arrival-veil";
+            veil.setAttribute("aria-hidden", "true");
+            document.body.appendChild(veil);
+            requestAnimationFrame(function () {
+              requestAnimationFrame(function () { veil.classList.add("is-revealing"); });
+            });
+            setTimeout(function () { veil.remove(); }, 720);
+          }, { once: true });
+        } catch (e) {}
+      })();
+    </script>
+
+    <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/vazirmatn/vazirmatn-arabic-400.woff2" crossorigin fetchpriority="high" />
+    <link rel="stylesheet" href="./assets/css/fonts.css?v=16" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png?v=15" />
+    <link rel="stylesheet" href="./assets/css/app.css?v=72" />
+    <link rel="stylesheet" href="./assets/css/responsive-ux.css?v=21" />
+    <link rel="stylesheet" href="./assets/css/workout.css?v=46" />
+    <link rel="stylesheet" href="./assets/css/voice-control.css?v=11" />
+    <link rel="stylesheet" href="./assets/css/auth.css?v=2" />
+
+    <link rel="preload" as="script" href="./assets/js/app.js?v=69" fetchpriority="high" />
+    <link rel="preload" as="script" href="./assets/js/aop-workout.js?v=48" />
+    <link rel="modulepreload" href="./assets/js/voice-control.js?v=24" />
+    <link rel="modulepreload" href="./assets/js/voice-commands.js?v=11" />
+    <link rel="modulepreload" href="./assets/js/voice-targets.js?v=10" />
+
+    <script src="./assets/js/visual-viewport.js?v=16" defer></script>
+    <script src="./assets/js/quest-reward.js?v=1" defer></script>
+    <script src="./assets/js/ai-tool-guard.js?v=1" defer></script>
+    <script src="./assets/js/site-tour.js?v=12" defer></script>
+    <script src="./assets/js/install-prompt.js?v=4" defer></script>
+    <!-- لایهٔ بک‌اند: کلاینت API، همگام‌سازی وضعیت، دروازهٔ ورود (قبل از app.js تا رهگیری ذخیره‌سازی نصب شود) -->
+    <script src="./assets/js/api-client.js?v=1" defer></script>
+    <script src="./assets/js/ai-key-store.js?v=1" defer></script>
+    <script src="./assets/js/backend-sync.js?v=2" defer></script>
+    <script src="./assets/js/auth-gate.js?v=2" defer></script>
+    <script src="./assets/js/app.js?v=69" defer fetchpriority="high"></script>
+    <script src="./assets/js/dialog-accessibility.js?v=15" defer></script>
+    <script id="aop-hljs-inline-js" src="./assets/js/highlight.js?v=15" async fetchpriority="low"></script>
+    <script src="./assets/js/aop-workout.js?v=48" defer></script>
+    <script type="module" src="./assets/js/voice-control.js?v=24"></script>
+    <script id="aop-chat-fx" src="./assets/js/chat-copy.js?v=16" defer></script>
+    <script src="./assets/js/aop-workout-integration.js?v=15" defer></script>
+    <script src="./assets/js/aop-chat-tts-patch.js?v=16" defer></script>
+  <link rel="stylesheet" href="./assets/css/browser-guidance.css?v=1" />
+<script src="./assets/js/browser-guidance.js?v=1" defer></script>
+<link rel="stylesheet" href="./assets/css/calm-controls.css?v=1" />
+<link rel="stylesheet" href="./assets/css/system-shadow.css?v=1" />
+</head>
+  <body>
+    <a class="aop-skip" href="#aop-main">پرش به محتوای اصلی</a>
+    <noscript><div class="aop-nojs">برای استفاده از -، جاوااسکریپت مرورگر باید فعال باشد.</div></noscript>
+    <div id="aop-main" tabindex="-1">
+      <div id="root"><div class="aop-boot" id="aop-boot" role="status" aria-live="polite">
+          <div><div class="aop-boot-fast">در حال آماده‌سازی -…</div><div class="aop-boot-slow" aria-hidden="true">راه‌اندازی کند پیش می‌رود. اگر صفحه بالا نیامد، <a href="./index.html">بارگذاری مجدد</a> یا <a href="./aop-entry.html?fresh=1">شروع دوبارهٔ هسته</a> را انتخاب کن.</div></div>
+        </div></div>
+    </div>
+    <script>
+      /* If the bundle has not painted after 10s, say so instead of leaving a black screen. */
+      (function () {
+        var boot = document.getElementById("aop-boot");
+        if (!boot) return;
+        setTimeout(function () {
+          if (!boot.isConnected) return;
+          boot.classList.add("is-waiting");
+          var slow = boot.querySelector(".aop-boot-slow");
+          if (slow) slow.removeAttribute("aria-hidden");
+        }, 10000);
+      })();
+    </script>
+  </body>
+</html>

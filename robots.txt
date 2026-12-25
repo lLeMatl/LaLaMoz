@@ -1,0 +1,4 @@
+# robots.txt — AOP (Arman of Polaris)
+# Public site on GitHub Pages; allow all crawlers.
+User-agent: *
+Allow: /

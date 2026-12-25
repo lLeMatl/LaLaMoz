@@ -1,0 +1,259 @@
+/* AOP Auth — دروازهٔ ورود/ثبت‌نام و پنل حساب. مطابق تم تیرهٔ سایبری اپ. */
+
+.aop-auth-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(1200px 700px at 50% -10%, rgba(59, 232, 255, 0.08), transparent 60%), #05070e;
+  font-family: Vazirmatn, "Segoe UI", Tahoma, system-ui, sans-serif;
+  color: #e6f1ff;
+  overflow-y: auto;
+}
+.aop-auth-gate[hidden] { display: none; }
+
+/* تا وقتی دروازهٔ ورود باز است، اورلی‌های اپ (start-choice/fullscreen) نباید
+   کلیک‌ها را بگیرند؛ پس از ورود دوباره فعال می‌شوند. */
+html.aop-auth-open .aop-fs-gate,
+html.aop-auth-open .aop-start-choice {
+  pointer-events: none !important;
+}
+
+.aop-auth-card {
+  width: min(420px, 100%);
+  background: linear-gradient(180deg, rgba(16, 24, 40, 0.96), rgba(9, 15, 26, 0.96));
+  border: 1px solid rgba(59, 232, 255, 0.28);
+  border-radius: 16px;
+  padding: 28px 24px 22px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.4);
+  text-align: right;
+}
+/* لوگو حذف شده؛ نام برند فقط متنی و در تیتر است. Latin wordmark فقط برای نام لاتین. */
+.aop-auth-wordmark { font-family: 'Chakra Petch', Vazirmatn, sans-serif; direction: ltr; unicode-bidi: isolate; letter-spacing: 0.04em; color: var(--aop-cyan, #3be8ff); }
+.aop-auth-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 800;
+  text-align: center;
+  color: #e6f1ff;
+}
+.aop-auth-sub {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #8aa0bf;
+  text-align: center;
+}
+.aop-auth-note { margin: 0 0 10px; font-size: 13px; line-height: 1.9; color: #8aa0bf; }
+
+.aop-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 16px;
+  background: rgba(59, 232, 255, 0.06);
+  border: 1px solid rgba(59, 232, 255, 0.16);
+  border-radius: 12px;
+  padding: 5px;
+}
+.aop-auth-tabs[hidden] { display: none; }
+.aop-auth-tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #8aa0bf;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.aop-auth-tabs button[aria-selected="true"] {
+  background: rgba(59, 232, 255, 0.16);
+  color: #3be8ff;
+}
+
+.aop-auth-form { display: grid; gap: 12px; }
+.aop-auth-form[hidden] { display: none; }
+.aop-auth-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b9c8de;
+}
+.aop-auth-form .aop-opt { color: #64789a; font-weight: 500; font-size: 12px; }
+.aop-auth-form input {
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(59, 232, 255, 0.22);
+  background: rgba(5, 10, 20, 0.85);
+  color: #e6f1ff;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.aop-auth-form input:focus-visible {
+  border-color: #3be8ff;
+  box-shadow: 0 0 0 3px rgba(59, 232, 255, 0.18);
+}
+.aop-auth-form input[dir="ltr"] { text-align: left; }
+.aop-auth-form h3 { margin: 4px 0 0; font-size: 14px; color: #b9c8de; }
+
+.aop-auth-primary,
+.aop-auth-secondary,
+.aop-auth-danger {
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 10px 16px;
+}
+.aop-auth-primary {
+  background: linear-gradient(180deg, #3be8ff, #1fb6d8);
+  color: #04222b;
+}
+.aop-auth-primary:hover { filter: brightness(1.06); }
+.aop-auth-secondary {
+  background: rgba(59, 232, 255, 0.08);
+  border-color: rgba(59, 232, 255, 0.3);
+  color: #3be8ff;
+}
+.aop-auth-danger {
+  background: rgba(255, 77, 109, 0.1);
+  border-color: rgba(255, 77, 109, 0.4);
+  color: #ff8fa3;
+}
+.aop-auth-primary:disabled,
+.aop-auth-secondary:disabled,
+.aop-auth-danger:disabled { opacity: 0.6; cursor: wait; }
+.aop-auth-link {
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: #8aa0bf;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.aop-auth-link:hover { color: #3be8ff; }
+.aop-auth-actions { display: grid; gap: 10px; }
+
+.aop-auth-msg { min-height: 20px; margin-top: 12px; font-size: 13px; line-height: 1.9; text-align: center; }
+.aop-auth-msg.is-error { color: #ff8fa3; }
+.aop-auth-msg.is-ok { color: #57e6a8; }
+
+/* ── چیپ حساب ── */
+.aop-account-chip {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 2147482400;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(59, 232, 255, 0.35);
+  background: rgba(9, 15, 26, 0.92);
+  color: #3be8ff;
+  font-family: Vazirmatn, "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.aop-account-chip[hidden] { display: none; }
+.aop-account-chip-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aop-account-chip.is-offline { border-color: rgba(255, 193, 7, 0.5); color: #ffd166; }
+.aop-account-chip.is-dirty::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffd166;
+}
+
+/* ── پنل حساب ── */
+.aop-account-panel {
+  position: fixed;
+  bottom: 76px;
+  left: 16px;
+  z-index: 2147482500;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  background: linear-gradient(180deg, rgba(16, 24, 40, 0.98), rgba(9, 15, 26, 0.98));
+  border: 1px solid rgba(59, 232, 255, 0.28);
+  border-radius: 14px;
+  padding: 16px;
+  font-family: Vazirmatn, "Segoe UI", Tahoma, system-ui, sans-serif;
+  color: #e6f1ff;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  text-align: right;
+}
+.aop-account-panel[hidden] { display: none; }
+.aop-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.aop-panel-head h2 { margin: 0; font-size: 16px; }
+.aop-panel-close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #8aa0bf;
+  font-size: 15px;
+  cursor: pointer;
+}
+.aop-panel-close:hover { color: #e6f1ff; background: rgba(59, 232, 255, 0.08); }
+.aop-panel-user { margin: 0 0 12px; font-size: 13px; color: #b9c8de; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.aop-panel-sync { color: #64789a; font-size: 12px; }
+.aop-panel-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.aop-account-panel .aop-auth-form { gap: 10px; margin-bottom: 14px; }
+
+/* ── بنر شبکه ── */
+.aop-net-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483600;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 193, 7, 0.45);
+  background: rgba(30, 24, 6, 0.94);
+  color: #ffd166;
+  font-family: Vazirmatn, "Segoe UI", Tahoma, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.aop-net-banner[hidden] { display: none; }
+
+.aop-auth-gate :focus-visible,
+.aop-account-panel :focus-visible,
+.aop-account-chip:focus-visible {
+  outline: 2px solid #3be8ff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 380px) {
+  .aop-auth-card { padding: 22px 16px 18px; }
+  .aop-panel-actions { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aop-auth-form input,
+  .aop-auth-primary { transition: none; }
+}

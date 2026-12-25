@@ -1,0 +1,68 @@
+/* System / Shadow: calm daily surfaces, restrained narrative accents.
+   Presentation only. Existing user-selected accents and corner preferences remain intact. */
+:root{
+  color-scheme:dark;
+  --void:#090f1a;--abyss:#0d1522;--panel:#121c2b;--panel2:#172335;
+  --line:#304158;--line2:#63829e;--ink:#e6edf7;--mute:#a8b6ca;--faint:#a8b6ca;
+  --cyan:#7cc7ee;--blue:#7cc7ee;--blue-rgb:124,199,238;
+  --accent:#7cc7ee;--accent-rgb:124,199,238;
+  --gold:#dfc184;--gold-rgb:223,193,132;
+  --success:#8ac8ac;--success-rgb:138,200,172;
+  --danger:#e9959e;--danger-rgb:233,149,158;--warning:#dfc184;
+  --system-blue:#7cc7ee;--shadow-violet:#a99be8;--control-line:#63829e;
+  --color-void:var(--void);--color-abyss:var(--abyss);--color-panel:var(--panel);--color-panel2:var(--panel2);
+  --color-line:var(--line);--color-line2:var(--line2);--color-ink:var(--ink);--color-mute:var(--mute);
+  --color-cyan:var(--system-blue);--color-blue:var(--system-blue);--color-gold:var(--gold);--color-danger:var(--danger);
+}
+html,body{background-color:var(--void);color:var(--ink)}
+.frame{background-color:var(--panel);border-color:var(--line)}
+.hair{border-color:var(--line)}
+.frame::before,.frame::after{box-shadow:none}
+/* No global brightness/opacity filters: labels and warnings keep their contrast. */
+.btn,.aw-btn{background:#121c2b!important;color:#e6edf7!important;border-color:#63829e!important;clip-path:none!important;text-shadow:none!important}
+.btn-primary,.aw-btn-primary{background:#17384d!important;color:#e6edf7!important;border-color:#63829e!important}
+.btn-primary:hover:not(:disabled),.aw-btn-primary:hover:not(:disabled){background:#21475e!important;border-color:#7cc7ee!important}
+.btn-ghost{background:transparent!important;color:#a8b6ca!important}
+.btn-ghost:hover:not(:disabled){background:#1b2a3e!important;color:#e6edf7!important}
+.btn-danger{background:#35202b!important;color:#e9959e!important;border-color:#bd7781!important}
+.btn-gold{background:#302a20!important;color:#dfc184!important;border-color:#9e895f!important}
+:is(button,[role="button"],.btn,.aw-btn):focus-visible{outline-color:#7cc7ee!important}
+:is(.inp,.aop-meal-input,.aop-fs-prompt){background:#0d1522!important;color:#e6edf7!important;border-color:#63829e!important}
+:is(input,textarea)::placeholder{color:#a8b6ca;opacity:1}
+:is(.inp,.aop-meal-input,.aop-fs-prompt):focus-visible{outline:2px solid #7cc7ee;outline-offset:2px}
+/* Primary actions are readable filled controls, not flashing neon outlines. */
+.aop-meal-submit,.aop-activity-submit,.aop-fs-submit,.aop-install-dialog [data-install],.aop-site-tour-actions [data-action="next"]{background:#17384d!important;border-color:#63829e!important;color:#e6edf7!important}
+.aop-meal-submit:hover:not(:disabled),.aop-activity-submit:hover:not(:disabled){background:#21475e!important;border-color:#7cc7ee!important}
+.aop-meal-card,.aop-daily-activity,.aop-smart-activity{background:#121c2b!important;border-color:#304158!important}
+.aop-meal-heading-icon,.aop-meal-total-card,.aop-meal-form,.aop-meal-macro-card{background:#0d1522!important;border-color:#304158!important}
+.aop-meal-kicker,.aop-activity-header .tech,.aop-meal-heading-icon{color:#a8b6ca!important}
+.aop-meal-card::before{background:#7cc7ee!important;opacity:.2}
+.aop-meal-total-val b{color:#e6edf7!important}
+.aop-meal-total-card.is-over .aop-meal-total-val b{color:#e9959e!important}
+.aop-meal-progress-fill{background:#7cc7ee!important}
+.aop-meal-total-card.is-over .aop-meal-progress-fill{background:#e9959e!important}
+/* Shadow is reserved for growth and identity, not every ordinary form. */
+.aop-skills-compact .tech,.aop-skills-meta,.aop-skill-branch summary,.aop-skill-name small{color:#a99be8}
+.aop-skill-pips i.on{background:#a99be8;box-shadow:none}
+.aop-skill-branch[open]{border-color:#665984}
+.aop-level-lv{color:#a99be8;text-shadow:none}
+.aop-level-card{border-color:#524667}
+.aop-day-strip .aop-day.is-active,.aop-unified-tabs button.active{background:#17384d;color:#7cc7ee;box-shadow:inset 0 -2px #7cc7ee}
+.aop-day-strip .aop-day.is-active .aop-day-num{color:#7cc7ee}
+.aop-bottom-five button[aria-current="page"]{color:#7cc7ee}
+.aop-checkin-action.is-done{border-color:#8ac8ac;color:#8ac8ac}
+/* Guide remains a high-contrast instruction surface, with precise existing geometry. */
+.aop-site-tour-tip,.aop-install-dialog{background:#121c2b;color:#e6edf7;border-color:#63829e}
+.aop-site-tour-pointer{background:#121c2b;border-color:#63829e}
+.aop-site-tour-body{color:#e6edf7}
+.aop-site-tour-count,.aop-site-tour-status{color:#a8b6ca}
+.aop-site-tour-ring{border-color:#7cc7ee}
+.aop-site-tour-picker button{background:#172335;border-color:#63829e;color:#e6edf7}
+.aop-site-tour-picker span{color:#a8b6ca}
+/* Entry uses the same calm palette; user-triggered progress still has clear state. */
+body .btn-primary,body .btn-ghost{transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+@media(prefers-reduced-motion:reduce){body .btn-primary,body .btn-ghost{transition:none}}
+/* Legacy health selectors had more specificity than the old shared hover rule. */
+html body #root :is(button,[role="button"]),
+html body #root :is(button,[role="button"]):is(:hover,:active,:focus),
+html body button:is(:hover,:active,:focus){box-shadow:0 1px 2px rgba(0,0,0,.16)!important;text-shadow:none!important;filter:none!important}

@@ -1,0 +1,12 @@
+import {readFile,access} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const root=new URL('../',import.meta.url);
+const voice=await readFile(new URL('assets/js/voice-control.js',root),'utf8');
+const app=await readFile(new URL('assets/js/app.js',root),'utf8');
+assert(!/\bfetch\s*\(|\.voicePlan\b|vc-ai-choice|vc-plan-layer/.test(voice));
+assert(!/\bvoicePlan\s*:/.test(app));
+assert(voice.includes('تشخیص به سرویس مرورگر ارسال شود'));
+assert(voice.includes('به API هوش مصنوعی نیاز ندارند'));
+assert(voice.includes('تأیید عملیات'));
+await assert.rejects(access(new URL('assets/js/voice-plan.js',root)),{code:'ENOENT'});
+console.log('voice command interpretation uses no AI API: OK');

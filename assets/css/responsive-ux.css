@@ -1,0 +1,301 @@
+/* Shared typography and control sizing: readable Persian text, balanced hierarchy, touch-friendly actions. */
+:root {
+  color-scheme: dark;
+  --aop-font-family: "Vazirmatn", "Vazir", system-ui, sans-serif;
+  --aop-size-caption: 0.8125rem;
+  --aop-size-body: 0.9375rem;
+  --aop-size-control: 0.9375rem;
+}
+body {
+  font-family: var(--aop-font-family);
+  font-size: var(--aop-size-body);
+  line-height: 1.7;
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+}
+button, input, select, textarea {
+  font-family: inherit;
+  line-height: inherit;
+}
+button {
+  -webkit-font-smoothing: inherit;
+}
+#root p.text-sm, #root p[class~="text-[13px]"], #root p[class~="text-[12.5px]"] {
+  font-size: 0.9375rem;
+  line-height: 1.8;
+}
+#root .aop-text {
+  font-size: 0.96875rem;
+  line-height: 1.9;
+}
+#root .aop-unified-tabs button, #root .aop-menu-secondary, #root .aop-menu-primary {
+  min-height: 44px;
+  font-family: var(--aop-font-family);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+#root .aop-floor button {
+  min-height: 44px;
+  font-family: var(--aop-font-family);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+/* Normalize hit areas after legacy per-component sizing rules. */
+#root button, #root a[role="button"], #root [role="button"] {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+#root .btn { min-width: 44px; }
+#root button.aop-menu-trigger {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  flex-basis: 44px !important;
+}
+/* چیپ «گفت‌وگو» برچسب متنی دارد: عرض قفل‌شده باعث بریده‌شدن متن می‌شد.
+   فقط کفِ عرض نگه داشته می‌شود تا اندازهٔ لمسی رعایت شود. */
+#root button.aop-ai-header-trigger {
+  width: auto !important;
+  min-width: 72px !important;
+  flex: 0 0 auto !important;
+  padding-inline: 9px;
+}
+#root button.aop-voice-header-trigger {
+  width: auto !important;
+  min-width: 44px !important;
+  flex: 0 0 auto !important;
+  padding-inline: 9px;
+}
+@media (max-width: 360px) {
+  #root button.aop-voice-header-trigger { padding-inline: 6px; }
+}
+/* سلول‌های آمار هدر باید همان ارتفاع دکمه‌ها (۴۴px) را داشته باشند
+   تا ردیف بالا هم‌تراز بماند؛ قبلاً ۳۲px بود و دکمه‌ها ۴۴px. */
+#root header.sticky .aop-stat { min-height: 44px; }
+.aop-ai-header-content { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+.aop-ai-header-content > svg { display: block; flex: 0 0 16px; }
+.aop-ai-header-divider { width: 1px; height: 18px; flex: 0 0 1px; background: currentColor; opacity: .55; }
+.aop-ai-header-label { font-family: var(--font-tech, "Chakra Petch", sans-serif); font-size: 12px; font-weight: 700; letter-spacing: .04em; line-height: 1; }
+@media (max-width: 360px) {
+  #root button.aop-ai-header-trigger { min-width: 64px !important; padding-inline: 6px; }
+  #root button.aop-voice-header-trigger { min-width: 44px !important; padding-inline: 6px; }
+  .aop-ai-header-content { gap: 6px; }
+}
+#root button.aop-menu-close, #root button.aop-help-close,
+#root button.aop-ibtn, #root button.aop-send {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+#root button.aop-skill-up {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  justify-self: center;
+}
+#root .aop-skill-row { grid-template-columns: minmax(0, 1fr) auto auto 44px; }
+#root button.h-9.w-7 {
+  width: 44px !important;
+  min-width: 44px !important;
+  height: 44px !important;
+  flex: 0 0 44px;
+}
+#root .aop-jump-skills { min-height: 44px; }
+#root input.inp, #root select.inp { min-height: 44px; }
+#root textarea.inp { min-height: 70px; }
+html, body { max-width: 100%; overflow-x: clip; scrollbar-gutter: stable; }
+#root { width: 100%; min-width: 0; max-width: 100%; }
+#root :is(main, section, article, aside, header, footer, nav) { min-width: 0; }
+#root table { max-width: 100%; }
+#root pre, #root code { overflow-wrap: anywhere; }
+/* Dialogs adapt to the visual viewport, including the keyboard-open viewport. */
+html.aop-dialog-open, html.aop-dialog-open body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* A transformed route wrapper otherwise becomes the fixed dialog's containing block. */
+.anim-rise:has(.fixed.inset-0.z-\[80\]) { animation: none; transform: none; }
+#root .fixed.inset-0.z-\[80\] {
+  min-height: 0;
+  max-height: var(--aop-vh, 100dvh);
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
+}
+#root .fixed.inset-0.z-\[80\] > .frame {
+  min-height: 0;
+  max-height: calc(var(--aop-vh, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  overscroll-behavior: contain;
+}
+.aop-help-layer, .aop-menu-layer, .aop-tour-layer {
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.aop-help-panel, .aop-menu-panel, .aop-tour-panel {
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+  overscroll-behavior: contain;
+}
+.aop-help-panel { max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); }
+@supports (height: 100dvh) {
+  .aop-help-panel { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px); }
+}
+html.aop-kb .aop-help-layer,
+html.aop-kb .aop-menu-layer,
+html.aop-kb .aop-tour-layer {
+  inset-block-start: var(--aop-vt, 0px);
+  height: var(--aop-vh, 100dvh);
+  padding-block: 8px;
+}
+html.aop-kb .aop-help-panel,
+html.aop-kb .aop-menu-panel,
+html.aop-kb .aop-tour-panel {
+  max-height: calc(var(--aop-vh, 100dvh) - 16px);
+}
+@media (max-width: 640px) {
+  .aop-menu-layer, .aop-tour-layer { align-items: flex-end; }
+  .aop-menu-panel, .aop-tour-panel { width: 100%; border-radius: 16px 16px 0 0; }
+  .aop-help-layer { padding-block-start: max(12px, env(safe-area-inset-top)); }
+  .aop-help-panel { width: min(100%, 620px); }
+}
+/* پوستهٔ فهرست: فقط لیست میانی اسکرول شود.
+   اینجا هم تکرار می‌شود چون این فایل بعد از app.css بار می‌شود و
+   max-height/overscroll پنل را بازنویسی می‌کند. */
+.aop-menu-panel.is-shell {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+}
+.aop-menu-panel.is-shell .aop-menu-head { flex: 0 0 auto; }
+.aop-menu-panel.is-shell .aop-menu-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.aop-menu-panel.is-shell .aop-menu-footer { flex: 0 0 auto; }
+html.aop-kb .aop-menu-panel.is-shell { max-height: calc(var(--aop-vh, 100dvh) - 16px); }
+@media (max-width: 640px) {
+  .aop-menu-panel.is-shell { max-height: calc(100dvh - env(safe-area-inset-top) - 8px); }
+}
+
+.btn {
+  min-height: 44px;
+  font-family: var(--aop-font-family);
+  font-size: var(--aop-size-control);
+  font-weight: 700;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.btn:focus-visible, button:focus-visible, [role="button"]:focus-visible {
+  outline: 2px solid var(--color-cyan, #3be8ff);
+  outline-offset: 3px;
+}
+@media (max-width: 420px) {
+  body { font-size: 0.9rem; }
+  .btn { font-size: 0.875rem; min-height: 44px; }
+}
+
+/* Keep quest filters and daily check-in actions fully readable at narrow widths. */
+#root section.aop-quest-filters .aop-filter-row.status {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+#root section.aop-quest-filters .aop-filter-row.diff {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+#root section.aop-quest-filters .aop-chip {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 6px;
+  gap: 4px;
+  line-height: 1.5;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+#root section.aop-quest-filters .aop-chip-label {
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+#root section.aop-quest-filters .aop-chip-count {
+  flex: 0 1 auto;
+  white-space: nowrap;
+}
+#root .aop-checkin-grid {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: auto;
+  gap: 10px;
+}
+@media (min-width: 480px) {
+  #root .aop-checkin-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+#root .aop-checkin-action {
+  min-height: 88px;
+  padding: 12px;
+  gap: 10px;
+  align-items: center;
+}
+#root .aop-checkin-copy { min-width: 0; }
+#root .aop-checkin-copy strong,
+#root .aop-checkin-copy > span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+#root .aop-checkin-arrow {
+  display: inline-flex;
+  flex: 0 0 16px;
+  width: 16px;
+  min-width: 16px;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+}
+/* The filter rows now size themselves (auto-fit in app.css). Forcing a fixed
+   2/3-column grid here re-clipped the Persian labels on phones, so only the
+   spacing is adjusted now — the column count is left to the content. */
+@media (max-width: 640px) {
+  #root section.aop-quest-filters .aop-chip { padding-inline: 6px; }
+}
+@media (max-width: 480px) {
+  #root .aop-checkin-action { min-height: 76px; }
+}
+@media (max-width: 360px) {
+  #root .aop-checkin-action { padding: 8px; gap: 6px; }
+  #root .aop-checkin-icon {
+    width: 26px;
+    height: 26px;
+    flex-basis: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root .aop-checkin-action { transition: none; }
+}
+
+/* Keep fixed overlays tied to the viewport on small screens. */
+@media (max-width: 640px) {
+  .aop-search-layer { align-items: flex-start !important; padding: max(8px, env(safe-area-inset-top)) 8px 8px !important; }
+  .aop-search-dialog { width: min(100%, 560px) !important; max-height: calc(var(--aop-vh, 100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px) !important; overflow-y: auto; overscroll-behavior: contain; }
+}
+
+/* Keep native text focus and keyboard-sized dialogs stable, without disabling zoom. */
+@media (pointer: coarse) {
+  #root :is(input, textarea, select), .aop-chat :is(input, textarea, select) { font-size: max(16px, 1em); }
+  html.aop-kb { scroll-padding-block: 80px 16px; }
+  html.aop-kb #aop-main { padding-bottom: 16px; }
+  html.aop-kb #aop-main.aop-main-fs-active { padding-bottom: 0; }
+  html.aop-kb #root .fixed.inset-0.z-\[80\] {
+    top: var(--aop-vt, 0px); bottom: auto; height: var(--aop-vh, 100dvh);
+    align-items: flex-start; overflow-y: auto; padding-top: 8px;
+  }
+  html.aop-kb .aop-fs-scroll { scroll-behavior: auto; }
+}

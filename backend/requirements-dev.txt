@@ -1,0 +1,3 @@
+# ابزار تست با PostgreSQL واقعی در محیط توسعه/سندباکس (روی VPS لازم نیست؛ آنجا PostgreSQL سیستمی است)
+-r requirements.txt
+pgserver==0.1.4

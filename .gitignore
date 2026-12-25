@@ -1,0 +1,35 @@
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Tooling (not used by this static site, but kept for future work)
+node_modules/
+dist/
+_site/
+*.log
+
+# Local Cloudflare secrets and state (never published)
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+.wrangler/
+
+# Backend (Django)
+# قالب‌های نمونهٔ env باید track شوند (بدون مقدار واقعی)
+!.env.example
+backend/.env
+backend/staticfiles/
+backend/media/
+backend/db.sqlite3
+.venv/
+__pycache__/
+*.pyc
+.pgdata/
+
+# آرشیوها و آرتیفکت‌های محلی/QA (به سرور و سایت نمی‌روند)
+*.zip
+*.tar.gz
+Unselected files/
+/tmp/

@@ -1,0 +1,16 @@
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const data=code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64');
+const parser=data(await readFile(new URL('../assets/js/voice-commands.js',import.meta.url),'utf8'));
+const source=(await readFile(new URL('../assets/js/voice-alternatives.js',import.meta.url),'utf8')).replace("'./voice-commands.js?v=11'",JSON.stringify(parser));
+const {safeSpeechAlternative}=await import(data(source));
+const alt=(transcript,confidence=.9)=>({transcript,confidence});
+assert.deepEqual(safeSpeechAlternative([alt('برو به سلامتی'),alt('برو به سلامت')])?.command,{type:'route',route:'health'});
+assert.equal(safeSpeechAlternative([alt('برو به سلامتی'),alt('برو به سلامت',.4)]),null);
+assert.equal(safeSpeechAlternative([alt('برو به خانه'),alt('برو به سلامت')]),null);
+assert.equal(safeSpeechAlternative([alt('حذف همه داده ها'),alt('برو به خانه')]),null);
+assert.equal(safeSpeechAlternative([alt('تایید ثبت ماموریتا'),alt('تایید ثبت ماموریت')]),null);
+assert.equal(safeSpeechAlternative([alt('دورو'),alt('برو')]),null);
+assert.equal(safeSpeechAlternative([alt('سلامتا'),alt('سلامت'),alt('سلامتی')])?.command.route,'health');
+assert.equal(safeSpeechAlternative([alt('بالاا'),alt('بالا'),alt('پایین')])?.command.type,'up');
+console.log('conservative speech alternatives: OK');
