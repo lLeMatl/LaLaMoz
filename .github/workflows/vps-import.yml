@@ -20,6 +20,15 @@ name: Import LaLaMoz from VPS
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: "import = copy the tree into the repo, discover = only report candidates"
+        type: choice
+        options: [import, discover]
+        default: import
+      candidates:
+        description: "Comma separated paths to evaluate instead of the auto-detected ones"
+        required: false
+        default: ""
       remote_path:
         description: "Path of the LaLaMoz tree on the VPS (empty = auto-detect)"
         required: false
@@ -107,6 +116,8 @@ jobs:
           VPS_PROJECT_PATH: ${{ secrets.VPS_PROJECT_PATH }}
           VPS_PATH: ${{ secrets.VPS_PATH }}
           VPS_APP_PATH: ${{ secrets.VPS_APP_PATH }}
+          MODE: ${{ github.event.inputs.mode || (github.event_name == 'push' && 'discover' || 'import') }}
+          CANDIDATE_INPUT: ${{ github.event.inputs.candidates }}
           REMOTE_PATH_INPUT: ${{ github.event.inputs.remote_path }}
           BRANCH: ${{ github.event.inputs.branch }}
           MAX_TOTAL_MB: ${{ github.event.inputs.max_total_mb || '900' }}

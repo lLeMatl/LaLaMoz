@@ -21,6 +21,8 @@ REMOTE_PATH_INPUT="${REMOTE_PATH_INPUT:-}"
 BRANCH="${BRANCH:-}"
 MAX_TOTAL_MB="${MAX_TOTAL_MB:-900}"
 MAX_FILE_MB="${MAX_FILE_MB:-95}"
+MODE="${MODE:-import}"
+CANDIDATE_INPUT="${CANDIDATE_INPUT:-}"
 
 say()  { printf ':: %s\n' "$*"; }
 note() { printf '   %s\n' "$*"; }
@@ -197,9 +199,9 @@ id -un 2>/dev/null; echo "uid=$(id -u)"
 echo "@@ CANDIDATES"
 {
   find / -xdev -maxdepth 6 -iname '*lalamoz*' -not -path '/proc/*' -not -path '/sys/*' \
-       -not -path '/var/lib/docker/*' 2>/dev/null
+       -not -path '/var/lib/docker/*' -not -path '/var/lib/containerd/*' 2>/dev/null
   ls -d /opt/*/ /srv/*/ /var/www/*/ /root/*/ /home/*/*/ 2>/dev/null
-} | sort -u | head -150
+} | sort -u | head -200
 echo "@@ DONE"
 REMOTE
 )
@@ -208,15 +210,88 @@ if ! printf '%s\n' "$DISCOVERY" | "${SSH_CMD[@]}" "$SSH_TARGET" -- bash -s > /tm
   warn "ssh diagnostics: $(tr '\n' ' ' < /tmp/discovery.err | tail -c 400)"
   die "remote discovery failed"
 fi
-say "remote findings:"
-sed 's/^/     /' /tmp/discovery.txt
+say "remote candidates:"
+sed -n '/^@@ CANDIDATES$/,/^@@ DONE$/p' /tmp/discovery.txt | sed '1d;$d' | sed 's/^/     /'
 
 CANDIDATES="$(awk '/^@@ CANDIDATES$/{f=1;next} /^@@ DONE$/{f=0} f' /tmp/discovery.txt | sed '/^$/d')"
 
-if [ -z "$REMOTE_PATH" ]; then
-  REMOTE_PATH="$(printf '%s\n' "$CANDIDATES" | grep -i lalamoz | grep -v '\.git$' | head -n 1 || true)"
+# describe one path on the VPS
+EVAL_SCRIPT=$(cat <<'REMOTE'
+set -u
+P="$1"
+[ -e "$P" ] || { echo "TYPE=missing"; exit 0; }
+if [ -d "$P" ]; then echo "TYPE=dir"; else echo "TYPE=file"; exit 0; fi
+echo "SIZE_MB=$(du -sm "$P" 2>/dev/null | awk '{print $1}')"
+echo "FILES=$(find "$P" -type f 2>/dev/null | wc -l)"
+SIG=""
+for m in package.json index.html README.md readme.md Dockerfile composer.json \
+         pyproject.toml requirements.txt src app public assets .git; do
+  [ -e "$P/$m" ] && SIG="$SIG $m"
+done
+echo "SIGNALS=$SIG"
+echo "TOPLEVEL=$(ls -A "$P" 2>/dev/null | head -20 | tr '\n' ',')"
+REMOTE
+)
+
+evaluate() {
+  printf '%s\n' "$EVAL_SCRIPT" | "${SSH_CMD[@]}" "$SSH_TARGET" -- bash -s -- "$1" 2>/dev/null
+}
+
+report=""   # path<TAB>score<TAB>description
+say "candidate evaluation:"
+if [ -n "$CANDIDATE_INPUT" ]; then
+  CAND_LIST="$(printf '%s' "$CANDIDATE_INPUT" | tr ',;' '\n\n')"
+else
+  CAND_LIST="$CANDIDATES"
 fi
-[ -n "$REMOTE_PATH" ] || die "could not locate the LaLaMoz tree on the VPS - dispatch the workflow with the remote_path input set"
+
+while IFS= read -r cand; do
+  [ -n "$cand" ] || continue
+  eval_out="$(evaluate "$cand")"
+  case "$eval_out" in
+    *"TYPE=dir"*) ;;
+    *) continue ;;
+  esac
+  size="$(printf '%s\n' "$eval_out" | sed -n 's/^SIZE_MB=//p')"
+  files="$(printf '%s\n' "$eval_out" | sed -n 's/^FILES=//p')"
+  sigs="$(printf '%s\n' "$eval_out" | sed -n 's/^SIGNALS=//p')"
+  top="$(printf '%s\n' "$eval_out" | sed -n 's/^TOPLEVEL=//p')"
+  score=0
+  case "$cand" in
+    /etc/*|/usr/*|/proc/*|/sys/*|/var/lib/*|/snap/*|/bin/*|/sbin/*|/lib*) score=$((score-1000)) ;;
+  esac
+  case "$(basename "$cand" | tr 'A-Z' 'a-z')" in
+    *lalamoz*) score=$((score+100)) ;;
+  esac
+  for sig in $sigs; do score=$((score+15)); done
+  [ "$files" -gt 5 ] 2>/dev/null && score=$((score+10))
+  printf '     %-45s %6s MB %6s files  score=%-5s signals:%s\n' "$cand" "${size:-?}" "${files:-?}" "$score" "${sigs:- none}"
+  report="${report}${cand}|${score}|${size}|${files}|${top}
+"
+done <<EOF
+$CAND_LIST
+EOF
+
+BEST="$(printf '%s' "$report" | awk -F'|' 'NF{print $2" "$1}' | sort -rn | head -n 1 | cut -d' ' -f2-)"
+BEST_SCORE="$(printf '%s' "$report" | awk -F'|' 'NF{print $2}' | sort -rn | head -n 1)"
+SECOND_SCORE="$(printf '%s' "$report" | awk -F'|' 'NF{print $2}' | sort -rn | sed -n '2p')"
+
+if [ "$MODE" = "discover" ]; then
+  say "discovery only - no files were imported"
+  summary "discovery: best candidate ${BEST:-none} (score ${BEST_SCORE:-0})"
+  printf '%s' "$report" | awk -F'|' 'NF{print "     " $1 " (score " $2 ", " $3 " MB, " $4 " files) top: " $5}'
+  exit 0
+fi
+
+if [ -z "$REMOTE_PATH" ]; then
+  [ -n "$BEST" ] || die "no project directory found on the VPS - dispatch with remote_path set"
+  [ "${BEST_SCORE:-0}" -ge 100 ] 2>/dev/null \
+    || die "no convincing LaLaMoz directory on the VPS - dispatch with remote_path set (candidates listed above)"
+  if [ -n "$SECOND_SCORE" ] && [ "$SECOND_SCORE" -ge "$BEST_SCORE" ] 2>/dev/null; then
+    die "two candidate directories scored equally - dispatch with remote_path set to the right one"
+  fi
+  REMOTE_PATH="$BEST"
+fi
 say "selected remote path: $REMOTE_PATH"
 
 STATS=$(cat <<REMOTE
