@@ -18,7 +18,7 @@ body = "run: %s\ncommit: %s\n\n%s\n%s\n%s\n" % (
     fence,
 )
 
-repo = os.environ.get("GITHUB_REPOSITORY", "MrOsram/LaLaMoz")
+repo = os.environ.get("GITHUB_REPOSITORY", "lLeMatl/LaLaMoz")
 tok = os.environ["GH_TOKEN"]
 api = "https://api.github.com/repos/" + repo
 

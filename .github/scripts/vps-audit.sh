@@ -90,9 +90,10 @@ say "does VPS_SSH_PUBLIC match anything?"
 if [ -n "$HOST_KEY_SECRET" ]; then
   cmp_pub "$HOST_KEY_SECRET" "$LOGIN_PUB" "-> the login key (VPS_SSH_KEY)"
   cmp_pub "$HOST_KEY_SECRET" "$DEPLOY_PUB" "-> /root/lalamoz_github_deploy.pub"
-  for hl in $(sed -n 's/^HOSTKEY [^ ]* //p' /tmp/vps_hostkeys.txt 2>/dev/null); do
+  while IFS= read -r hl; do
+    [ -n "$hl" ] || continue
     cmp_pub "$HOST_KEY_SECRET" "$hl" "-> a server host key"
-  done
+  done < <(sed -n 's/^HOSTKEY [^ ]* //p' /tmp/vps_hostkeys.txt 2>/dev/null)
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     cmp_pub "$HOST_KEY_SECRET" "${line#* }" "-> an aopdeploy authorized_keys entry"

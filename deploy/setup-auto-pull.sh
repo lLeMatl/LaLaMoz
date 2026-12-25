@@ -20,7 +20,7 @@
 set -euo pipefail
 
 BASE=${AOP_BASE:-/opt/aop}
-REPO=${AOP_PULL_REPO:-MrOsram/LaLaMoz}
+REPO=${AOP_PULL_REPO:-lLeMatl/LaLaMoz}
 BRANCH=${AOP_PULL_BRANCH:-main}
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

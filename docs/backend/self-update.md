@@ -1,6 +1,6 @@
 # بروزرسانی خودکار VPS از GitHub (pull-based، بدون توکن)
 
-سرور خودش آخرین کد را از شاخهٔ `main` (مخزن عمومی `MrOsram/LaLaMoz`) می‌گیرد و بدون
+سرور خودش آخرین کد را از شاخهٔ `main` (مخزن عمومی `lLeMatl/LaLaMoz`) می‌گیرد و بدون
 قطعی نصب می‌کند. هیچ توکن/کلیدی روی سرور لازم نیست: آرشیو شاخه از `codeload.github.com`
 بدون احراز هویت دانلود می‌شود و سرور فقط خروجی به GitHub وصل می‌شود.
 
@@ -88,6 +88,6 @@ cat /opt/aop/shared/update-status.json                      # وضعیت اتم�
 | علامت | علت احتمالی | رفع |
 |---|---|---|
 | وب‌هوک 403 می‌دهد | secret نامطابق | secret در گیرنده (`webhook-secret`) و GitHub یکسان باشد؛ `systemctl restart aop-deploy-webhook`. |
-| دیپلوی اجرا نمی‌شود | خروجی به GitHub بسته | `curl -fsI https://codeload.github.com/MrOsram/LaLaMoz/tar.gz/refs/heads/main`. |
+| دیپلوی اجرا نمی‌شود | خروجی به GitHub بسته | `curl -fsI https://codeload.github.com/lLeMatl/LaLaMoz/tar.gz/refs/heads/main`. |
 | تایمر کار نمی‌کند | واحد فعال نیست | `systemctl enable --now aop-pull-latest.timer`. |
 | دکمهٔ پنل بی‌اثر | درخواست ساخته نمی‌شود | لاگ گیرنده/سرویس را چک کنید؛ دسترسی `/opt/aop/shared/requests` مالک `aop` باشد. |

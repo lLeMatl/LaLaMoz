@@ -59,9 +59,9 @@ sudo bash deploy/install.sh
 ## ۱-الف) روش A: clone مستقیم از GitHub
 
 ```bash
-sudo bash deploy/install.sh https://github.com/MrOsram/LaLaMoz.git
+sudo bash deploy/install.sh https://github.com/lLeMatl/LaLaMoz.git
 # شاخهٔ دیگر:
-GIT_BRANCH=arena/dd4715fd-lalamoz sudo bash deploy/install.sh https://github.com/MrOsram/LaLaMoz.git
+GIT_BRANCH=arena/dd4715fd-lalamoz sudo bash deploy/install.sh https://github.com/lLeMatl/LaLaMoz.git
 ```
 
 > اگر مخزن خصوصی است و توکن می‌گذارید، بعد از نصب `git` را از مسیر حذف کنید:
@@ -72,7 +72,7 @@ GIT_BRANCH=arena/dd4715fd-lalamoz sudo bash deploy/install.sh https://github.com
 ## ۱-ج) همه‌چیز با گوشی و Termius (بدون کامپیوتر، بدون توکن)
 
 ### بارگذاری فایل پروژه
-1. در مرورگر گوشی وارد `github.com` شوید → مخزن `MrOsram/LaLaMoz` → شاخهٔ مورد نظر →
+1. در مرورگر گوشی وارد `github.com` شوید → مخزن `lLeMatl/LaLaMoz` → شاخهٔ مورد نظر →
    **Code ▾ → Download ZIP**. (اگر مخزن خصوصی است، باید با همان حساب لاگین باشید.)
 2. در Termius: به سرور وصل شوید → آیکون **SFTP** → مسیر `/root` → **Upload** →
    فایل `LaLaMoz-*.zip` را از `Downloads` گوشی انتخاب کنید.

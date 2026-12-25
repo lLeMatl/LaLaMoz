@@ -33,11 +33,11 @@ TARBALL="$BASE/incoming/aop-release-latest.tar.gz"
 LOCK="$BASE/shared/.pull-latest.lock"
 
 # پیش‌فرض‌ها؛ با deploy-source.env (نوشته‌شده توسط setup-auto-pull.sh) بازنویسی می‌شوند.
-REPO="MrOsram/LaLaMoz"
+REPO="lLeMatl/LaLaMoz"
 BRANCH="main"
 [[ -f "$SOURCE_ENV" ]] && . "$SOURCE_ENV"
 # مقدار خالی را به پیش‌فرض برمی‌گرداند (اگر فایل چیزی را خالی گذاشته باشد).
-[[ -z "${REPO:-}" ]] && REPO="MrOsram/LaLaMoz"
+[[ -z "${REPO:-}" ]] && REPO="lLeMatl/LaLaMoz"
 [[ -z "${BRANCH:-}" ]] && BRANCH="main"
 
 # ── تجزیهٔ آرگومان ──
