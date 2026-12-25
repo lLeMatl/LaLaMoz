@@ -27,6 +27,13 @@ note() { printf '   %s\n' "$*"; }
 warn() { printf '!! %s\n' "$*"; }
 die()  { printf '!! ERROR: %s\n' "$*" >&2; exit 1; }
 
+# summary KEY VALUE - also surface a line in the GitHub run summary
+summary() {
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -w "${GITHUB_STEP_SUMMARY}" ]; then
+    printf -- '- %s\n' "$*" >> "$GITHUB_STEP_SUMMARY"
+  fi
+}
+
 # first_env VAR1 VAR2 ... -> value of the first non-empty variable
 first_env() {
   local name
@@ -158,7 +165,19 @@ elif [ -n "$PASSWORD" ]; then
   SSH_CMD=(sshpass -e ssh "${SSH_OPTS[@]}")
   export SSHPASS="$PASSWORD"
 else
-  die "no private key and no password secret found - cannot authenticate"
+  warn "neither a private key nor a password secret is present in this repository"
+  SSH_TARGET="$USER_NAME@$HOST"
+  PROBE_OUT="$("${SSH_CMD[@]}" -o BatchMode=yes -o PreferredAuthentications=none \
+      -o PubkeyAuthentication=no "$SSH_TARGET" true 2>&1 | tr -d '\r' | tail -n 3)"
+  note "server reply: ${PROBE_OUT:-<empty>}"
+  METHODS="$(printf '%s' "$PROBE_OUT" | sed -n 's/.*Permission denied (\(.*\)).*/\1/p')"
+  if [ -n "$METHODS" ]; then
+    note "host is reachable on port $PORT and announces auth methods: $METHODS"
+  else
+    note "no auth-method banner captured (port filtered, sshd on another port, or TCP blocked)"
+  fi
+  summary "reachable: ${METHODS:-unknown}"
+  die "missing login credential - add the SSH private key as VPS_SSH_PRIVATE (whose public half is in the VPS authorized_keys) or a password as VPS_SSH_PASSWORD"
 fi
 
 SSH_TARGET="$USER_NAME@$HOST"
@@ -171,6 +190,7 @@ fi
 grep -q VPS_OK /tmp/ping.txt || die "unexpected SSH banner output"
 say "SSH works:"
 sed 's/^/     /' /tmp/ping.txt
+summary "SSH: connected as $USER_NAME@$HOST:$PORT"
 
 # ---------------------------------------------------------------- phase 3
 say "Phase 3 - remote discovery"
@@ -236,6 +256,7 @@ sed 's/^/     /' /tmp/stats.txt
 
 TOTAL_MB=$(awk '/^@@ SIZE$/{getline; print; exit}' /tmp/stats.txt)
 TOTAL_MB="${TOTAL_MB:-0}"
+summary "remote path: $REMOTE_PATH (${TOTAL_MB} MB)"
 say "total size: ${TOTAL_MB} MB (guard: ${MAX_TOTAL_MB} MB, per-file guard: ${MAX_FILE_MB} MB)"
 
 if [ "$TOTAL_MB" -gt "$MAX_TOTAL_MB" ] 2>/dev/null; then
@@ -311,4 +332,5 @@ say "commit created: $(git rev-parse --short HEAD)"
 TARGET_BRANCH="${BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
 say "pushing to origin/${TARGET_BRANCH}"
 git push origin "HEAD:refs/heads/${TARGET_BRANCH}" || die "push failed"
+summary "imported ${FILE_COUNT} files (${IMPORT_MB} MB) onto ${TARGET_BRANCH}"
 say "import complete"
