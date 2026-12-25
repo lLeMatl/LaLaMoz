@@ -335,7 +335,7 @@ REMOTE_TAR="cd '$REMOTE_PATH' && tar -cf - \
   --exclude=./.git --exclude=./node_modules --exclude=./venv \
   --exclude=./.venv --exclude=./__pycache__ --exclude=./.next --exclude=./dist \
   --exclude=./build --exclude=./.cache --exclude=./.turbo --exclude=./.pytest_cache \
-  --exclude=*.log ."
+  --exclude=.env --exclude=./.env --exclude=*/deploy/../.env --exclude=*.log ."
 
 if ! "${SSH_CMD[@]}" "$SSH_TARGET" -- "$REMOTE_TAR" | tar -xf - -C "$IMPORT_DIR" 2>/tmp/tar.err; then
   warn "tar diagnostics: $(tr '\n' ' ' < /tmp/tar.err | tail -c 400)"
@@ -356,11 +356,27 @@ shopt -s dotglob nullglob
 for entry in "$IMPORT_DIR"/*; do
   base="$(basename "$entry")"
   [ "$base" = ".git" ] && continue
-  [ "$base" = ".github" ] && continue    # keep this pipeline; project CI stays on the VPS
+  [ "$base" = ".github" ] && continue    # merged below, additively
   rm -rf "./$base"
   cp -a "$entry" "./$base"
 done
 shopt -u dotglob nullglob
+
+# The project's own CI/CD lives in .github; bring it in without ever
+# overwriting the files of this import/audit pipeline.
+if [ -d "$IMPORT_DIR/.github" ]; then
+  say "merging the project's .github (existing pipeline files are kept)"
+  ( cd "$IMPORT_DIR/.github" && find . -type f -print0 ) | while IFS= read -r -d '' rel; do
+    rel="${rel#./}"
+    if [ -e "./.github/$rel" ]; then
+      note "kept local .github/$rel"
+      continue
+    fi
+    mkdir -p "./.github/$(dirname "$rel")"
+    cp -a "$IMPORT_DIR/.github/$rel" "./.github/$rel"
+    note "imported .github/$rel"
+  done
+fi
 
 git config user.name  "${GIT_AUTHOR_NAME:-lalamoz-import-bot}"
 git config user.email "${GIT_AUTHOR_EMAIL:-lalamoz-import-bot@users.noreply.github.com}"
