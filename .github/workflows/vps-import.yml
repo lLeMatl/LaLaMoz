@@ -35,7 +35,6 @@ on:
   push:
     branches:
       - "arena/**"
-      - main
     paths:
       - ".github/workflows/vps-import.yml"
       - ".github/scripts/vps-import.sh"
