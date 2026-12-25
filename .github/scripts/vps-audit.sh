@@ -113,6 +113,18 @@ fi
 fp_of() { ssh-keygen -E "$2" -lf - 2>/dev/null <<<"$1" | awk '{print $2}'; }
 
 say "which key do the fingerprint secrets describe?"
+LIVE_FPS="$(ssh-keygen -lf "$KNOWN_HOSTS" 2>/dev/null | awk '{print $2}')"
+FP_ALL="$(printf '%s\n%s' "${FPS_SECRET:-}" "${FP_SECRET:-}")"
+M=0; C=0
+while IFS= read -r fp; do
+  fp="$(printf '%s' "$fp" | tr -d '[:space:]')"
+  [ -n "$fp" ] || continue
+  C=$((C+1))
+  if printf '%s\n' "$LIVE_FPS" | grep -qxF -- "$fp"; then
+    M=$((M+1)); note "fingerprint secret matches a live host key: $(printf '%s' "$fp" | cut -c1-24)…"
+  fi
+done < <(printf '%s' "$FP_ALL" | tr ',;' '\n\n')
+note "fingerprint secrets: $M of $C entries match a live host key"
 while read -r label key; do
   [ -n "$key" ] || continue
   sha="$(fp_of "$key" sha256)"; md5="$(fp_of "$key" md5)"

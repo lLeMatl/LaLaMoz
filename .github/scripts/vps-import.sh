@@ -60,7 +60,7 @@ PRIVATE_KEY="$(first_env VPS_SSH_PRIVATE VPS_SSH_PRIVATE_KEY VPS_SSH_KEY VPS_KEY
 PASSWORD="$(first_env VPS_SSH_PASSWORD VPS_PASSWORD VPS_PASS SSH_PASSWORD SSH_PASS \
   VPS_SSH_PASS VPS_ROOT_PASSWORD VPS_SSH_ROOT_PASSWORD || true)"
 HOST_KEY="$(first_env VPS_SSH_PUBLIC VPS_SSH_HOST_KEY VPS_HOST_KEY VPS_SSH_PUBKEY || true)"
-FINGERPRINT="$(first_env VPS_SSH_FINGERPRINT VPS_HOST_FINGERPRINTS VPS_FINGERPRINT \
+FINGERPRINT="$(first_env VPS_HOST_FINGERPRINTS VPS_SSH_FINGERPRINT VPS_FINGERPRINT \
   VPS_SSH_HOST_FINGERPRINT || true)"
 REMOTE_PATH_INPUT="${REMOTE_PATH_INPUT:-}"
 REMOTE_PATH="$(first_env VPS_LALAMOZ_PATH LALAMOZ_PATH VPS_PROJECT_PATH VPS_PATH VPS_APP_PATH || true)"
@@ -121,12 +121,23 @@ else
 fi
 
 if [ -n "$FINGERPRINT" ]; then
-  if ssh-keygen -lf "$KNOWN_HOSTS" 2>/dev/null | grep -qi -- "$FINGERPRINT"; then
-    note "a stored fingerprint secret matches the trusted host key"
-    summary "fingerprint secret: matches"
+  # the secret may hold several fingerprints (newline / comma / space separated);
+  # a single match is enough to prove we are talking to the right machine
+  LIVE_FPS="$(ssh-keygen -lf "$KNOWN_HOSTS" 2>/dev/null | awk '{print $2}')"
+  MATCHED=0; CHECKED=0
+  while IFS= read -r fp; do
+    fp="$(printf '%s' "$fp" | tr -d '[:space:]')"
+    [ -n "$fp" ] || continue
+    CHECKED=$((CHECKED+1))
+    printf '%s\n' "$LIVE_FPS" | grep -qxF -- "$fp" && MATCHED=$((MATCHED+1))
+  done < <(printf '%s' "$FINGERPRINT" | tr ',;' '\n\n')
+  if [ "$MATCHED" -gt 0 ]; then
+    note "fingerprint pinning: $MATCHED of $CHECKED expected host key fingerprints matched"
+    summary "fingerprint pinning: matched ($MATCHED/$CHECKED)"
   else
-    note "the stored fingerprint secret matches none of the trusted host keys"
-    summary "fingerprint secret: no match against live host keys"
+    warn "none of the $CHECKED expected fingerprints matched the live host keys"
+    warn "continuing on the keys just scanned, but the fingerprint secret is stale"
+    summary "fingerprint pinning: NO match ($CHECKED checked)"
   fi
 fi
 
