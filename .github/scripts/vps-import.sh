@@ -98,6 +98,7 @@ if [ -n "$HOST_KEY" ]; then
       elif [ -n "$SCANNED" ]; then
         note "the public-key secret does NOT match this server's live host key"
         note "(it is probably a client/deploy public key, not the server host key)"
+        warn "pinning is unavailable: falling back to trust-on-first-use for this host"
         summary "host key secret: does NOT match the live server key"
       fi
       ;;
@@ -138,6 +139,7 @@ SSH_OPTS=(
   -o LogLevel=ERROR
 )
 SSH_TARGET="$USER_NAME@$HOST"
+SSH_CMD=(ssh "${SSH_OPTS[@]}")
 
 if [ -n "$PRIVATE_KEY" ]; then
   KEY_FILE="$(mktemp)"
