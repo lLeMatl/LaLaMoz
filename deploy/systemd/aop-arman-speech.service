@@ -1,0 +1,34 @@
+[Unit]
+Description=ARMAN speech service (local STT/TTS for LalaMoz assistant)
+After=network.target
+# فقط localhost؛ هیچ پورتی به بیرون باز نمی‌شود.
+
+[Service]
+Type=simple
+User=aop
+Group=aop
+WorkingDirectory=/opt/aop/current/backend/arman_speech
+Environment=ARMAN_SPEECH_HOST=127.0.0.1
+Environment=ARMAN_SPEECH_PORT=8765
+Environment=ARMAN_STT_MODEL_DIR=/opt/aop/shared/arman-models/faster-whisper-small
+Environment=ARMAN_STT_FALLBACK_MODEL_DIR=/opt/aop/shared/arman-models/faster-whisper-small
+Environment=ARMAN_STT_GGML=/opt/aop/shared/arman-models/ggml-base-persian-q8_0.bin
+Environment=ARMAN_TTS_VOICE=/opt/aop/shared/arman-models/fa_IR-gyro-medium.onnx
+Environment=ARMAN_SPEECH_MAX_QUEUE=4
+Environment=ARMAN_STT_WS=1
+Environment=ARMAN_STT_WS_HOST=127.0.0.1
+Environment=ARMAN_STT_WS_PORT=8767
+Environment=PYTHONPATH=/opt/aop/shared/arman-pkgs
+ExecStart=/usr/bin/python3 service.py
+Restart=on-failure
+RestartSec=5
+# سقف منابع تا سرویس صوت هرگز سایت اصلی را از کار نیندازد (مأموریت بخش ۱۱)
+MemoryMax=1200M
+CPUQuota=150%
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

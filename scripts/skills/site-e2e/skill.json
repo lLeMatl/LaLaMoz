@@ -1,0 +1,29 @@
+{
+  "name": "site-e2e",
+  "title": "زنجیرهٔ کامل سایت (AI ناشناس)",
+  "description": "بوت کامل محلی: Django (دیتابیس موقت) + مآmock بالادستی AI + سرور استاتیک با پراکسی /api → راستی‌آزمایی مرورگریِ «بازدیدکنندهٔ ناشناس بدون کلید، AI وصل است».",
+  "version": 1,
+  "entry": "run.mjs",
+  "accepts": [
+    "--json",
+    "--keep-open"
+  ],
+  "needs": [
+    "node",
+    "python",
+    "chromium"
+  ],
+  "category": "browser",
+  "triggers": [
+    "browser",
+    "e2e",
+    "visual",
+    "page",
+    "مرورگر",
+    "صفحه",
+    "چیدمان"
+  ],
+  "risk": "low",
+  "context_cost": 160,
+  "enabled": true
+}

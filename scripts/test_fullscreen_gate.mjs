@@ -8,6 +8,8 @@ import {readFileSync, existsSync} from "node:fs";
 
 const GATE = new URL("../assets/js/fullscreen-gate.js", import.meta.url).pathname;
 const INDEX = new URL("../index.html", import.meta.url).pathname;
+const TOUR = new URL("../assets/js/site-tour.js", import.meta.url).pathname;
+const DIALOGS = new URL("../assets/js/dialog-accessibility.js", import.meta.url).pathname;
 const JSDOM_PATH = process.env.AOP_JSDOM || "/tmp/jsd/pkg/package/lib/api.js";
 const hasJsdom = existsSync(JSDOM_PATH);
 
@@ -44,12 +46,33 @@ test("همیشه راه خروج هست: دکمهٔ دوم روی خود درو�
   assert.match(css, /\.aop-fs-btn-quiet/, "کلاس دکمهٔ دوم در css");
 });
 
+test("مسیر start-choice حذف‌شده دیگر باعث deferral خیالی در گیت نمی‌شود", () => {
+  const gate = readFileSync(GATE, "utf8");
+  const html = readFileSync(INDEX, "utf8");
+  const tour = readFileSync(TOUR, "utf8");
+  const dialogs = readFileSync(DIALOGS, "utf8");
+  assert.doesNotMatch(gate + html + tour + dialogs,
+    /AOP_START_CHOICE_PENDING|whenStartChoiceAnswered|aop-start-choice-active|#aop-start-choice|aop-start-choice/,
+    "the removed start-choice flow must not leave stale globals, blockers, or dialog exceptions");
+});
+
 test("هر دو صفحهٔ ورودی دروازه را با نسخهٔ جدید بار می‌کنند", () => {
+  /* هر دو صفحه باید نسخهٔ یکسانی از fullscreen-gate و start-choice بار کنند؛
+     شمارهٔ start-choice را hardcode نمی‌کنیم تا bumpهای هماهنگ فرانت‌اند CI را نشکنند. */
+  const gateVersions = [];
+  const choiceVersions = [];
   for (const page of ["../index.html", "../aop-entry.html"]) {
     const html = readFileSync(new URL(page, import.meta.url), "utf8");
-    assert.match(html, /fullscreen-gate\.js\?v=23/, `${page}: نسخهٔ بانپ‌شده`);
-    assert.match(html, /start-choice\.css\?v=16/, `${page}: css بانپ‌شده`);
+    const gate = html.match(/fullscreen-gate\.js\?v=(\d+)/);
+    assert.ok(gate, `${page}: دروازه بدون cache-buster بار می‌شود`);
+    assert.ok(Number(gate[1]) >= 24, `${page}: نسخهٔ دروازه عقب افتاده (v=${gate[1]})`);
+    gateVersions.push(gate[1]);
+    const choice = html.match(/start-choice\.css\?v=(\d+)/);
+    assert.ok(choice, `${page}: start-choice.css بدون نسخه بار می‌شود`);
+    choiceVersions.push(choice[1]);
   }
+  assert.equal(new Set(gateVersions).size, 1, `دو صفحه نسخهٔ متفاوت دروازه را بار می‌کنند: ${gateVersions}`);
+  assert.equal(new Set(choiceVersions).size, 1, `دو صفحه نسخهٔ متفاوت start-choice.css را بار می‌کنند: ${choiceVersions}`);
 });
 
 /* ---------- رفتاری: خودِ دروازه در jsdom ---------- */

@@ -1,0 +1,30 @@
+{
+  "name": "visual-audit",
+  "title": "ممیزی بصری (اسکرین‌شات + بررسی هندسه)",
+  "description": "اجرای visual_check.mjs ریپوی میزبان؛ بدون آن، گزارش مؤدبانهٔ SKIP.",
+  "version": 1,
+  "entry": "run.mjs",
+  "accepts": [
+    "--json",
+    "-- <args of visual_check>"
+  ],
+  "needs": [
+    "node",
+    "chromium"
+  ],
+  "category": "design",
+  "triggers": [
+    "visual",
+    "layout",
+    "ui",
+    "ux",
+    "accessibility",
+    "ظاهر",
+    "چیدمان",
+    "رابط",
+    "دسترس"
+  ],
+  "risk": "low",
+  "context_cost": 160,
+  "enabled": true
+}

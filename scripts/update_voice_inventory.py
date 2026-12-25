@@ -9,7 +9,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 OUT = ROOT / 'assets/data/voice-inventory.json'
-EXCLUDED = {'index-25-1.html', 'voice-inventory.json'}
+# reply-lang.js is the language policy (stopword lists, language names), not UI vocabulary.
+EXCLUDED = {'index-25-1.html', 'voice-inventory.json', 'reply-lang.js'}
 paths = [*ROOT.glob('*.html'), *ROOT.glob('assets/js/*.js')]
 terms = {}
 for path in sorted(paths):

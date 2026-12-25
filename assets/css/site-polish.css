@@ -1,0 +1,69 @@
+/* Shared layout rhythm, alignment, and restrained loading states. */
+:root {
+  --site-space-1: 4px;
+  --site-space-2: 8px;
+  --site-space-3: 12px;
+  --site-space-4: 16px;
+  --site-space-5: 20px;
+  --site-space-6: 24px;
+  --site-space-8: 32px;
+  --site-page-gutter: clamp(16px, 3.6vw, 32px);
+  --site-content-width: 1180px;
+  /* Match the existing app tokens so onboarding and dashboard share one rhythm. */
+  --sp-1: var(--site-space-1);
+  --sp-2: var(--site-space-2);
+  --sp-3: var(--site-space-3);
+  --sp-4: var(--site-space-4);
+  --sp-5: var(--site-space-5);
+  --sp-6: var(--site-space-6);
+  --sp-8: var(--site-space-8);
+}
+
+html { text-align: start; }
+:where(main, #root, #app) { min-width: 0; }
+:where(.card-grid, .opt-grid, .goal-list, .chips, .choice-summary) { gap: var(--site-space-3); }
+:where(.card-grid, .opt-grid, .goal-list, .chips, .choice-summary) > * { min-width: 0; }
+:where(.page-container, .content-container, .app-content) {
+  width: min(100% - 2 * var(--site-page-gutter), var(--site-content-width));
+  margin-inline: auto;
+}
+:where(.page-section, .content-section) + :where(.page-section, .content-section) { margin-block-start: var(--site-space-6); }
+:where(.page-section, .content-section) :where(h1, h2, h3, p) { text-align: start; }
+
+/* Loading skeletons are intentionally low-contrast and slow enough to stay calm. */
+@keyframes site-skeleton-shimmer {
+  100% { background-position: -200% 0; }
+}
+:where(.skeleton, .is-loading, [data-skeleton="loading"]) {
+  color: transparent !important;
+  background-color: rgba(132, 154, 181, .09) !important;
+  background-image: linear-gradient(100deg,
+    rgba(132, 154, 181, .045) 20%,
+    rgba(170, 190, 213, .13) 38%,
+    rgba(132, 154, 181, .045) 56%) !important;
+  background-size: 200% 100% !important;
+  animation: site-skeleton-shimmer 1.8s ease-in-out infinite;
+  border-radius: 8px;
+}
+img[data-skeleton="loading"] {
+  color: transparent !important;
+  object-fit: none;
+  object-position: -9999px -9999px;
+}
+[aria-busy="true"] > .skeleton-line,
+[aria-busy="true"] > .skeleton-block {
+  display: block;
+  min-height: 12px;
+  margin-block: var(--site-space-2);
+  border-radius: 8px;
+  background: linear-gradient(100deg, rgba(132,154,181,.045) 20%, rgba(170,190,213,.13) 38%, rgba(132,154,181,.045) 56%);
+  background-size: 200% 100%;
+  animation: site-skeleton-shimmer 1.8s ease-in-out infinite;
+}
+[aria-busy="true"] > .skeleton-block { min-height: 88px; }
+@media (prefers-reduced-motion: reduce) {
+  :where(.skeleton, .is-loading, [data-skeleton="loading"], [aria-busy="true"] > .skeleton-line, [aria-busy="true"] > .skeleton-block) {
+    animation: none;
+    background-position: 50% 0;
+  }
+}

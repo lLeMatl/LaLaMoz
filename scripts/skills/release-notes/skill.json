@@ -1,0 +1,28 @@
+{
+  "name": "release-notes",
+  "title": "یادداشت انتشار",
+  "description": "تبدیل commitهای اخیر به پیش‌نویس فارسی؛ --since <ref> (پیش‌فرض ۲۰ commit آخر)، --json.",
+  "version": 1,
+  "entry": "run.mjs",
+  "accepts": [
+    "--since <ref>",
+    "--limit <n>",
+    "--json"
+  ],
+  "needs": [
+    "git"
+  ],
+  "category": "release",
+  "triggers": [
+    "release",
+    "deploy",
+    "publish",
+    "version",
+    "انتشار",
+    "استقرار",
+    "ریلیز"
+  ],
+  "risk": "low",
+  "context_cost": 160,
+  "enabled": true
+}

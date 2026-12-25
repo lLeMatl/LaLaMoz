@@ -1,0 +1,242 @@
+/* LaLaMoz — Quick Access (≡) · v2
+ * توکن‌ها عیناً از assets/css/app.css: :root (همان پلتفرم):
+ *   --void #0b0d10 · --abyss #101418 · --panel #151b21 · --panel2 #1d252d
+ *   --line #2f3a44 · --line2 #43525e · --accent #9fc6d8 · --gold #c9a96a
+ *   --ink #e6f1ff · --mute #8aa0bf · --r-sm 8px · --r-md 12px · --r-lg 16px
+ * هندسه: همان «گوشهٔ بریده» (.frame) که کارت‌های پلتفرم دارند (۱۴px) و
+ * دکمه‌ها/آیتم‌ها ۹px — هیچ border-radius تزئینی که در پلتفرم نیست.
+ */
+
+html.aop-qa-open, html.aop-qa-open body { overflow: hidden !important; }
+
+.aop-qa {
+  position: fixed; inset: 0; z-index: 95;
+  display: none; align-items: stretch; justify-content: center;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(var(--accent-rgb), .16), transparent 60%), rgba(var(--t-s0-rgb), .94);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+}
+.aop-qa.is-open { display: flex; animation: qa-in .18s var(--ease, cubic-bezier(.2,.7,.3,1)) both; }
+@keyframes qa-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ── قاب کشسان با اسکرول داخلی برای نمایشگرهای کوتاه ── */
+.aop-qa-sheet {
+  position: relative; width: 100%; max-width: 460px;
+  height: 100%; min-height: 0;
+  display: flex; flex-direction: column;
+  gap: clamp(6px, 1.15dvh, 12px);
+  padding: clamp(10px, 1.6dvh, 16px) clamp(11px, 3.2vw, 16px);
+  /* فضای اضافی بین بخش‌ها پخش می‌شود (نه یک تودهٔ خالی بالا/پایین و نه کشیدن کاشی‌ها) */
+  justify-content: space-evenly;
+  background:
+    linear-gradient(180deg, rgba(var(--t-s2-rgb), .94), rgba(var(--t-s0-rgb), .98)),
+    radial-gradient(90% 55% at 50% 0%, rgba(var(--accent-rgb), .06), transparent 70%);
+  border: 1px solid var(--line, var(--t-line2));
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  box-shadow: 0 30px 80px color-mix(in srgb, var(--t-shadow-c, #000) 55%, transparent);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+/* خط نوری بالای قاب — همان زبان .frame پلتفرم */
+.aop-qa-sheet::before {
+  content: ""; position: absolute; inset-inline: 0; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), .55), transparent);
+  pointer-events: none;
+}
+
+/* ── سرصفحه ── */
+.aop-qa-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 0 0 auto; }
+.aop-qa-logo { display: none; /* لوگو فقط آیکون PWA است — در رابط دیده نمی‌شود (۲۰۲۶-۱۲-۰۶) */ }
+.aop-qa-head .aop-qa-title-wrap { flex: 1 1 auto; }
+.aop-qa-head .aop-qa-close { flex: 0 0 auto; }
+/* هر دو سطر از لبهٔ راست شروع می‌شوند؛ سطر لاتین هم راست‌چین است (نه چپ) */
+.aop-qa-title-wrap { display: flex; flex-direction: column; align-items: flex-start; text-align: right; gap: 2px; min-width: 0; }
+.aop-qa-eyebrow {
+  font-family: var(--font-tech, "Chakra Petch", monospace); font-size: 12px; letter-spacing: .18em;
+  color: var(--accent); opacity: .85;
+  direction: ltr; unicode-bidi: isolate; text-align: right; align-self: flex-start;
+}
+.aop-qa-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--ink, var(--t-ink)); line-height: 1.25; }
+.aop-qa-close {
+  width: 44px; height: 44px; flex: 0 0 auto; display: grid; place-items: center; padding: 0;
+  color: var(--mute, var(--t-mute)); background: var(--panel, var(--t-s2));
+  border: 1px solid var(--line, var(--t-line2)); cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  transition: color .16s, border-color .16s, background .16s;
+}
+.aop-qa-close:hover { color: var(--t-ink); border-color: var(--accent); background: rgba(var(--accent-rgb), .1); }
+
+/* ── ۱. پخش زنده قلمرو (iframe بازی) + ۲. دکمهٔ تمام‌صفحه ── */
+.aop-qa-locked { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.aop-qa-live { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; min-width: 0; }
+.aop-qa-live-stage {
+  position: relative;
+  width: min(100%, 300px);
+  margin-inline: auto;
+  aspect-ratio: 16 / 9;
+  max-height: min(30dvh, 170px);
+  border: 1px solid rgba(var(--accent-rgb), .34);
+  background: var(--t-s2);
+  overflow: hidden;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+.aop-qa-live-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--t-s2); }
+/* Frame blocked by X-Frame-Options → hide the white box, show the note. */
+.aop-qa-live-stage.is-blocked {
+  aspect-ratio: auto;
+  min-height: 92px;
+  display: grid;
+  place-items: center;
+  background: rgba(var(--t-s2-rgb), .55);
+}
+.aop-qa-live-stage.is-blocked .aop-qa-live-frame { display: none; }
+.aop-qa-live-note {
+  padding: 12px 14px; text-align: center;
+  font-size: 12px; color: var(--mute, var(--t-mute)); line-height: 1.7;
+}
+.aop-qa-fs.is-live {
+  cursor: pointer; opacity: 1;
+  color: var(--ink, var(--t-ink));
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .38), rgba(var(--accent-rgb), .14));
+  border: 1px solid rgba(var(--accent-rgb), .55);
+}
+.aop-qa-fs.is-live svg { opacity: 1; }
+.aop-qa-fs.is-live:hover,
+.aop-qa-fs.is-live:focus-visible {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .55), rgba(var(--accent-rgb), .24));
+}
+.aop-qa-fs {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; width: 100%; padding: 0 12px; cursor: not-allowed;
+  font: inherit; font-size: .8rem; font-weight: 700;
+  color: var(--mute, var(--t-mute)); background: rgba(var(--t-s2-rgb), .7);
+  border: 1px dashed rgba(80,100,138,.85);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  opacity: .8;
+}
+.aop-qa-fs svg { opacity: .8; }
+
+/* ── ۳. جداکننده ── */
+.aop-qa-rule {
+  flex: 0 0 auto; height: 1px; margin: 1px 0;
+  background: linear-gradient(90deg, transparent, rgba(80,100,138,.85) 18%, rgba(80,100,138,.85) 82%, transparent);
+}
+
+/* ── ۴. کادر اصلی: ۸ کاشی، ۲×۴ ── */
+.aop-qa-board {
+  flex: 1 0 150px; min-height: 150px; max-height: clamp(150px, 27dvh, 240px);
+  border: 1px solid var(--line, var(--t-line2));
+  background: linear-gradient(180deg, rgba(var(--t-s2-rgb), .75), rgba(var(--t-s2-rgb), .9));
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  padding: clamp(7px, 1.4dvh, 12px);
+  display: flex;
+}
+.aop-qa-grid {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); grid-template-rows: repeat(2, minmax(0,1fr));
+  gap: clamp(5px, 1dvh, 9px);
+}
+.aop-qa-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; min-width: 0; min-height: 0; padding: 6px 3px; cursor: pointer;
+  font: inherit; color: var(--ink, var(--t-ink));
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), .13), rgba(var(--t-s2-rgb), .6));
+  border: 1px solid rgba(80,100,138,.9);
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  transition: border-color .16s, background .16s, transform .12s;
+}
+.aop-qa-tile:hover, .aop-qa-tile:focus-visible { border-color: var(--accent); background: linear-gradient(180deg, rgba(var(--accent-rgb), .16), rgba(var(--t-s2-rgb), .7)); }
+.aop-qa-tile:active { transform: translateY(1px); }
+.aop-qa-glyph { position: relative; display: grid; place-items: center; width: 34px; height: 30px; color: var(--accent); }
+.aop-qa-glyph.sm { color: var(--mute, var(--t-mute)); }
+.aop-qa-t { font-size: .75rem; font-weight: 700; line-height: 1.3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.aop-qa-t.sm { font-size: .75rem; font-weight: 600; color: var(--mute, var(--t-mute)); }
+.aop-qa-en {
+  font-family: var(--font-tech, "Chakra Petch", monospace); font-size: 12px; letter-spacing: .1em;
+  color: var(--faint, var(--t-faint)); direction: ltr; unicode-bidi: isolate; line-height: 1;
+}
+.aop-qa-badge {
+  position: absolute; inset-block-start: -6px; inset-inline-end: -9px;
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800; font-style: normal;
+  color: var(--t-on-accent); background: var(--gold); border: 1px solid rgba(var(--t-line-rgb), .9);
+}
+
+/* ── ۵. دو کارت تصویری ── */
+.aop-qa-cards {
+  flex: 0 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(6px, 1.2dvh, 10px);
+  height: clamp(64px, 11.5dvh, 104px);
+}
+.aop-qa-card {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end;
+  gap: 1px; padding: 9px 10px; overflow: hidden; cursor: pointer; font: inherit; text-align: start;
+  border: 1px solid rgba(80,100,138,.9);
+  background: linear-gradient(150deg, rgba(var(--accent-rgb), .28), rgba(var(--t-s0-rgb), .92));
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  transition: border-color .16s, filter .16s;
+}
+.aop-qa-card:hover, .aop-qa-card:focus-visible { border-color: var(--accent); }
+.aop-qa-card--locked {
+  border-color: rgba(var(--gold-rgb, 201, 169, 106), .58);
+  background: linear-gradient(150deg, rgba(100, 71, 16, .24), rgba(var(--t-s0-rgb), .94));
+}
+.aop-qa-card--locked:hover, .aop-qa-card--locked:focus-visible { border-color: var(--gold); }
+.aop-qa-card-lock {
+  position: absolute; top: 7px; inset-inline-end: 8px; z-index: 1;
+  display: grid; place-items: center; width: 28px; height: 28px;
+  color: var(--gold);
+  border: 1px solid rgba(var(--gold-rgb, 201, 169, 106), .38);
+  background: rgba(var(--t-s0-rgb), .58);
+}
+.aop-qa-card-lock svg { display: block; }
+.aop-qa-card--locked .aop-qa-card-t,
+.aop-qa-card--locked .aop-qa-card-s { max-width: calc(100% - 36px); }
+.aop-qa-card-veil {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(70% 60% at 78% 22%, rgba(var(--accent-rgb), .16), transparent 70%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.028) 0 6px, transparent 6px 12px);
+  filter: blur(1.2px); pointer-events: none;
+}
+.aop-qa-card-t { position: relative; font-size: .8rem; font-weight: 800; color: var(--ink, var(--t-ink)); line-height: 1.4; }
+.aop-qa-card-s { position: relative; font-size: .75rem; color: var(--mute, var(--t-mute)); line-height: 1.4; }
+
+/* ── ۶. ردیف دوم ── */
+.aop-qa-minis {
+  /* یک ردیف ۵تایی: هر ابزار تمام ارتفاعِ نوار را می‌گیرد (≥۴۴px) و هیچ ابزاری
+     در ردیف دومِ نیم‌ارتفاع (۳۴px) جا نمی‌ماند. */
+  flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: clamp(5px, 1dvh, 9px);
+  height: clamp(52px, 8.6dvh, 76px);
+}
+.aop-qa-mini {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 4px 2px; cursor: pointer; font: inherit; min-width: 0; min-height: 0;
+  color: var(--mute, var(--t-mute)); background: rgba(var(--t-s2-rgb), .6);
+  border: 1px solid rgba(80,100,138,.7);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  transition: border-color .16s, color .16s, background .16s;
+}
+.aop-qa-mini:hover, .aop-qa-mini:focus-visible { color: var(--ink, var(--t-ink)); border-color: var(--accent); background: rgba(var(--accent-rgb), .1); }
+
+/* ── گوشی‌های کوتاه: فقط تایپوگرافی/فاصله فشرده می‌شود، چیدمان عوض نمی‌شود ── */
+@media (max-width: 480px) {
+  .aop-qa-en { display: none; }
+}
+@media (max-height: 730px) {
+  .aop-qa-en { display: none; }
+  .aop-qa-sheet { gap: 6px; }
+  .aop-qa-card-s { display: none; }
+}
+@media (max-height: 640px) {
+  .aop-qa-title { font-size: .92rem; }
+  .aop-qa-eyebrow { display: none; }
+  .aop-qa-cards { height: 58px; }
+  .aop-qa-minis { height: 46px; }
+  .aop-qa-close { width: 44px; height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aop-qa.is-open { animation: none; }
+  .aop-qa-tile, .aop-qa-card, .aop-qa-mini, .aop-qa-close { transition: none; }
+}

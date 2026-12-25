@@ -1,0 +1,51 @@
+import { lifeIndicators, lifeEffects, readPlatformScore } from '../src/game/platform';
+import { Sim } from '../src/game/sim';
+import { BUILDINGS, UNITS } from '../src/game/data';
+import { strict as assert } from 'node:assert';
+const now = new Date();
+const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+const state = { quests: [{title:'مطالعه کتاب',status:'done'}, {title:'درس',status:'todo'}, {title:'کار',status:'failed'}],
+  dungeons: [{status:'cleared'}, {status:'open'}], settings:{waterTarget:8, sleepTarget:7.5},
+  health: {[local]: {water:8, sleep:8, sleepRecorded:true, workouts:[{minutes:60}], meals: [{name:'قند'}, {name:'شکلات'}, {name:'کیک'}, {name:'بدون قند'}]}} };
+const indicators = lifeIndicators(state, now);
+assert.deepEqual(indicators, {studyTasks:1, highSugarDays:1, literacy:24, diabetes:4, waterDays:1, sleepDays:1, shortSleepDays:0, workoutMinutes:60, mealDays:1, doneTasks:1, failedTasks:1, clearedProjects:1});
+const empty = lifeIndicators({quests:[],health:{}}, now);
+assert.equal(empty.diabetes, 0); assert.equal(empty.shortSleepDays, 0); assert.equal(empty.waterDays, 0);
+const effect = lifeEffects({ ...indicators, score:0, done:1, streak:0, healthToday:true });
+assert.equal(effect.waterProduction, 1.02); assert.equal(effect.foodProduction, 1.01);
+assert.equal(effect.armyDamage, 1.03); assert.equal(effect.income, 1.03);
+assert.equal(lifeIndicators({health:{[local]:{sleep:0, sleepRecorded:true}}}, now).shortSleepDays, 1);
+assert.equal(lifeIndicators({health:{[local]:{sleep:0}}}, now).shortSleepDays, 0);
+const past = new Date(now); past.setDate(past.getDate()-8);
+const pastKey = new Date(past.getTime()-past.getTimezoneOffset()*60000).toISOString().slice(0,10);
+assert.equal(lifeIndicators({health:{[pastKey]:{water:8,workouts:[{minutes:60}],meals:[{name:'قند'},{name:'قند'},{name:'قند'}]}}},now).waterDays,0);
+assert.equal(lifeIndicators({health:{[pastKey]:{meals:[{name:'قند'},{name:'قند'},{name:'قند'}]}}},now).highSugarDays,1);
+let raw = JSON.stringify(state);
+(globalThis as any).localStorage = {getItem: () => raw};
+let clock = Date.now(); const original = Date.now; Date.now = () => clock;
+assert.equal(readPlatformScore()?.literacy, 24);
+const sim = Sim.createShowcase(1122);
+assert.ok(Math.abs(sim.calcStats(0).popParts.life - (-0.15)) < 1e-9);
+const income = sim.calcStats(0).income;
+const well = {...[...sim.B.values()].find(b => b.team === 0)!, type:'well', present:1, cyc:0.1};
+sim.produce(well, BUILDINGS.well, 1); const waterProgress = well.cyc;
+const fighter = [...sim.U.values()].find(u => u.team === 0 && u.type === 'swordsman');
+// Test a melee hit directly to verify the exercise bonus reaches the combat path.
+const unit = fighter || [...sim.U.values()].find(u => u.team === 0)!;
+const enemy = {...unit, id: unit.id + 10000, team: 1};
+let damage = 0;
+(sim as any).damageUnit = (_u: unknown, value: number) => { damage = value; };
+sim.strike(unit, UNITS.swordsman, enemy, null, enemy.x, enemy.z); const trainedDamage = damage;
+raw = JSON.stringify({quests:[{title:'درس',status:'done'}, {title:'آموزش',status:'done'}], health:{}});
+clock += 11000;
+assert.equal(readPlatformScore()?.literacy, 28);
+assert.equal(sim.calcStats(0).popParts.life, 1.3);
+assert.ok(income > sim.calcStats(0).income);
+// Compare water production against the same literacy/diabetes baseline, without water logs.
+raw = JSON.stringify({...state, health:{[local]:{meals:state.health[local].meals}}}); clock += 11000;
+well.cyc = 0.1; sim.produce(well, BUILDINGS.well, 1); assert.ok(waterProgress > well.cyc);
+sim.strike(unit, UNITS.swordsman, enemy, null, enemy.x, enemy.z); assert.ok(trainedDamage > damage);
+raw = JSON.stringify({quests:[{title:'درس',status:'done'}, {title:'آموزش',status:'done'}], health:{}}); clock += 11000;
+assert.equal(Sim.fromJSON(sim.toJSON()).calcStats(0).popParts.life, 1.3);
+Date.now = original;
+console.log('✓ activities, bounded effects, refresh and save reload');

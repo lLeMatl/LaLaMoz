@@ -77,6 +77,9 @@ sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='aop'" | grep -
   || sudo -u postgres psql -c "CREATE ROLE aop LOGIN PASSWORD '$DB_PASS';"
 # رمز role را با .env همگام نگه دار (اجرای دوباره اسکریپت نباید رمز را عوض کند)
 sudo -u postgres psql -c "ALTER ROLE aop WITH LOGIN PASSWORD '$DB_PASS';" >/dev/null
+# PostgreSQL 15+ : اسکیمای public برای غیرمالک قابل نوشتن نیست → migrate با خطای permission متوقف می‌شود
+sudo -u postgres psql -d aop -c "ALTER SCHEMA public OWNER TO aop;" >/dev/null
+sudo -u postgres psql -d aop -c "GRANT ALL ON SCHEMA public TO aop;" >/dev/null
 sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='aop'" | grep -q 1 \
   || sudo -u postgres psql -c "CREATE DATABASE aop OWNER aop;"
 
@@ -94,9 +97,19 @@ DJANGO_SSL=0
 DJANGO_SECURE_SSL_REDIRECT=0
 EMAIL_URL=consolemail://
 DEFAULT_FROM_EMAIL=noreply@localhost
+# ثبت‌نام عمومی: true=باز. برای اپ شخصی/تک‌کاربره 0 کنید (تب «ساخت حساب» پنهان می‌شود).
+ALLOW_SIGNUP=true
+# عمر نشست. پیش‌فرض کد ۱۴ روز است؛ این پروژه فرم ورود ندارد، پس «نشست ابدی» می‌خواهیم
+# (۱۰ سال). برای برگشت به ۱۴ روز: SESSION_COOKIE_AGE=1209600
+SESSION_COOKIE_AGE=315360000
 AI_PROXY_ENABLED=0
 AI_UPSTREAM_BASE=https://coarena.ai/api/v1
+# استخر کلیدها (کاما-جدا). خالی = فقط AI_UPSTREAM_KEY. کلیدها فقط سمت سرور می‌مانند.
+AI_UPSTREAM_KEYS=
 AI_UPSTREAM_KEY=
+AI_PREFERRED_MODEL=gpt-6-luna
+# خالی = زنجیرهٔ رسمی Coarena از backend/apps/aiproxy/keys.py
+AI_MODEL_FALLBACKS=
 DJANGO_STATIC_ROOT=$BASE/shared/static
 DJANGO_MEDIA_ROOT=/var/lib/aop/media
 DJANGO_LOG_DIR=/var/log/aop
@@ -107,6 +120,7 @@ EOF
   echo "نکته: پس از اتصال دامنه و SSL، مقادیر DJANGO_ALLOWED_HOSTS / CSRF_TRUSTED_ORIGINS / DJANGO_SSL را طبق docs/backend/domain-ssl.md تنظیم کنید."
 fi
 
+chmod -R a+rX "$REL"   # Nginx (www-data) باید فایل‌های فرانت‌اند را بخواند
 ln -sfn "$REL" "$BASE/current"
 ln -sfn "$BASE/shared/.env" "$BASE/current/backend/.env"
 
@@ -114,6 +128,7 @@ echo "── ۷) migration و collectstatic ──"
 sudo -u "$APP_USER" bash -c "set -a; source '$BASE/shared/.env'; set +a; \
   cd '$BASE/current/backend' && \
   '$BASE/venv/bin/python' manage.py migrate --noinput && \
+  '$BASE/venv/bin/python' manage.py createcachetable django_cache --database default && \
   '$BASE/venv/bin/python' manage.py collectstatic --noinput"
 
 if [[ -n "${DJANGO_SUPERUSER_USERNAME:-}" && -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]]; then
@@ -133,8 +148,8 @@ echo "── ۹) Nginx ──"
 install -m 644 "$REL/deploy/nginx/aop.conf" /etc/nginx/sites-available/aop.conf
 ln -sfn /etc/nginx/sites-available/aop.conf /etc/nginx/sites-enabled/aop.conf
 rm -f /etc/nginx/sites-enabled/default
-nginx -t
-systemctl reload nginx
+/usr/sbin/nginx -t
+/usr/bin/systemctl reload nginx
 
 echo "── ۱۰) تنظیم PostgreSQL برای 4GB RAM ──"
 PGVER=$(ls /etc/postgresql 2>/dev/null | sort -n | tail -1 || true)
@@ -157,6 +172,12 @@ for i in $(seq 1 15); do
 done
 
 echo
+# ── خودآزمایی: اگر چیزی بالا نیامد، همین‌جا نشان بده (به‌جای کشف بعدی روی موبایل)
+if ! curl -fsS -m 10 http://127.0.0.1/api/v1/health/ >/dev/null 2>&1; then
+  echo "⚠️  نصب انجام شد اما health پاسخ نداد؛ تشخیص خودکار:"
+  bash "$REL/deploy/doctor.sh" --no-fix || true
+fi
+
 echo "✅ نصب کامل شد."
 echo "   سایت:        http://IP-سرور/"
 echo "   سلامت:       http://IP-سرور/api/v1/health/"

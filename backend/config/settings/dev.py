@@ -14,3 +14,6 @@ if env.bool("DJANGO_DEV_ALLOW_ALL", default=False):
 SERVE_FRONTEND = True
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
+
+# پرداخت آزمایشی تعهد روزانه — تا اتصال درگاه واقعی و بررسی حقوقی (مأموریت بخش ۲۰)
+COMMITMENT_SANDBOX_PAY = True

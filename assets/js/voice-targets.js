@@ -1,5 +1,5 @@
 import {equivalentLabels} from './voice-vocabulary.js?v=3';
-import {normalizeVoice, cleanVoiceRequest} from './voice-commands.js?v=11';
+import {normalizeVoice, cleanVoiceRequest} from './voice-commands.js?v=13';
 const selector='button, a[href], [role="button"], [role="tab"], [role="link"], summary, input[type="button"], input[type="submit"], input:not([type]), input[type="text"], input[type="email"], input[type="number"], input[type="search"], input[type="date"], textarea, select, label';
 export function spokenLabel(text){
   return normalizeVoice(text).replace(/[\p{S}\p{P}]/gu,' ').replace(/\s+/g,' ').trim();
@@ -18,7 +18,7 @@ function visible(el){
   return true;
 }
 export function currentScope(){
-  const dialogs=[...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter(e=>!e.closest('[hidden],[inert],#aop-voice-control')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+  const dialogs=[...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter(e=>!e.closest('[hidden],[inert],#aop-voice-control,.vc-toast')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
   if(dialogs.length)return dialogs.at(-1);
   const expanded=document.querySelector('.aop-mindmap-card.is-expanded');
   return expanded&&visible(expanded)?expanded:document.body;

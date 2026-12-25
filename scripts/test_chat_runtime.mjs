@@ -2,6 +2,7 @@
    No puppeteer installed -> explicit skip. */
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -16,12 +17,27 @@ const MIME = {
 let puppeteer = null;
 const tryImport = async (spec) => { try { const m = await import(spec); return m.default || m; } catch { return null; } };
 puppeteer = await tryImport('puppeteer');
-if (!puppeteer) { try { const { createRequire } = await import('node:module'); puppeteer = createRequire('/tmp/package.json')('puppeteer'); } catch { puppeteer = null; } }
-if (!puppeteer) { console.log('magicbox route: SKIPPED (puppeteer not installed)'); process.exit(0); }
+if (!puppeteer) {
+  // سندباکس بدون نصب محلی: puppeteer-core از مسیرهای شناخته‌شدهٔ محیط تست
+  for (const base of ['/tmp/pwtest/package.json', '/tmp/package.json']) {
+    try { const { createRequire } = await import('node:module'); puppeteer = createRequire(base)('puppeteer-core'); break; } catch { puppeteer = null; }
+  }
+}
+if (!puppeteer) { console.log('chat runtime: SKIPPED (puppeteer not installed)'); process.exit(0); }
 
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/api/v1/auth/csrf/') {
+      const csrf = 'a'.repeat(64);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': 'csrftoken=' + csrf + '; Path=/; SameSite=Lax',
+      });
+      res.end(JSON.stringify({ csrf }));
+      return;
+    }
     let rel = decodeURIComponent(url.pathname);
     if (rel.endsWith('/')) rel += 'index.html';
     const abs = normalize(join(ROOT, rel));
@@ -35,10 +51,14 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 const launchOpts = { headless: 'shell', args: ['--no-sandbox', '--disable-dev-shm-usage'] };
-if (process.env.CHROME_PATH) launchOpts.executablePath = process.env.CHROME_PATH;
+const chromiumBin = process.env.CHROME_PATH || (existsSync('/tmp/chromium') ? '/tmp/chromium' : '');
+if (chromiumBin) launchOpts.executablePath = chromiumBin;
+if (existsSync('/tmp/al2023/lib/libnspr4.so')) {
+  launchOpts.env = { ...process.env, LD_LIBRARY_PATH: ['/tmp/al2023/lib', process.env.LD_LIBRARY_PATH || ''].join(':') };
+}
 let browser;
 try { browser = await puppeteer.launch(launchOpts); }
-catch (err) { console.log('magicbox route: SKIPPED (browser could not launch)'); server.close(); process.exit(0); }
+catch (err) { console.log('chat runtime: SKIPPED (browser could not launch)'); server.close(); process.exit(0); }
 
 const page = await browser.newPage();
 await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
@@ -77,9 +97,11 @@ await dismissOverlays();
 
 let turn=0, mode='create';
 await page.setRequestInterception(true);
+let aiCalls=0;
 page.on('request',async req=>{
  if(req.url().includes('/chat/completions')&&req.method()==='OPTIONS'){await req.respond({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'POST,OPTIONS'}});return;}
  if(!req.url().includes('/chat/completions')||req.method()!=='POST'){await req.continue();return;}
+ aiCalls++;
  const data=JSON.parse(req.postData());
  let message={role:'assistant',content:'**انجام شد**\n\n| کار | وضعیت |\n| --- | --- |\n| مطالعه | ساخته شد |\n\n$$1+2=3$$\n- ادامه بده'};
  if(turn++%2===0){
@@ -97,18 +119,35 @@ page.on('request',async req=>{
 await page.evaluate(()=>location.hash='#/ai');
 await page.waitForSelector('.aop-composer textarea');
 await page.waitForFunction(()=>!document.body.innerText.includes('SYSTEM BOOT'));
-async function send(){
- await page.evaluate(()=>{const el=document.querySelector('.aop-composer textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,'برام ماموریت بساز');el.dispatchEvent(new Event('input',{bubbles:true}));});
+const press=async(text='برام ماموریت بساز')=>{
+ await page.evaluate((value)=>{const el=document.querySelector('.aop-composer textarea');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));},text);
  await page.evaluate(()=>document.querySelector('.aop-composer').requestSubmit());
+};
+async function send(text){
+ await press(text);
  await page.waitForFunction(()=>document.querySelectorAll('.aop-msg-ai .aop-copy').length>0);
- await page.waitForFunction(()=>!document.querySelector('.aop-chat-scroll').textContent.includes('در حال اجرای ابزارها')); 
+ await page.waitForFunction(()=>!document.querySelector('.aop-chat-scroll').textContent.includes('در حال اجرای ابزارها'));
 }
+// فاز ۱ — بدون کلید: ارسال باید بدون هیچ درخواست شبکه‌ای مسدود شود (قرارداد NO_KEY).
+await press();
+await new Promise(r=>setTimeout(r,1500));
+if(aiCalls!==0)throw new Error(`AI request fired without a key: ${aiCalls}`);
+// فاز ۲ — کلید تستی فقط در sessionStorage همین صفحه؛ پیش‌نیاز mock است نه تضعیف تست.
+await page.evaluate(()=>{
+  sessionStorage.setItem('aop.coarena.key.v2','test-key');
+  // The static test server has no /health endpoint; enable the same-origin proxy mock.
+  window.AOPSync?.configure({backend:false,aiProxy:true});
+});
+await page.evaluate(()=>document.querySelector('[aria-label="پاک‌سازی گفتگو"]')?.click());
+await page.waitForSelector('.aop-empty');
 await send();
 await page.waitForFunction(()=>document.querySelector('.aop-text table'));
 let count=await page.evaluate(()=>JSON.parse(localStorage.getItem('aop.state.v1')).quests.length);
 if(count!==1)throw new Error('Mission not created: '+count);
+// aop-chat-refs-patch: پاسخی که ماموریت ساخت باید دکمهٔ «دیدن ماموریت‌ها» داشته باشد
+await page.waitForFunction(()=>document.querySelectorAll('.aop-msg-ai .aop-ref[data-aop-ref="quests"]').length>0);
 for(const next of ['invalid','unknown','read','spend','create']){
- mode=next;await send();
+ mode=next;await send(next==='spend'?'یک مورد را ثبت کن':'برام ماموریت بساز');
  await new Promise(r=>setTimeout(r,900));
  if(await page.evaluate(()=>document.body.innerText.includes('RUNTIME FAULT')))throw new Error('Runtime boundary triggered');
 }
@@ -123,3 +162,5 @@ await page.waitForFunction(()=>document.querySelector('.aop-text table'));
 if(errors.length)throw new Error(errors.join('\n'));
 await browser.close();server.close();
 console.log('PASS — repeated chat/tool writes, invalid/unknown tool rejection, markdown/math typing and clearing without hook faults');
+
+// CI trigger for the CSRF-protected same-origin chat proxy tests.

@@ -28,7 +28,8 @@ python manage.py migrate && python manage.py runserver 0.0.0.0:8000
 - معماری: `AppState` (سند JSON هر کاربر با revision) + جدول‌های رابطه‌ای Projection
   (`Quest`, `Goal`, `HealthDay`, `MindNode`, `MindEdge`) + CRUD مستقل.
 - فرانت‌اند بدون تغییر منطق تجاری، از طریق `assets/js/api-client.js` + `backend-sync.js` +
-  `auth-gate.js` به API وصل می‌شود (Session + CSRF).
+  `account-sync.js` به API وصل می‌شود (Session + CSRF). مودال ورود/ثبت‌نام وجود ندارد؛
+  ثبت‌نام همان آنبوردینگ است و همگام‌سازی بی‌صدا انجام می‌شود.
 - طراحی و محتوا: **[docs/design/](docs/design/)** —
   [پرامپت موتور تمدن](docs/design/civilization-engine-prompt.md) (بازی بازتاب زندگی واقعی).
 - مستندات کامل: **[docs/backend/](docs/backend/)** —
@@ -42,6 +43,15 @@ python manage.py migrate && python manage.py runserver 0.0.0.0:8000
   **merge به `main` = انتشار خودکار روی VPS** (`.github/workflows/deploy-vps.yml`) —
   راهنما: [docs/backend/ci-cd.md](docs/backend/ci-cd.md).
 
+## پنل مدیریت / Admin panel
+
+نشانی: `https://<دامنه>/admin/` (روی سرور اصلی: <https://lalamoz.ir/admin/>). فقط خواندنی است و فقط
+آمار تجمیعی نشان می‌دهد: شماره‌های ثبت‌شده، ثبت‌نام روزانه، کاربران فعال، مأموریت‌ها، وضعیت و سهمیهٔ
+هوش مصنوعی. نام، شماره و نوشتهٔ کاربران عمداً در آن نیست (`backend/apps/core/admin_stats.py`).
+دسترسی در `deploy/nginx/aop.conf` به یک IP محدود است؛ از هر IP دیگری پاسخ ۴۰۳ می‌آید.
+با هر تغییر `backend/apps/core/static/admin_panel/panel.css` عدد `?v=` را در
+`backend/templates/admin/base_site.html` بالا ببرید.
+
 ## ساختار / Structure
 
 ```
@@ -53,6 +63,23 @@ assets/fonts            فونت‌های self-hosted: vazirmatn، chakra-petch�
 assets/data/workout-core.js  دادهٔ برنامهٔ تمرین (تنها نسخهٔ ارسالی؛ دوقلوهای .json حذف شدند)
 ```
 
+## تیم ایجنت محلی / Local agent team
+
+برای route خودکار promptها به specialistها، اجرای skillها و ابزارهای allowlist‌شده،
+و صف پایدار محلی:
+
+```bash
+python3 multi-agent/scripts/cli.py doctor
+python3 multi-agent/scripts/cli.py assist --task "بررسی و بهبود ..." --plan-only
+python3 multi-agent/scripts/cli.py assist --task "بررسی و بهبود ..."             # advisory پیش‌فرض
+python3 multi-agent/scripts/cli.py service install                             # Linux systemd --user
+python3 multi-agent/scripts/cli.py submit --task "یک prompt برای تیم محلی"
+```
+
+پیکربندی و API محلی، اتصال Ahura، skill/tool catalog و محدودیت‌های امن در
+**[multi-agent/README.md](multi-agent/README.md)** توضیح داده شده‌اند. اعمال patch باید
+با `--apply` صریحاً خواسته شود؛ GitHub PR/merge خودکار نیست.
+
 ## اجرای محلی / Local check
 
 ```bash
@@ -62,7 +89,7 @@ python3 -m http.server 8000
 
 ## استقرار استاتیک (اختیاری) / Static deploy
 
-استقرار اصلی روی VPS است. این مخزن **خصوصی** است و به‌صورت پیش‌فرض چیزی روی GitHub Pages
+استقرار اصلی روی VPS است. این مخزن **عمومی** است و به‌صورت پیش‌فرض چیزی روی GitHub Pages
 منتشر نمی‌شود: workflow `.github/workflows/deploy-pages.yml` فقط تست‌های فرانت‌اند را
 اجرا می‌کند و job دیپلوی `skipped` است. اگر خواستید نسخهٔ استاتیک (بدون بک‌اند) هم منتشر شود:
 `Settings → Variables → Actions → DEPLOY_PAGES=true` و `Pages → Source: GitHub Actions`.
@@ -70,7 +97,7 @@ python3 -m http.server 8000
 
 ## استقرار روی VPS با دامنه / Deploy to a VPS with a domain
 
-مخزن عمداً **عمومی نمی‌شود**؛ نصب برای سرور خودتان طراحی شده است.
+مخزن **عمومی** است؛ نصب روی VPS برای میزبانی اختصاصی طراحی شده است.
 
 ```bash
 # روی سرور (Ubuntu 24.04): نصب کامل روی IP با HTTP
@@ -88,6 +115,12 @@ sudo bash deploy/setup-domain.sh --ip-only
 **دیپلوی خودکار (merge = deploy):** یک‌بار `sudo bash deploy/setup-ci-deploy.sh` روی سرور،
 سپس ۳ Secret و ۱ Variable در GitHub — از آن پس هر merge به `main` خودکار روی VPS می‌رود:
 [docs/backend/ci-cd.md](docs/backend/ci-cd.md).
+
+**بروزرسانی خودکار VPS از GitHub (pull-based، بدون توکن):** سیستمی مستقل که سرور خودش
+آخرین کد را از شاخهٔ `main` می‌گیرد و بدون قطعی نصب می‌کند — با وب‌هوک GitHub (HMAC) و
+تایمر ایمنی ۱۵ دقیقه‌ای (تریگرها: وب‌هوک، تایمر، یا اجرای دستی روی سرور؛ دکمه‌ای در پنل
+مدیریت ندارد). یک‌بار راه‌اندازی: `sudo bash deploy/setup-auto-pull.sh`. راهنما:
+[docs/backend/self-update.md](docs/backend/self-update.md).
 
 ## ⚠️ نکتهٔ امنیتی / Security
 
@@ -133,6 +166,41 @@ node scripts/test_security_guard.js             # آزمون سیاست
 
 برای فرمان‌های جابه‌جایی، اگر برداشت اول شناخته نشود، برداشت‌های بسیار مشابه و با اطمینان بالای مرورگر نیز بررسی می‌شوند؛ عملیات حساس، تأییدها و دیکته از این جایگزین استفاده نمی‌کنند. فرمان پس از نتیجهٔ نهایی اجرا می‌شود. شنیدن پیوسته می‌ماند و فرمان یکسان پس از ۰٫۴ ثانیه دوباره پذیرفته می‌شود؛ نتیجهٔ تکراری زودتر از آن نادیده گرفته می‌شود. زمان تشخیص واقعی به مرورگر، شبکه، میکروفون و محیط بستگی دارد.
 
+### گفت‌وگوی صوتی پیوسته (حس چت‌جی‌پی‌تی، همچنان محلی و خصوصی)
+
+دکمهٔ «گفت‌وگوی صوتی» (در نوار دکمه‌های پنل صوتی) یک حالت گفت‌وگوی روان باز می‌کند که روی همان زیرساختِ
+خودمیزبان می‌چرخد ولی زنجیره را جریانی می‌کند تا حسِ پاسخ‌گوییِ سریع و طبیعی چت‌جی‌پی‌تی را بدهد:
+
+- **تشخیص (STT)** همچنان با همان سرویس Whisper خودمیزبان روی VPS انجام می‌شود؛ صدا از سرور خارج نمی‌شود.
+- **پاسخ مدل جریانی** است (`/api/v1/ai/chat/completions` با `stream:true`)؛ متن هم‌زمان با تولد خوانده می‌شود.
+- **صدای آرمان جمله‌به‌جمله و با هم‌پوشانی پخش می‌شود**: به‌محض تکمیل هر جمله، همان‌جا سنتز و پخش
+  می‌شود؛ یعنی صدا در حینِ تولیدِ بقیهٔ جواب پخش می‌شود (کلیدِ کم‌شدنِ زمان درک).
+- **قطع مکالمه (barge-in)**: در حین پخش، اگر دوباره صحبت کنی، پخش قطع و جریان مدل لغو و بلافاصله گوش
+  دادن به ورودی جدید آغاز می‌شود — دقیقاً مثل یک گفت‌وگوی واقعی.
+- عبارات «توقف شنیدن»، «بس کن» یا «پایان گفتگو» گفت‌وگو را می‌بندند.
+
+هم‌زمان فقط یک میکروفون فعال است: شروع گفت‌وگوی صوتی، فرمان صوتیِ معمولی را متوقف می‌کند.
+
+**جریان جزئی (partial) آزمایشی — پیش‌فرض خاموش.** برای نمایش متنِ زندهٔ گفتار در حین صحبت (پیش از پایان
+جمله)، سرویس صدای سمت سرور را می‌توان با پرچم زیر به یک WebSocket جریانی مجهز کرد. این مسیر کاملاً اختیاری
+است و وقتی فعال نباشد، کلاینت خودبه‌خود به همان ترنسکریپت دسته‌ایِ عادی بازمی‌گردد:
+
+```bash
+# روی سرور (در کنار سرویس صدای موجود، روی پورت ۸۷۶۶):
+ARMAN_STT_WS=1 pip install websockets   # فقط هنگام فعال‌سازی لازم است
+ARMAN_STT_WS=1 python service.py
+```
+
+سپس در سمت کلاینت (مثلاً در یک اسکریپت بارگذاری یا تنظیمات):
+
+```js
+window.AOPVoiceConverseConfig = { streamingStt: true };
+```
+
+پروکسی Nginx برای مسیر `wss://…/api/v1/ai/transcribe/ws` در `deploy/nginx/aop.conf` آماده است؛ اگر سرویس
+WS اجرا نشده باشد، اتصال رد می‌شود و کلاینت بی‌اثر به حالت دسته‌ای بازمی‌گردد.
+
+
 ### دیکته و نقشهٔ ذهنی
 برای شرح خوراک یا فعالیت از دکمهٔ «گفتن شرح» کنار کادر استفاده کنید؛ پس از فعال‌کردن میکروفون، متن را بگویید و برای پایان دکمه یا عبارت «پایان دیکته» را استفاده کنید. برای کادرهای نوشتاری دیگر، ابتدا کادر را انتخاب و «شروع دیکته» بگویید. در حالت دیکته، گفتار به همان کادر افزوده می‌شود و به‌جز فرمان‌های توقف، دستور سایت تلقی نمی‌شود؛ پس از پایان، متن را بررسی کنید. دیکته هنگام خروج از کادر یا برگه متوقف می‌شود و خودکار ثبت یا ارسال فرم انجام نمی‌دهد. کادرهای رمز و اطلاعات حساس پشتیبانی نمی‌شوند. در کادر عددی فقط رقم‌های شناسایی‌شده پذیرفته می‌شوند. تشخیص گفتار مرورگر ممکن است صوت را به سرویس خود بفرستد؛ پیش‌نویس خوراک طبق رفتار موجود برنامه در مرورگر ذخیره می‌شود.
 
@@ -159,9 +227,10 @@ in Cloudflare separately if they are no longer wanted.
 ## Request budget and network audit
 
 See [request optimization report](docs/reports/request-optimization.md) for measured
-client changes versus a clearly hypothetical future-backend budget. Run
-`python3 scripts/audit_network.py --write` to regenerate the credential-free static
-network inventory. The app still has no custom backend or server synchronization.
+client changes and network-budget notes. Run `python3 scripts/audit_network.py --write`
+to regenerate the credential-free static network inventory. The live web app uses
+Django + PostgreSQL for account-backed synchronization; GitHub Pages and offline use
+remain local-only fallbacks.
 
 Public workout animation data is also kept in versioned IndexedDB across Chrome
 restarts; see [animation cache behavior and limits](docs/workout-animation-cache.md).

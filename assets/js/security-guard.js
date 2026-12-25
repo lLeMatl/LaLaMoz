@@ -51,6 +51,18 @@
     scriptOrigins: [],
     /* Cross-origin document/frame origins: none. */
     frameOrigins: [],
+    /* استثنای باریکِ «پخش زنده» در QUICK ACCESS: فقط iframe هم‌مبدأ با کلاسِ
+       نشانه‌گذاری‌شده و مسیر ثابتِ بازیِ ساخته‌شدهٔ همین مخزن. هر iframe دیگری
+       (بدون کلاس، مسیر دیگر، مبدأ دیگر) همچنان حذف می‌شود. */
+    framePaths: ['./game/index.html'],
+    liveFrameClass: 'aop-qa-live-frame',
+    /* استثنای باریکِ نماد اعتماد الکترونیکی (اینماد): فقط کلیک مستقیم کاربر روی
+       لینک رسمی شناسنامهٔ همین دامنه مجاز است (window.open و form action همچنان
+       مسدودند). rel=noreferrer به این لینک اضافه نمی‌شود تا هدر Referer (با دامنهٔ
+       مبدأ از طریق referrerpolicy="origin") برای احراز در trustseal.enamad.ir برسد. */
+    trustedExternalLinks: [
+      'https://trustseal.enamad.ir/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY'
+    ],
     /* Links carried by the Android browser guidance (intent://Host/path#Intent;…)
        are only accepted for this host, with a same-origin fallback URL. */
     intentSchemes: ['http:', 'https:'],
@@ -170,6 +182,19 @@
 
   /* ------------------------------------------------------- policy decisions */
 
+  /* Is this exact URL on the pinned external-link allowlist (e.g. eNamad seal)? */
+  function isTrustedExternalLink(url) {
+    if (!url || !isHttp(url)) return false;
+    return POLICY.trustedExternalLinks.indexOf(url.href) >= 0;
+  }
+
+  function isTrustedOriginReferrerAnchor(anchor) {
+    if (!anchor) return false;
+    var policy = (anchor.getAttribute('referrerpolicy') || '').trim().toLowerCase();
+    if (policy !== 'origin') return false;
+    return isTrustedExternalLink(toUrl(anchor.getAttribute('href')));
+  }
+
   /* Is this URL allowed as a top-level navigation started by this document? */
   function classifyNavigation(raw, opts) {
     opts = opts || {};
@@ -190,6 +215,7 @@
     if (url.protocol === 'intent:') return classifyIntent(text);
     if (!isHttp(url)) return deny('scheme-not-allowed', url.protocol || text);
     if (isSameOrigin(url)) return allow(url.href, 'same-origin');
+    if (opts.link && isTrustedExternalLink(url)) return allow(url.href, 'trusted-external-link');
     return deny('external-navigation', url.href);
   }
 
@@ -282,7 +308,8 @@
         policy: {
           popupOrigins: POLICY.popupOrigins.slice(),
           scriptOrigins: POLICY.scriptOrigins.slice(),
-          frameOrigins: POLICY.frameOrigins.slice()
+          frameOrigins: POLICY.frameOrigins.slice(),
+          trustedExternalLinks: POLICY.trustedExternalLinks.slice()
         }
       };
     },
@@ -398,9 +425,15 @@
       var target = (anchor.getAttribute('target') || '').toLowerCase();
       if (target === '_blank') {
         var rel = (anchor.getAttribute('rel') || '').toLowerCase();
-        if (rel.indexOf('noopener') < 0) rel = (rel ? rel + ' ' : '') + 'noopener';
-        if (rel.indexOf('noreferrer') < 0) rel = rel + ' noreferrer';
-        anchor.setAttribute('rel', rel);
+        var tokens = rel ? rel.split(/\s+/).filter(Boolean) : [];
+        if (tokens.indexOf('noopener') < 0) tokens.push('noopener');
+        /* Do NOT append noreferrer on the pinned eNamad anchor: rel=noreferrer
+           overrides referrerpolicy="origin" and hides the origin Referer header
+           that trustseal.enamad.ir checks before showing the certificate. */
+        if (!isTrustedOriginReferrerAnchor(anchor)) {
+          if (tokens.indexOf('noreferrer') < 0) tokens.push('noreferrer');
+        }
+        anchor.setAttribute('rel', tokens.join(' '));
       }
     } catch (e) { /* detached node */ }
   }
@@ -410,7 +443,10 @@
     var anchor = closestAnchor(ev.target);
     if (!anchor) return;
     hardenAnchor(anchor);
-    var res = classifyNavigation(anchor.getAttribute('href'), { download: anchor.hasAttribute('download') });
+    var res = classifyNavigation(anchor.getAttribute('href'), {
+      download: anchor.hasAttribute('download'),
+      link: true
+    });
     if (res.allow) return;
     try {
       ev.preventDefault();
@@ -461,12 +497,30 @@
     return '';
   }
 
+  /* فقط iframeِ پخش زندهٔ QUICK ACCESS: کلاس نشانه + مسیر ثابت بازی (هم‌مبدأ).
+     data-src (قبل از روشن‌شدن) هم پذیرفته می‌شود چون src هنوز ست نشده است. */
+  function isLiveGameFrame(el) {
+    try {
+      var cls = el.getAttribute('class') || '';
+      if (cls.indexOf(POLICY.liveFrameClass) < 0) return false;
+      var src = el.getAttribute('src') || el.getAttribute('data-src') || '';
+      for (var i = 0; i < POLICY.framePaths.length; i += 1) {
+        var p = POLICY.framePaths[i];
+        if (src === p || src.indexOf(p + '?') === 0 || src.indexOf(p + '#') === 0) return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function checkElement(el) {
     if (!el || el.nodeType !== 1) return;
     var tag = (el.tagName || '').toLowerCase();
 
     if (tag === 'iframe' || tag === 'frame' || tag === 'frameset' || tag === 'object' ||
         tag === 'embed' || tag === 'applet' || tag === 'portal') {
+      if (tag === 'iframe' && isLiveGameFrame(el)) return; // پخش زندهٔ بازی (هم‌مبدأ، مسیر ثابت)
       removeNode(el, 'embedded-content', tag + ' ' + (el.getAttribute('src') || el.getAttribute('data') || '(inline)'));
       return;
     }

@@ -1,0 +1,24 @@
+[Unit]
+Description=AOP GitHub deploy webhook receiver (HMAC-verified; touches the deploy request file)
+Documentation=file:///opt/aop/current/docs/backend/self-update.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# فقط loopback گوش می‌دهد؛ nginx (پس از پایان TLS) پروکسی می‌کند.
+User=aop
+Group=aop
+Environment=AOP_BASE=/opt/aop
+Environment=AOP_WEBHOOK_LISTEN=127.0.0.1:8766
+ExecStart=/usr/bin/python3 /opt/aop/current/deploy/webhook-receiver.py
+Restart=always
+RestartSec=3
+# گیرنده فقط یک فایل درخواست لمس می‌کند؛ سطح دسترسی را محدود می‌کنیم.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ReadWritePaths=/opt/aop/shared
+
+[Install]
+WantedBy=multi-user.target

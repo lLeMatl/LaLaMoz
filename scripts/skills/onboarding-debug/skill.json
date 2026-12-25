@@ -1,0 +1,29 @@
+{
+  "name": "onboarding-debug",
+  "title": "دیباگ چند-ایجنتی فرانت آنبوردینگ (کرومیوم + استاتیک)",
+  "description": "اجرای ۵ ایجنت تخصصی فرانت‌اند (متن/RTL، کف CSS، جریان/Skip، هندسهٔ fitScreen و برخورد المان‌ها در کرومیوم محلی) روی aop-entry.html و onboarding.css.",
+  "version": 1,
+  "entry": "run.mjs",
+  "accepts": [
+    "--json",
+    "--no-browser",
+    "--agent <name>"
+  ],
+  "needs": [
+    "node",
+    "chromium"
+  ],
+  "category": "diagnostics",
+  "triggers": [
+    "onboarding",
+    "login",
+    "account",
+    "auth",
+    "ورود",
+    "حساب",
+    "ثبت نام"
+  ],
+  "risk": "low",
+  "context_cost": 160,
+  "enabled": true
+}

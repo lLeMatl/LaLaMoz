@@ -1,7 +1,7 @@
 {
   "scope": "both active HTML entrypoints, all assets/js/*.js and assets/css/*.css; excludes protected legacy HTML/data and archived zip",
   "warning": "Static reference counts, not runtime requests. Browser speech, image/video, CSS fonts and script injection also use network; browser/CDN caching changes totals.",
-  "filesScanned": 44,
+  "filesScanned": 59,
   "surfaces": [
     {
       "file": "index.html",
@@ -14,15 +14,15 @@
         "serviceWorker": 0
       },
       "resourceReferences": {
-        "scriptTags": 20,
-        "stylesheetLinks": 10,
+        "scriptTags": 29,
+        "stylesheetLinks": 13,
         "cssURLs": 0,
         "preloadLinks": 3
       },
       "externalHostsMentioned": [
-        "coarena.ai",
-        "translate.google.com",
-        "translate.googleapis.com;"
+        "lalamoz.ir",
+        "trustseal.enamad.ir",
+        "trustseal.enamad.ir;"
       ],
       "bundledOrVendor": false
     },
@@ -37,22 +37,22 @@
         "serviceWorker": 0
       },
       "resourceReferences": {
-        "scriptTags": 9,
-        "stylesheetLinks": 6,
+        "scriptTags": 10,
+        "stylesheetLinks": 7,
         "cssURLs": 2,
         "preloadLinks": 2
       },
       "externalHostsMentioned": [
-        "coarena.ai",
-        "translate.google.com",
-        "translate.googleapis.com;"
+        "lalamoz.ir",
+        "trustseal.enamad.ir",
+        "trustseal.enamad.ir;"
       ],
       "bundledOrVendor": false
     },
     {
-      "file": "assets/js/aop-workout.js",
+      "file": "assets/js/ai-fast-chat.js",
       "calls": {
-        "fetch": 1,
+        "fetch": 2,
         "xhr": 0,
         "beacon": 0,
         "websocket": 0,
@@ -62,13 +62,48 @@
       "resourceReferences": {
         "scriptTags": 0,
         "stylesheetLinks": 0,
-        "cssURLs": 3,
+        "cssURLs": 0,
         "preloadLinks": 0
       },
-      "externalHostsMentioned": [
-        "translate.google.com",
-        "translate.googleapis.com"
-      ],
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/aop-idle-warmup.js",
+      "calls": {
+        "fetch": 2,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/aop-workout.js",
+      "calls": {
+        "fetch": 4,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 5,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
       "bundledOrVendor": false
     },
     {
@@ -103,13 +138,30 @@
       "resourceReferences": {
         "scriptTags": 0,
         "stylesheetLinks": 0,
-        "cssURLs": 8,
+        "cssURLs": 6,
         "preloadLinks": 0
       },
-      "externalHostsMentioned": [
-        "coarena.ai"
-      ],
+      "externalHostsMentioned": [],
       "bundledOrVendor": true
+    },
+    {
+      "file": "assets/js/arman.js",
+      "calls": {
+        "fetch": 5,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 2,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
     },
     {
       "file": "assets/js/backend-sync.js",
@@ -146,6 +198,25 @@
         "scriptTags": 0,
         "stylesheetLinks": 0,
         "cssURLs": 2,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/commitment-daily.js",
+      "calls": {
+        "fetch": 2,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
         "preloadLinks": 0
       },
       "externalHostsMentioned": [],
@@ -189,7 +260,7 @@
       "externalHostsMentioned": [
         "github.com"
       ],
-      "bundledOrVendor": true
+      "bundledOrVendor": false
     },
     {
       "file": "assets/js/katex.js",
@@ -268,6 +339,44 @@
       "bundledOrVendor": false
     },
     {
+      "file": "assets/js/quest-reward.js",
+      "calls": {
+        "fetch": 1,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/quick-access.js",
+      "calls": {
+        "fetch": 1,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [],
+      "bundledOrVendor": false
+    },
+    {
       "file": "assets/js/security-guard.js",
       "calls": {
         "fetch": 0,
@@ -280,7 +389,28 @@
       "resourceReferences": {
         "scriptTags": 0,
         "stylesheetLinks": 0,
-        "cssURLs": 15,
+        "cssURLs": 16,
+        "preloadLinks": 0
+      },
+      "externalHostsMentioned": [
+        "trustseal.enamad.ir"
+      ],
+      "bundledOrVendor": false
+    },
+    {
+      "file": "assets/js/voice-stt.js",
+      "calls": {
+        "fetch": 3,
+        "xhr": 0,
+        "beacon": 0,
+        "websocket": 0,
+        "eventsource": 0,
+        "serviceWorker": 0
+      },
+      "resourceReferences": {
+        "scriptTags": 0,
+        "stylesheetLinks": 0,
+        "cssURLs": 0,
         "preloadLinks": 0
       },
       "externalHostsMentioned": [],
@@ -320,11 +450,48 @@
       "resourceReferences": {
         "scriptTags": 0,
         "stylesheetLinks": 0,
-        "cssURLs": 10,
+        "cssURLs": 14,
         "preloadLinks": 0
       },
       "externalHostsMentioned": [],
       "bundledOrVendor": false
     }
-  ]
+  ],
+  "lazyLoaders": {
+    "highlight.js": {
+      "loadedOnlyWhen": "fetched by chat-copy.js on the first code block",
+      "referencedBy": [
+        "assets/js/chat-copy.js",
+        "assets/js/highlight.js"
+      ]
+    },
+    "katex.min.js": {
+      "loadedOnlyWhen": "fetched only when a message contains math",
+      "referencedBy": [
+        "assets/css/app.css",
+        "assets/js/app.js",
+        "assets/js/katex.js"
+      ]
+    },
+    "lottie.min.js": {
+      "loadedOnlyWhen": "fetched only when an exercise animation mounts",
+      "referencedBy": [
+        "assets/js/aop-workout.js"
+      ]
+    },
+    "workout-core.js": {
+      "loadedOnlyWhen": "fetched when the workout views mount / idle warm-up",
+      "referencedBy": [
+        "assets/js/aop-idle-warmup.js",
+        "assets/js/aop-workout.js",
+        "assets/js/app.js"
+      ]
+    },
+    "workout-lottie/index.js + shard-N.js": {
+      "loadedOnlyWhen": "fetched per exercise",
+      "referencedBy": [
+        "assets/js/aop-workout.js"
+      ]
+    }
+  }
 }

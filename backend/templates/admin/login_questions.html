@@ -1,0 +1,23 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}ورود | {{ site_title }}{% endblock %}
+{% block usertools %}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div id="content-main" class="panel panel-login">
+  <h1>ورود به پنل مدیریت</h1>
+  {% if form.errors %}
+    <p class="errornote" id="login-error" role="alert">{% if form.locked %}به‌خاطر تلاش‌های ناموفق، ورود موقتاً قفل شده است. ۱۵ دقیقه دیگر دوباره تلاش کنید.{% else %}گذرواژه نادرست است یا حساب مدیریت به‌درستی پیکربندی نشده است.{% endif %}</p>
+  {% endif %}
+  <form action="{{ app_path }}" method="post" id="login-form">
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {{ form.username }}
+    {{ form.password.errors }}
+    {{ form.password.label_tag }}
+    {{ form.password }}
+    <button type="submit" class="panel-button is-primary">ورود</button>
+  </form>
+</div>
+{% endblock %}

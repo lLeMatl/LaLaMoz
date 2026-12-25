@@ -17,7 +17,16 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
 from .models import User
+from .phone_accounts import (
+    PhoneProfileInactive,
+    PhoneProfileBadCredentials,
+    authenticate_phone_profile,
+    PhoneProfileSignupClosed,
+    PhoneProfileWeakPassword,
+    get_or_create_phone_profile,
+)
 from .serializers import (
+    LoginByPhoneSerializer,
     LoginSerializer,
     PasswordChangeSerializer,
     PasswordResetConfirmSerializer,
@@ -36,16 +45,64 @@ class _FixedScopeThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
-class LoginThrottle(_FixedScopeThrottle):
+# فیلدهایی که «هویت حساب» را در بدنهٔ درخواست حمل می‌کنند (به ترتیب اولویت).
+_SUBJECT_FIELDS = ("phone_number", "username", "email")
+
+
+def _subject(request) -> str:
+    """شناسهٔ حسابِ هدفِ درخواست (شماره/نام کاربری/ایمیل) — اگر در بدنه باشد."""
+    data = getattr(request, "data", None)
+    if not isinstance(data, dict):
+        return ""
+    for field in _SUBJECT_FIELDS:
+        value = data.get(field)
+        if isinstance(value, str) and value.strip():
+            return value.strip().lower()[:64]
+    return ""
+
+
+class _SubjectThrottle(_FixedScopeThrottle):
+    """سهمیهٔ ورود/ثبت‌نام به‌ازای «IP + حساب»، نه IP تنها.
+
+    چرا: هر خروجیِ VPN، NAT اپراتور موبایل یا شبکهٔ مشترک یک IP بین صدها نفر
+    است. با کلیدِ فقط-IP، ده تلاش ورودِ *کاربران دیگر* سهمیهٔ این کاربر را تمام
+    می‌کرد و او با پیام 429 («درخواست بیش از حد») پشت صفحهٔ ورود گیر می‌افتاد —
+    یعنی «سایت با فیلترشکن کار نمی‌کند». با کلید ترکیبی، حملهٔ حدسِ رمز روی یک
+    حساب همچنان محدود می‌ماند، ولی حساب‌های مختلف سهمیهٔ جدا دارند. سقف
+    کلیِ هر IP در کلاس‌های `*IpThrottle` (و با نرخی بسیار بازتر) حفظ شده است.
+    """
+
+    def get_cache_key(self, request, view):
+        ip = self.get_ident(request)
+        subject = _subject(request)
+        ident = f"{ip}|{subject}" if subject else ip
+        return self.cache_format % {"scope": self.scope, "ident": ident}
+
+
+class LoginThrottle(_SubjectThrottle):
     scope = "login"
 
 
-class RegisterThrottle(_FixedScopeThrottle):
+class LoginIpThrottle(_FixedScopeThrottle):
+    """سقف کلیِ هر IP برای ورود — فقط دیوارِ سوءاستفاده، بسیار بازتر از سهمیهٔ حساب."""
+
+    scope = "login_ip"
+
+
+class RegisterThrottle(_SubjectThrottle):
     scope = "register"
 
 
-class ResetThrottle(_FixedScopeThrottle):
+class RegisterIpThrottle(_FixedScopeThrottle):
+    scope = "register_ip"
+
+
+class ResetThrottle(_SubjectThrottle):
     scope = "password_reset"
+
+
+class ResetIpThrottle(_FixedScopeThrottle):
+    scope = "password_reset_ip"
 
 
 @api_view(["GET"])
@@ -58,8 +115,13 @@ def csrf(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([RegisterThrottle])
+@throttle_classes([RegisterThrottle, RegisterIpThrottle])
 def register(request):
+    if not settings.ALLOW_SIGNUP:  # تنظیم سرور؛ دروازهٔ ورود هم تب ثبت‌نام را پنهان می‌کند
+        return Response(
+            {"detail": "ثبت‌نام روی این سرور بسته است. با مدیر تماس بگیرید."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
     ser = RegisterSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
     user = ser.save()
@@ -69,7 +131,7 @@ def register(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([LoginThrottle])
+@throttle_classes([LoginThrottle, LoginIpThrottle])
 def login_view(request):
     ser = LoginSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
@@ -88,10 +150,70 @@ def login_view(request):
 
 
 @api_view(["POST"])
+@permission_classes([AllowAny])
+@throttle_classes([LoginThrottle, LoginIpThrottle])
+def login_by_phone(request):
+    """ورود/ساخت حساب با نام + شماره + رمز (بدون کد یک‌بارمصرف).
+
+    رمزِ معتبر حساب‌های همین شماره را تشخیص می‌دهد. در صورت تطبیق، نام واردشده
+    روی همان حساب به‌روز می‌شود؛ در غیر این صورت حساب جدید ساخته می‌شود اگر
+    شماره هنوز حسابی نداشته باشد.
+    """
+    ser = LoginByPhoneSerializer(data=request.data)
+    ser.is_valid(raise_exception=True)
+    phone = ser.validated_data["phone_number"]
+    password = ser.validated_data["password"]
+    preserve_name = ser.validated_data.get("preserve_display_name", False)
+
+    try:
+        if preserve_name:
+            user = authenticate_phone_profile(phone, password)
+            created = False
+        else:
+            user, created = get_or_create_phone_profile(
+                phone,
+                ser.validated_data["display_name"],
+                password,
+                allow_create=settings.ALLOW_SIGNUP,
+            )
+    except PhoneProfileBadCredentials:
+        return Response(
+            {
+                "detail": (
+                    "شماره یا رمز درست نیست."
+                    if preserve_name else
+                    "شماره یا رمز درست نیست. اگر حساب قدیمی داری، نام قبلی را وارد کن و یک رمز بگذار."
+                ),
+                "code": "bad_credentials",
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    except PhoneProfileWeakPassword as exc:
+        return Response(
+            {"detail": exc.messages[0], "code": "weak_password"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    except PhoneProfileSignupClosed:
+        return Response(
+            {"detail": "ساخت حساب روی این سرور بسته است. با مدیر تماس بگیرید.", "code": "signup_closed"},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+    except PhoneProfileInactive:
+        return Response(
+            {"detail": "این حساب در دسترس نیست.", "code": "account_unavailable"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    login(request, user)
+    body = {"user": UserSerializer(user).data, "created": created}
+    return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+@api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout_view(request):
     logout(request)
-    return Response({"detail": "خروج انجام شد."})
+    return Response({"detail": "خارج شدی."})
 
 
 @api_view(["GET", "PATCH"])
@@ -112,18 +234,18 @@ def password_change(request):
     user = request.user
     if not user.check_password(ser.validated_data["current_password"]):
         return Response(
-            {"detail": "رمز فعلی نادرست است.", "code": "bad_current_password"},
+            {"detail": "رمز فعلیت درست نیست.", "code": "bad_current_password"},
             status=status.HTTP_400_BAD_REQUEST,
         )
     user.set_password(ser.validated_data["new_password"])
     user.save(update_fields=["password"])
     update_session_auth_hash(request, user)  # نشست فعلی حفظ می‌شود
-    return Response({"detail": "رمز عبور تغییر کرد."})
+    return Response({"detail": "رمز عوض شد."})
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([ResetThrottle])
+@throttle_classes([ResetThrottle, ResetIpThrottle])
 def password_reset(request):
     ser = PasswordResetRequestSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
@@ -138,7 +260,7 @@ def password_reset(request):
             "username": user.username, "link": link, "hours": 2,
         })
         try:
-            send_mail("بازیابی رمز عبور", body, settings.DEFAULT_FROM_EMAIL, [user.email])
+            send_mail("بازیابی رمز", body, settings.DEFAULT_FROM_EMAIL, [user.email])
         except Exception:  # noqa: BLE001
             logger.exception("password reset email failed")
     # پاسخ یکسان — بدون افشای وجود ایمیل
@@ -147,7 +269,7 @@ def password_reset(request):
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
-@throttle_classes([ResetThrottle])
+@throttle_classes([ResetThrottle, ResetIpThrottle])
 def password_reset_confirm(request):
     ser = PasswordResetConfirmSerializer(data=request.data)
     ser.is_valid(raise_exception=True)

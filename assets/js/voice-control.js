@@ -1,20 +1,22 @@
 import {vocabulary, visibleVocabulary} from './voice-vocabulary.js?v=3';
-import {parseVoiceCommand, normalizeVoice} from './voice-commands.js?v=11';
-import {candidates, currentScope, isAvailable, needsConfirmation, isTextControl, spokenLabel, discoverTargets} from './voice-targets.js?v=11';
+import {parseVoiceCommand, normalizeVoice} from './voice-commands.js?v=13';
+import {candidates, currentScope, isAvailable, needsConfirmation, isTextControl, spokenLabel, discoverTargets} from './voice-targets.js?v=12';
 import {canDictate, insertDictation} from './voice-dictation.js?v=2';
-import {safeSpeechAlternative} from './voice-alternatives.js?v=8';
-import {isDuplicateVoiceResult, RESTART_DELAY_MS, INTERIM_ENABLED, INTERIM_MIN_CHARS} from './voice-timing.js?v=3';
+import {safeSpeechAlternative} from './voice-alternatives.js?v=9';
+import {isDuplicateVoiceResult} from './voice-timing.js?v=3';
+import './reply-lang.js?v=1';
+import {createLocalVoiceRecognizer} from './voice-stt.js?v=5';
 
-/* Opt-in speech recognition. The browser selects the recognition provider. */
+/* ضبط صدا با اجازهٔ صریح کاربر؛ STT فقط با Whisper خودمیزبان LaLaMoz انجام می‌شود. */
 const root=document.createElement('div');root.id='aop-voice-control';root.dir='rtl';
 root.innerHTML=`
   <div class="vc-consent-layer" hidden>
     <section class="vc-consent" role="dialog" aria-modal="true" aria-labelledby="vc-consent-title" aria-describedby="vc-consent-description">
-      <div class="vc-consent-kicker">VOICE CONTROL</div>
-      <h2 id="vc-consent-title">کنترل سایت با فرمان صوتی</h2>
-      <p id="vc-consent-description">فرمان‌های فارسی در خود سایت تفسیر می‌شوند و به API هوش مصنوعی نیاز ندارند. برای شنیدن، پس از انتخاب فعال‌سازی، درخواست میکروفون مرورگر را تأیید کنید.</p>
-      <p class="vc-consent-privacy">در Chrome و برخی مرورگرها صدا ممکن است برای تشخیص به سرویس مرورگر ارسال شود و اینترنت لازم باشد. توقف از منو یا با «توقف شنیدن» ممکن است. اگر مجوز مسدود است، تنظیمات مرورگر و دستگاه را بررسی کنید. این قابلیت لب‌خوانی نیست.</p>
-      <div class="vc-consent-actions"><button type="button" class="vc-consent-accept">درخواست اجازه و فعال‌سازی</button><button type="button" class="vc-consent-dismiss" aria-label="بستن">فعلاً نه</button></div>
+      <div class="vc-consent-kicker">VOICE TUTORIAL · شروع یک‌باره</div>
+      <h2 id="vc-consent-title">راهنمای شروع فرمان صوتی</h2>
+      <p id="vc-consent-description">فرمان‌های کوتاه و روشن بگویید؛ مثلاً «برو به سلامت» یا «ثبت خوراک». برای پرسش‌های آزاد، سؤال‌تان را بگویید تا آرمان پاسخ بدهد؛ متن پاسخ اینجا می‌ماند و با صدای فارسی پخش می‌شود. فرمان‌های سایت در مرورگر بررسی می‌شوند و برای تفسیرشان درخواست AI نمی‌رود.</p>
+      <p class="vc-consent-privacy">حریم خصوصی: فایل صوتی از اتصال امن هم‌مبدأ به سرور LaLaMoz می‌رود و فقط Whisper خودمیزبان آن را به متن تبدیل می‌کند؛ صدای خام به سرویس ثالث فرستاده یا در پایگاه داده ذخیره نمی‌شود. فقط اگر پرسش آزاد بپرسید، متن تشخیص‌داده‌شده برای پاسخ آرمان ارسال می‌شود. با توقف شنیدن، ضبط و ارسال قطعهٔ تازه متوقف می‌شود.</p>
+      <div class="vc-consent-actions"><button type="button" class="vc-consent-accept">پذیرش، اجازه و شروع</button><button type="button" class="vc-consent-dismiss" aria-label="بستن">فعلاً نه</button></div>
     </section>
   </div>
   <div class="vc-target-layer" hidden>
@@ -35,10 +37,15 @@ root.innerHTML=`
     </section>
   </div>
   <div class="vc-live" role="status" aria-live="polite"></div>
-  <div class="vc-toast" hidden></div>
-  <section class="vc-panel" aria-label="کنترل صوتی" hidden>
-    <header class="vc-head"><div><span class="vc-kicker">VOICE CONTROL</span><h2>کنترل با فرمان صوتی</h2></div><button type="button" class="vc-close" aria-label="بستن پنل صوتی">✕</button></header>
-    <p>با اجازهٔ شما میکروفون برای اجرای فرمان‌های مشخص فعال می‌شود. در Chrome و بعضی مرورگرها صدا ممکن است برای تشخیص به سرویس مرورگر ارسال شود و اینترنت لازم باشد.</p>
+  <div class="vc-toast" hidden>
+    <section class="vc-toast-card" role="region" aria-label="پاسخ گفتاری آرمان">
+      <p class="vc-toast-text" role="status" aria-live="polite" aria-atomic="true"></p>
+      <button type="button" class="vc-toast-close" aria-label="بستن پاسخ">بستن</button>
+    </section>
+  </div>
+  <dialog class="vc-panel" role="dialog" aria-modal="true" aria-labelledby="vc-panel-title" aria-label="کنترل صوتی" hidden>
+    <header class="vc-head"><div><span class="vc-kicker">VOICE CONTROL</span><h2 id="vc-panel-title">کنترل با فرمان صوتی</h2></div><button type="button" class="vc-close" aria-label="بستن پنل صوتی">✕</button></header>
+    <p>با اجازهٔ تو میکروفون فعال می‌شود. صدا فقط از اتصال امن هم‌مبدأ به سرور LaLaMoz می‌رود و Whisper خودمیزبان آن را به متن تبدیل می‌کند؛ سرویس گفتار مرورگر یا سرویس ثالث استفاده نمی‌شود.</p>
     <div class="vc-status" role="status" aria-live="polite">میکروفون خاموش است.</div>
     <p class="vc-result">آخرین فرمان: <span>—</span></p>
     <form class="vc-manual" hidden>
@@ -52,7 +59,8 @@ root.innerHTML=`
     <p class="vc-note">فرمان‌ها پس از شناسایی نهایی اجرا می‌شوند؛ ثبت ماموریت نیاز به بررسی و تأیید جداگانه دارد؛ نام دکمه یا پیوند صفحه را نیز می‌توانید بگویید؛ برای عملیات حساس تأیید لازم است. برای توقف بگویید «توقف شنیدن» یا از دکمه استفاده کنید.</p>
     <details><summary>فرمان‌های فارسی</summary><p><a href="./docs/voice-vocabulary.md" target="_blank" rel="noopener noreferrer">فرهنگ کامل بخش‌ها، دکمه‌ها و راهنمای توسعه</a> · <a href="./assets/data/voice-inventory.json" target="_blank" rel="noopener noreferrer">فهرست ماشینی</a></p><p>مثلاً «برو به سلامت سپس ثبت خوراک را بزن». عبارت‌های ترکیبی فقط یک بخش و یک دکمه را انتخاب می‌کنند؛ ثبت یا حذف تأیید جداگانه می‌خواهد.</p><ul><li>«برو به خانه»، «میخوام برم به صفحه سلامت»، «برو به تمرین»</li><li>«برو به اهداف»، «برو به نقشه ذهنی»، «برو به ماموریت‌ها»</li><li>«برو به بازیکن»، «برو به مهارت‌ها»، «برو به انبار»، «برو به آمار»، «برو به تنظیمات»، «برو به هوش مصنوعی»</li><li>«اسکرول پایین»، «اسکرول بالا»، «اسکرول چپ»، «اسکرول راست»</li><li>برای نوشتن، کادر را انتخاب و «شروع دیکته» بگویید؛ برای پایان «پایان دیکته» بگویید. در فهرست انتخاب‌شده بگویید «گزینه» و نام گزینه را بگویید. متن پیش از ثبت باید بازبینی شود.</li><li>«ابتدای صفحه»، «انتهای صفحه»، «توقف شنیدن»</li><li>«یک ماموریت جدید ثبت کن»؛ یا «ماموریت با عنوان مطالعه ثبت کن»</li><li>در پیش‌نویس: «عنوان مطالعه»، «توضیح نیم ساعت مطالعه»، «سختی آسان»، «مهلت فردا»، سپس «تأیید ثبت ماموریت» یا «انصراف از ماموریت»</li><li>«برو به سلامت و دیروز»، «برو به ماموریت‌ها و فیلتر در انتظار»</li><li>در سلامت: «امروز»، «دیروز»</li><li>در مأموریت‌ها: «فیلتر همه»، «ماموریت‌های در انتظار»، «ماموریت‌های تکمیل‌شده»، «ماموریت‌های ناموفق»، «ماموریت‌های سخت»</li><li>«راهنمای صوتی»، «بستن پنل صوتی»؛ یا میان‌بر توقف Ctrl + Shift + M</li></ul></details>
     <p class="vc-note">لب‌خوانی فارسی در این نسخه فعال نیست؛ تشخیص گفتار از میکروفون، لب‌خوانی نیست. برای لب‌خوانی واقعی به مدل فارسی و ارزیابی جداگانه نیاز است.</p>
-  </section>`;
+  </dialog>`;
+/* Native modal dialogs enter the browser top layer, independent of body transforms. */
 document.body.append(root);
 // Read-only discovery for agents and the guide; never exposes click/execute hooks.
 window.AOPVoiceVocabulary=Object.freeze({
@@ -72,25 +80,147 @@ liveGuide.addEventListener('toggle',()=>{
   if(!liveList.children.length){const li=document.createElement('li');li.textContent='در این صفحه هدف قابل گفتن پیدا نشد.';liveList.append(li);}
 });
 const $=s=>root.querySelector(s),panel=$('.vc-panel'),status=$('.vc-status'),lastText=$('.vc-result span'),startButton=$('.vc-start'),stopButton=$('.vc-stop');
-let recognition=null, active=false, manualMode=false, generation=0, restartTimer=0, startupTimer=0, heartbeatTimer=0, lastCommand='', lastAt=0;
+function openVoicePanel(){
+  panel.hidden=false;
+  if(typeof panel.showModal==='function'){
+    if(!panel.open)panel.showModal();
+  }else panel.setAttribute('open','');
+  const close=$('.vc-close');
+  if(close)try{close.focus({preventScroll:true});}catch(_){}
+}
+function closeVoicePanel(){
+  if(typeof panel.close==='function'&&panel.open)panel.close();
+  panel.hidden=true;
+  panel.removeAttribute('open');
+}
+function voicePanelIsOpen(){return panel.open===true||(!panel.hidden&&panel.hasAttribute('open'));}
+let localRecognizer=null, active=false, everStarted=false, manualMode=false, generation=0, startupTimer=0, heartbeatTimer=0, lastActivity=0, lastCommand='', lastAt=0;
 let pendingNavigation=0;
 let targetState=null, tutorialStep='', tutorialObserver=null, tutorialTimer=0, dictation=null, dictationArmTimer=0;
 const TUTORIAL_KEY='aop.voice.tutorial.completed.v1';
 function setStatus(message){
   if(status.textContent===message)return;
-  status.textContent=message;$('.vc-live').textContent=panel.hidden?message:'';
+  status.textContent=message;$('.vc-live').textContent=voicePanelIsOpen()?'':message;
   window.AOPControlState=window.AOPControlState||{};window.AOPControlState.voiceMessage=message;
   window.dispatchEvent(new Event('aop:control-feedback'));
 }
-function toast(message){
-  /* روی گوشی پنل بسته است؛ بازخورد باید همان‌جا دیده شود. */
+function closeSubtitle(){
   const el=$('.vc-toast');
-  if(!el||!message){return}
-  el.textContent=message;el.hidden=false;el.classList.remove('is-out');
-  clearTimeout(toast.timer);
-  toast.timer=setTimeout(()=>{el.classList.add('is-out');toast.timer=setTimeout(()=>{el.hidden=true;el.classList.remove('is-out')},260)},3200);
+  if(el)el.hidden=true;
 }
-function feedback(message){setStatus(message);toast(message);const draft=document.querySelector('[data-voice-quest] .aop-voice-draft-feedback');if(draft)draft.textContent=message;}
+function showAssistantReply(text){
+  const reply=String(text||'').trim().slice(0,6000);
+  if(!reply)return;
+  $('.vc-toast-text').textContent=reply;
+  $('.vc-toast').hidden=false;
+}
+$('.vc-toast-close').addEventListener('click',closeSubtitle);
+root.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!$('.vc-toast').hidden){event.preventDefault();closeSubtitle();return;}
+  if(event.key==='Escape'&&!panel.hidden){event.preventDefault();closeVoicePanel();restoreFocus();}
+});
+function feedback(message){setStatus(message);const draft=document.querySelector('[data-voice-quest] .aop-voice-draft-feedback');if(draft)draft.textContent=message;}
+/* ── پل «آرمان»: عبارتِ ناشناخته به جای رد شدن، به دستیار آرمان می‌رود.
+   قرارداد test_voice_local: در این فایل هیچ fetch نیست؛ شبکه با AOPArman.ask
+   (arman.js) انجام می‌شود و همین‌جا فقط وضعیت/پاسخ نمایش داده می‌شود. ── */
+/* زبانِ پاسخ از قانون مشترک می‌آید (assets/js/reply-lang.js): پیش‌فرض فارسی،
+   استثنا فقط درخواست صریح کاربر. اگر ماژول بارگذاری نشده باشد، محافظه‌کارانه
+   فارسی می‌ماند و هیچ‌وقت خودسرانه زبان عوض نمی‌شود. */
+function replyLanguageOf(value){
+  const api=window.AopReplyLang||window.AopLang;
+  if(api&&typeof api.forReply==='function')return api.normalize(api.forReply(value));
+  return 'fa';
+}
+function replyVoiceLanguage(phrase,reply){
+  const api=window.AopReplyLang||window.AopLang;
+  const requested=replyLanguageOf(phrase);
+  if(requested!=='fa')return requested;
+  /* پاسخ فارسی است؛ اگر کل پاسخ به زبان دیگری نوشته شده باشد، صدای همان زبان. */
+  if(api&&typeof api.languageOf==='function'){
+    const actual=api.normalize(api.languageOf(reply));
+    if(actual!=='fa')return actual;
+  }
+  return 'fa';
+}
+let armanBusy=false;
+function hasArmanBridge(){
+  return !!(window.AOPArman&&typeof window.AOPArman.ask==='function');
+}
+function runArman(phrase){
+  if(!hasArmanBridge()){armanBusy=false;feedback('آرمان هنوز آماده نیست؛ صفحه را تازه‌سازی کنید.');return;}
+  const reqToken=generation;
+  armanBusy=true;
+  feedback('هوش مصنوعی آرمان در حال پردازش درخواست است…');
+  try{
+    window.AOPArman.ask(String(phrase).slice(0,400),function(err,data){
+      if(reqToken!==generation)return;
+      armanBusy=false;
+      if(err||!data||typeof data.reply!=='string'||!data.reply){
+        feedback(armanErrText(err));
+        const code=err&&(err.code||(err.data&&err.data.code));
+        /* نبود نشست در DRF ممکن است HTTP 403 باشد، نه 401. */
+        if(err&&(err.status===401||code==='not_authenticated')&&window.AOPAuthUI){
+          window.AOPAuthUI.open(function(){askArman(phrase);});
+        }
+        return;
+      }
+      showAssistantReply(data.reply);
+      const speechLanguage=replyVoiceLanguage(phrase,data.reply);
+      const tts=window.AOP&&window.AOP.TTS;
+      /* کاربر همین حالا فرمان صوتی را فعال کرده است؛ پاسخ آرمان باید شنیدنی باشد،
+         حتی اگر autoplay چت یا صدای تمرین خاموش باشد. این مسیر فقط برای پاسخ صوتی آرمان است. */
+      if(tts&&typeof tts.speakVoiceReply==='function')tts.speakVoiceReply(data.reply,speechLanguage);
+      else if(window.AopTTS&&typeof window.AopTTS.say==='function')window.AopTTS.say(data.reply,{lang:speechLanguage,forceAudio:true});
+      else if(tts&&typeof tts.speak==='function')tts.speak(data.reply,speechLanguage);
+      else feedback('پاسخ آرمان آماده شد، اما موتور صدای فارسی بارگذاری نشده است. صفحه را تازه‌سازی کنید.');
+    });
+  }catch(_){
+    armanBusy=false;
+    feedback('ارتباط داخلی آرمان برقرار نشد؛ صفحه را تازه‌سازی کنید.');
+  }
+}
+function askArman(phrase){
+  if(armanBusy){feedback('آرمان هنوز پاسخ قبلی را نداده؛ لحظه‌ای صبر کنید.');return;}
+  if(hasArmanBridge()){runArman(phrase);return;}
+  /* voice-control یک ES module است؛ ممکن است پیش از اسکریپت defer آرمان اجرا شود. */
+  const reqToken=generation;
+  armanBusy=true;
+  feedback('در حال آماده‌سازی آرمان…');
+  let timer=0, settled=false;
+  const cleanup=()=>{
+    if(settled)return;
+    settled=true;
+    if(timer)window.clearTimeout(timer);
+    window.removeEventListener('aop:arman-ready',onReady);
+  };
+  const onReady=()=>{
+    if(!hasArmanBridge())return;
+    cleanup();
+    if(reqToken!==generation)return;
+    armanBusy=false;
+    runArman(phrase);
+  };
+  window.addEventListener('aop:arman-ready',onReady);
+  if(hasArmanBridge()){onReady();return;}
+  timer=window.setTimeout(()=>{
+    cleanup();
+    if(reqToken!==generation)return;
+    armanBusy=false;
+    feedback('ماژول آرمان بارگذاری نشد؛ صفحه را تازه‌سازی کنید.');
+  },10000);
+}
+/* پیام صادقانهٔ علت خطا (بدون افشای جزئیات داخلی) — قرارداد «شکست صادقانه». */
+function armanErrText(err){
+  var code=(err&&(err.code||(err.data&&err.data.code)))||'';
+  var st=err&&err.status;
+  if(st===401||st===403||code==='not_authenticated')return 'برای پرسش از آرمان ابتدا وارد حساب خود شوید.';
+  if(st===503||code==='brain_unavailable')return 'مغز آرمان موقتاً در دسترس نیست؛ چند لحظه بعد دوباره بگویید.';
+  if(st===429||code==='throttled')return 'درخواست‌ها زیاد است؛ کمی صبر کنید و دوباره بگویید.';
+  if(st===502||code==='bad_model_output')return 'پاسخ نامعتبر از مغز آرمان؛ دوباره بگویید.';
+  if(st===0)return 'اتصال به اینترنت برقرار نشد؛ شبکه را بررسی کنید.';
+  if(st>=500)return 'خطای سرور آرمان؛ دوباره تلاش کنید.';
+  return 'اتصال به آرمان برقرار نشد؛ دوباره بگویید.';
+}
 function closeTarget(){targetState=null;$('.vc-target-layer').hidden=true;$('.vc-target-list').replaceChildren();}
 function targetDo(item,phrase,scope){
   if(!isAvailable(item.el,scope)||!candidates(phrase).some(c=>c.el===item.el)){closeTarget();feedback('گزینه دیگر در دسترس نیست؛ دوباره فرمان دهید.');return;}
@@ -137,7 +267,7 @@ function tryTargets(phrase){
 }
 $('.vc-target-cancel').addEventListener('click',()=>{closeTarget();feedback('انتخاب فرمان لغو شد.');});
 function finishTutorial(){try{localStorage.setItem(TUTORIAL_KEY,'1')}catch(_){}tutorialStep='';$('.vc-tutorial-layer').hidden=true;}
-function showTutorial(){if(!active){feedback('برای آزمون، ابتدا میکروفون را فعال کنید.');return;}closeTarget();panel.hidden=true;tutorialStep='intro';$('.vc-tutorial-status').textContent='در این تمرین چیزی در سایت تغییر نمی‌کند.';$('.vc-tutorial-start').disabled=false;$('.vc-tutorial-finish').disabled=true;$('.vc-tutorial-layer').hidden=false;}
+function showTutorial(){if(!active){feedback('برای آزمون، ابتدا میکروفون را فعال کنید.');return;}closeTarget();closeVoicePanel();tutorialStep='intro';$('.vc-tutorial-status').textContent='در این تمرین چیزی در سایت تغییر نمی‌کند.';$('.vc-tutorial-start').disabled=false;$('.vc-tutorial-finish').disabled=true;$('.vc-tutorial-layer').hidden=false;}
 /* آموزش فقط با کلیک صریح کاربر باز می‌شود (دکمهٔ «آموزش» در پنل).
    هیچ مسیر خودکاری نباید این را صدا بزند؛ کاربر گفته «مودال دیگه‌ای باز نشه». */
 function offerTutorial(){
@@ -151,31 +281,32 @@ function endDictation(message='دیکته تمام شد؛ متن را بررسی
 function beginDictation(el){
   if(targetState||tutorialStep){feedback('ابتدا پنجرهٔ فعال را ببندید.');return;}
   const scope=currentScope();if(!canDictate(el)||!scope.contains(el)){feedback('ابتدا یک کادر نوشتاری قابل ویرایش را انتخاب کنید.');return;}
-  dictation={el,scope};el.focus({preventScroll:true});
-  if(active){dictationState(el,'دیکته روشن است؛ متن را بگویید و برای پایان «پایان دیکته» بگویید.');return;}
+  dictation={el,scope};
+  if(active){
+    /* مودال کنترل، ورودی خارج از خودش را از فوکوس می‌اندازد؛ در حالت دیکته جمعش کن. */
+    closeVoicePanel();el.focus({preventScroll:true});
+    dictationState(el,'دیکته روشن است؛ متن را بگویید و برای پایان «پایان دیکته» بگویید.');return;
+  }
+  el.focus({preventScroll:true});
   /* میکروفون خاموش بود: همین یک کلیک هم میکروفون را روشن می‌کند و هم دیکته را
      مسلح می‌کند. قبلاً کلیک اول فقط میکروفون را روشن می‌کرد و هر چه کاربر تا
      کلیک دوم می‌گفت به‌جای نوشتن در کادر، فرمان سایت حساب می‌شد. */
   dictationState(el,'میکروفون روشن می‌شود؛ دیکته به‌محض آماده‌شدن شنیدن، در همین کادر شروع می‌شود.');
-  window.dispatchEvent(new Event('aop:voice-open'));
-  if(active)return; /* روی «شنیدن» رفت؛ ادامه در onstart */
+  window.dispatchEvent(new CustomEvent('aop:voice-open',{detail:{forDictation:true}}));
+  if(active||!consent.hidden)return; /* شنیدن فعال شد یا منتظر رضایت صریح میکروفون هستیم. */
   clearTimeout(dictationArmTimer);dictationArmTimer=0;
   endDictation(manualMode?'تشخیص گفتار در این مرورگر در دسترس نیست؛ متن را با صفحه‌کلید بنویس.':'میکروفون فعال نشد؛ دوباره دکمهٔ دیکته را بزنید.');
 }
 window.addEventListener('aop:dictation-toggle',event=>{const el=document.getElementById(event.detail?.id||'');if(dictation?.el===el)endDictation();else beginDictation(el);});
 document.addEventListener('focusout',event=>{if(dictation?.el===event.target)setTimeout(()=>{if(dictation&&document.activeElement!==dictation.el)endDictation('دیکته متوقف شد؛ کادر انتخابی دیگر فعال نیست.');},0);});
 function toggleFullscreen(activeValue){window.AOPControlState=window.AOPControlState||{};window.AOPControlState.voice=activeValue;window.dispatchEvent(new CustomEvent('aop:voice-control',{detail:{active:activeValue}}));}
-function releaseRecognizer(instance){
-  if(!instance)return;
-  for(const name of ['onstart','onend','onerror','onresult','onaudiostart','onspeechstart','onspeechend','onnomatch'])instance[name]=null;
-  try{instance.abort();}catch(_){}
-}
 function stop(message='میکروفون خاموش است.'){
-  generation++;active=false;manualMode=false;endDictation('دیکته به همراه میکروفون متوقف شد.');closeTarget();tutorialStep='';$('.vc-tutorial-layer').hidden=true;clearTimeout(tutorialTimer);if(tutorialObserver){tutorialObserver.disconnect();tutorialObserver=null;}delete window.AOPVoiceQuestDraft;clearTimeout(restartTimer);clearTimeout(startupTimer);clearInterval(heartbeatTimer);restartTimer=0;startupTimer=0;heartbeatTimer=0;const instance=recognition;recognition=null;
-  releaseRecognizer(instance);
-  toggleFullscreen(false);startButton.disabled=false;stopButton.disabled=true;feedback(message);
+  generation++;active=false;manualMode=false;armanBusy=false;endDictation('دیکته به همراه میکروفون متوقف شد.');closeTarget();tutorialStep='';$('.vc-tutorial-layer').hidden=true;clearTimeout(tutorialTimer);if(tutorialObserver){tutorialObserver.disconnect();tutorialObserver=null;}delete window.AOPVoiceQuestDraft;clearTimeout(startupTimer);clearInterval(heartbeatTimer);startupTimer=0;heartbeatTimer=0;
+  const recognizer=localRecognizer;localRecognizer=null;
+  if(recognizer)try{recognizer.stop();}catch(_){}
+  toggleFullscreen(false);startButton.disabled=false;stopButton.disabled=true;closeVoicePanel();setStatus(message);
 }
-function visibleModal(){return [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(e=>!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');}
+function visibleModal(){return [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some(e=>!e.closest('#aop-voice-control')&&!e.closest('.vc-toast')&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');}
 function scrollTarget(axis){
   const target=document.elementsFromPoint(innerWidth/2,innerHeight/2).find(e=>!e.closest('#aop-voice-control'));
   for(let e=target;e&&e!==document.body;e=e.parentElement){const st=getComputedStyle(e),value=axis==='x'?st.overflowX:st.overflowY;if(/auto|scroll/.test(value)&&(axis==='x'?e.scrollWidth>e.clientWidth+1:e.scrollHeight>e.clientHeight+1))return e;}
@@ -184,7 +315,7 @@ function scrollTarget(axis){
 function execute(command){
   if(command.type==='stop'){stop('شنیدن فرمان‌ها متوقف شد.');return 'شنیدن متوقف شد.';}
   if(['quest-title','quest-field','quest-confirm','quest-cancel'].includes(command.type)){
-    const dialogs=[...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter(e=>!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+    const dialogs=[...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter(e=>!e.closest('#aop-voice-control')&&!e.closest('[hidden],[inert]')&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
     const draft=dialogs.length===1?dialogs[0].querySelector('[data-voice-quest="true"]'):null;
     if(!draft)return 'ابتدا پیش‌نویس ماموریت صوتی را باز کنید.';
     if(command.type==='quest-confirm'&&draft.dataset.hasTitle!=='true')return 'ابتدا عنوان ماموریت را وارد کنید یا بگویید.';
@@ -195,25 +326,26 @@ function execute(command){
   if(visibleModal())return 'برای اجرای فرمان، ابتدا پنجرهٔ باز را ببندید.';
   const focused=document.activeElement;
   if(!['route','subroute','up','down','left','right','top','bottom'].includes(command.type)&&focused && (focused.matches('input, textarea, select') || focused.isContentEditable))return 'برای اجرای فرمان ابتدا از کادر نوشتن خارج شوید.';
+  if(command.type==='commitment-open'){window.dispatchEvent(new CustomEvent('aop:commitment-open'));return 'تعهد روزانه در به‌روزرسانی بعدی در دسترس قرار می‌گیرد.';}
   if(command.type==='subroute'){
     const token=generation, navigation=pendingNavigation;
     location.hash='#/'+command.route;
     const deadline=performance.now()+5000;
     function attempt(){
       if(document.hidden||(!active&&!manualMode)||token!==generation||navigation!==pendingNavigation||location.hash!=='#/'+command.route||visibleModal())return;
-      if(document.querySelector('.aop-fs-page')){feedback('آینده‌نگری باز است.');return;}
+      if(document.querySelector('.aop-fs-page')){feedback('مینی اکسل باز است.');return;}
       const entry=document.querySelector('.aop-route-magicbox .aop-magic-cell.is-open');
-      if(entry&&!entry.disabled){entry.click();feedback('آینده‌نگری باز شد.');return;}
+      if(entry&&!entry.disabled){entry.click();feedback('مینی اکسل باز شد.');return;}
       if(performance.now()<deadline)requestAnimationFrame(attempt);else feedback('این زیربخش در دسترس نبود؛ دوباره تلاش کنید.');
     }
-    requestAnimationFrame(attempt);return 'در حال باز کردن آینده‌نگری…';
+    requestAnimationFrame(attempt);return 'در حال باز کردن مینی اکسل…';
   }
   if(command.type==='navigate-target'){
     const token=generation, navigation=pendingNavigation, route=command.route;
     location.hash='#/'+route;
     const deadline=performance.now()+5000;
     // Allow React to render before resolving; use exactly the normal confirmation path.
-    let readyAt=performance.now()+180;
+    let readyAt=performance.now()+80;
     function attempt(){
       if(document.hidden||(!active&&!manualMode)||token!==generation||navigation!==pendingNavigation||location.hash!=='#/'+route||targetState)return;
       if(performance.now()>=readyAt && !document.activeElement?.matches('input,textarea,select') && candidates(command.target).length){tryTargets(command.target);return;}
@@ -239,8 +371,8 @@ function execute(command){
     setTimeout(()=>{if(window.AOPVoiceQuestDraft===request){delete window.AOPVoiceQuestDraft;feedback('فرم ماموریت باز نشد؛ دوباره تلاش کنید.');}},5000);
     return 'پیش‌نویس ماموریت باز می‌شود؛ عنوان را بررسی و ثبت را تأیید کنید.';
   }
-  if(command.type==='guide'){panel.hidden=false;panel.querySelector('details').open=true;return 'راهنمای فرمان صوتی باز شد.';}
-  if(command.type==='close-panel'){panel.hidden=true;return 'پنل صوتی بسته شد.';}
+  if(command.type==='guide'){openVoicePanel();panel.querySelector('details').open=true;return 'راهنمای فرمان صوتی باز شد.';}
+  if(command.type==='close-panel'){closeVoicePanel();return 'پنل صوتی بسته شد.';}
   if(command.type==='today'||command.type==='yesterday'){
     if(!/^#\/?health(?:$|[/?])/.test(location.hash))return 'انتخاب روز فقط در بخش سلامت قابل اجراست.';
     const days=document.querySelectorAll('.aop-day-strip .aop-day'),button=days[days.length-(command.type==='today'?1:2)];
@@ -267,99 +399,85 @@ function execute(command){
   return 'صفحه جابه‌جا شد.';
 }
 function errorMessage(error){
-  if(error==='not-allowed'||error==='service-not-allowed')return 'دسترسی میکروفون یا سرویس گفتار مسدود است. مجوز میکروفون را در تنظیمات مرورگر، سایت و دستگاه بررسی کنید.';
-  if(error==='audio-capture')return 'میکروفون در دسترس نیست؛ تنظیمات و برنامه‌های دیگر را بررسی کنید.';
-  if(error==='network')return 'اتصال سرویس تشخیص گفتار برقرار نشد؛ اینترنت و پشتیبانی مرورگر را بررسی کنید.';
-  if(error==='language-not-supported')return 'تشخیص گفتار فارسی در این مرورگر یا سرویس پشتیبانی نمی‌شود.';
-  return 'تشخیص گفتار متوقف شد؛ مجوز میکروفون و پشتیبانی مرورگر را بررسی کنید.';
+  if(error==='microphone_denied')return 'دسترسی میکروفون رد شده است؛ مجوز میکروفون را در تنظیمات مرورگر بررسی کن.';
+  if(error==='microphone_not_found')return 'میکروفونی روی دستگاه پیدا نشد.';
+  if(error==='microphone_unsupported'||error==='media_recorder_unavailable'||error==='audio_context_unavailable')return 'این مرورگر ضبط محلی صدا را پشتیبانی نمی‌کند؛ مرورگر را به‌روز کن یا فرمان را بنویس.';
+  if(error==='https_required')return 'برای تشخیص گفتار محلی، سایت باید با HTTPS باز شود.';
+  if(error==='speech_capacity')return 'ظرفیت Whisper محلی موقتاً پر است؛ چند لحظه بعد دوباره صحبت کن.';
+  if(error==='speech_queue_full')return 'چند گفتار پشت سر هم رسید؛ کمی مکث کن تا Whisper محلی آن‌ها را پردازش کند.';
+  if(error==='audio_too_large')return 'بخش صوتی طولانی بود؛ کوتاه‌تر و در چند جمله صحبت کن.';
+  if(error==='csrf_forbidden'||error==='csrf_unavailable')return 'تأیید امنیتی درخواست برقرار نشد؛ صفحه را تازه‌سازی کن.';
+  if(error==='empty_transcript')return 'گفتاری تشخیص داده نشد؛ واضح‌تر صحبت کن.';
+  if(error==='local_stt_unavailable')return 'Whisper محلی روی سرور موقتاً در دسترس نیست.';
+  if(error==='media_recording_failed')return 'ضبط صدا ناموفق بود؛ مجوز میکروفون و تنظیمات دستگاه را بررسی کن.';
+  return 'تبدیل گفتار با Whisper محلی ناموفق بود؛ دوباره واضح صحبت کن یا فرمان را بنویس.';
 }
 function showManual(message){
-  /* مسیر دکمهٔ هدر نباید پنل را باز کند؛ پیام در ناحیهٔ زنده اعلام می‌شود و
-     پنل فقط اگر از قبل باز بوده همان‌جا می‌ماند. */
   manualMode=true;
-  if(!panel.hidden){$('.vc-manual').hidden=false;}
+  openVoicePanel();
+  $('.vc-manual').hidden=false;
   feedback(message);
 }
-function start(){
+async function start(){
   if(active)return;
-  if(!window.isSecureContext){showManual('فعال‌سازی میکروفون به HTTPS یا localhost نیاز دارد.');return;}
-  const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!Speech){showManual('تشخیص گفتار در این مرورگر در دسترس نیست. فرمان را بنویسید یا مرورگر پشتیبانی‌شده را امتحان کنید.');return;}
-  try{const policy=document.permissionsPolicy||document.featurePolicy;if(policy?.allowsFeature&&!policy.allowsFeature('microphone')){showManual('این قاب اجازهٔ استفاده از میکروفون ندارد؛ سایت را مستقیماً در مرورگر باز کنید.');return;}}catch(_){}
+  everStarted=true;
+  /* unlock Web Audio synchronously in the user's tap, before any async microphone/network work */
+  try{if(window.AopTTS&&typeof window.AopTTS.unlock==='function')window.AopTTS.unlock();}catch(_){}
+  if(!window.isSecureContext){showManual('برای فعال‌سازی میکروفون باید سایت را با HTTPS باز کنی.');return;}
+  if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){showManual('دسترسی به میکروفون در این مرورگر در دسترس نیست.');return;}
+  try{const policy=document.permissionsPolicy||document.featurePolicy;if(policy?.allowsFeature&&!policy.allowsFeature('microphone')){showManual('این قاب اجازهٔ استفاده از میکروفون ندارد؛ سایت را مستقیماً در مرورگر باز کن.');return;}}catch(_){}
   const token=++generation;
-  active=true;manualMode=false;$('.vc-manual').hidden=true;lastCommand='';lastAt=0;
-  let firstStart=true,failures=0,lastActivity=performance.now(),speaking=false;
-  function valid(instance){return token===generation&&active&&recognition===instance;}
-  function retry(instance,reason){
-    if(!valid(instance))return;
-    clearTimeout(startupTimer);recognition=null;releaseRecognizer(instance);speaking=false;
-    if(reason!=='silence'&&reason!=='idle'&&reason!=='ended')failures++;
-    if(failures>3){const message='ارتباط سرویس گفتار برقرار نماند؛ دوباره فعال کنید یا مجوز مرورگر را بررسی کنید.';stop(message);showManual(message);return;}
-    setStatus('در حال اتصال دوبارهٔ میکروفون…');
-    clearTimeout(restartTimer);
-    restartTimer=setTimeout(connect,Math.max(RESTART_DELAY_MS,reason==='network'?Math.min(2000,500*failures):0));
-  }
-  function connect(){
-    restartTimer=0;
+  active=true;manualMode=false;$('.vc-manual').hidden=true;lastCommand='';lastAt=0;lastActivity=performance.now();
+  localRecognizer=createLocalVoiceRecognizer({
+    onActivity:()=>{if(token===generation&&active)lastActivity=performance.now();},
+    onTranscript:phrase=>{
+      if(token!==generation||!active||!phrase)return;
+      const result=Object.assign([{transcript:String(phrase).slice(0,dictation?350:2000),confidence:1}],{isFinal:true});
+      handleResult({resultIndex:0,results:[result]});
+    },
+    onStatus:message=>{
+      if(token!==generation||!active)return;
+      setStatus(message);
+      if(message.includes('در حال شنیدن فرمان فارسی با تشخیص محلی')) {
+        clearTimeout(startupTimer);startupTimer=0;
+        /* مودال وسط صفحه هنگام شنیدن باز می‌ماند تا وضعیت و دکمهٔ توقف دیده شوند. */
+        if(dictation)dictationState(dictation.el,'دیکته روشن است؛ متن را بگویید و برای پایان بگویید «پایان دیکته».');
+      }
+    },
+    onError:error=>{
+      if(token!==generation||!active)return;
+      feedback(errorMessage(error));
+    },
+  });
+  startButton.disabled=true;stopButton.disabled=false;toggleFullscreen(true);
+  setStatus('درخواست مجوز میکروفون؛ صدا فقط برای Whisper محلی ارسال می‌شود…');
+  startupTimer=setTimeout(()=>{
+    if(token===generation&&active){
+      stop();
+      showManual('فعال‌سازی میکروفون بیش از حد طول کشید؛ مجوز دستگاه را بررسی کن.');
+    }
+  },20000);
+  try{
+    await localRecognizer.start();
     if(token!==generation||!active)return;
-    let instance;
-    try{instance=new Speech();}catch(_){stop('راه‌اندازی تشخیص گفتار ممکن نشد؛ دوباره تلاش کنید.');return;}
-    recognition=instance;speaking=false;lastActivity=performance.now();
-    instance.lang='fa-IR';instance.continuous=true;instance.interimResults=INTERIM_ENABLED;instance.maxAlternatives=3;
-    let startedAt=0,heard=false;
-    instance.onstart=()=>{
-      if(!valid(instance))return;
-      clearTimeout(startupTimer);clearTimeout(dictationArmTimer);dictationArmTimer=0;startedAt=lastActivity=performance.now();setStatus('در حال شنیدن فرمان فارسی…');
-      if(dictation)dictationState(dictation.el,'دیکته روشن است؛ متن را بگویید و برای پایان بگویید «پایان دیکته».');
-      if(firstStart){firstStart=false;const wasFocused=panel.contains(document.activeElement);panel.hidden=true;if(wasFocused)document.querySelector('.aop-menu-trigger')?.focus({preventScroll:true});}
-    };
-    instance.onaudiostart=()=>{if(valid(instance))lastActivity=performance.now();};
-    instance.onspeechstart=()=>{if(valid(instance)){speaking=true;lastActivity=performance.now();}};
-    instance.onspeechend=()=>{if(valid(instance)){speaking=false;lastActivity=performance.now();}};
-    instance.onnomatch=()=>{if(valid(instance))lastActivity=performance.now();};
-    instance.onresult=event=>{if(!valid(instance))return;lastActivity=performance.now();failures=0;heard=true;interimPreview(event);handleResult(event);};
-    instance.onerror=event=>{
-      if(!valid(instance))return;
-      const err=event.error||'';
-      if(err==='no-speech'){failures=0;retry(instance,'silence');return;}
-      if(err==='network'||err==='aborted'){retry(instance,err);return;}
-      const message=errorMessage(err);stop(message);showManual(message);
-    };
-    instance.onend=()=>{
-      if(!valid(instance))return;
-      const healthy=heard||(startedAt&&performance.now()-startedAt>=2000);
-      if(healthy)failures=0;
-      retry(instance,healthy?'ended':'early-end');
-    };
-    startupTimer=setTimeout(()=>retry(instance,'startup-timeout'),12000);
-    try{instance.start();}catch(_){retry(instance,'start-failed');}
+    clearTimeout(startupTimer);startupTimer=0;
+    lastActivity=performance.now();
+    heartbeatTimer=setInterval(()=>{
+      if(token!==generation||!active)return;
+      if(performance.now()-lastActivity>90000)stop('به‌دلیل ۹۰ ثانیه بی‌صدایی، میکروفون خودکار خاموش شد.');
+    },5000);
+  }catch(error){
+    if(token!==generation)return;
+    const message=errorMessage(error&&error.message?error.message:'local_stt_failed');
+    stop();
+    showManual(message);
   }
-  startButton.disabled=true;stopButton.disabled=false;toggleFullscreen(true);setStatus('درخواست مجوز میکروفون ارسال شد؛ پیام مرورگر را تأیید کنید.');
-  connect();
-  if(active&&token===generation)heartbeatTimer=setInterval(()=>{
-    const instance=recognition;
-    if(token!==generation||!active||!instance)return;
-    if((!speaking&&performance.now()-lastActivity>45000)||performance.now()-lastActivity>90000)retry(instance,'idle');
-  },5000);
-}
-// Shows what was heard while the engine is still finalising. Nothing is executed here:
-// execute() only ever runs on a final result, so a half-heard phrase can never act.
-function interimPreview(event){
-  if(!INTERIM_ENABLED||dictation||targetState||tutorialStep)return false;
-  const result=event.results&&event.results[event.resultIndex];
-  if(!result||result.isFinal)return false;
-  const phrase=String(result[0]&&result[0].transcript||'').trim();
-  if(phrase.length<INTERIM_MIN_CHARS)return false;
-  lastText.textContent=phrase;
-  const current=parseVoiceCommand(phrase);
-  setStatus(current?'در حال اجرا: «'+phrase+'»':'شنیدم: «'+phrase+'»');
-  return true;
 }
 function handleResult(event){
     if(!active&&!manualMode)return;
     for(let i=event.resultIndex;i<event.results.length;i++){
       const result=event.results[i];if(!result.isFinal||!result[0])continue;
-      const phrase=String(result[0].transcript||'').trim().slice(0,dictation?350:140);lastText.textContent=phrase||'—';
+      const phrase=String(result[0].transcript||'').trim().slice(0,dictation?350:2000);lastText.textContent=phrase||'—';
       const confidence=Number(result[0].confidence),command=parseVoiceCommand(phrase),key=normalizeVoice(phrase),now=performance.now();
       if(command?.type==='stop'){stop('شنیدن فرمان‌ها متوقف شد.');continue;}
       if(Number.isFinite(confidence)&&confidence>0&&confidence<.55){feedback('فرمان واضح نبود؛ دوباره بگویید.');continue;}
@@ -390,7 +508,7 @@ function handleResult(event){
       if((key==='آموزش فرمان صوتی'||key==='آموزش کنترل صوتی')&&!visibleModal()){showTutorial();continue;}
       const preserveCommand=!!command;
       if(!preserveCommand){if(tryTargets(phrase))continue;}
-      if(!command){const alternative=!visibleModal()?safeSpeechAlternative(result):null;if(alternative){lastText.textContent=alternative.phrase;feedback(execute(alternative.command));continue;}feedback('فرمان شناخته نشد؛ نام دکمه یا بخش را واضح‌تر بگویید.');continue;}
+      if(!command){const alternative=!visibleModal()?safeSpeechAlternative(result):null;if(alternative){lastText.textContent=alternative.phrase;feedback(execute(alternative.command));continue;}askArman(phrase);continue;}
       const message=execute(command);if(command.type!=='stop')feedback(message);
     }
 }
@@ -425,28 +543,57 @@ function closePromptAndRestoreFocus(){
   finishPrompt();
   if(wasOpen)restoreFocus();
 }
-function offerPrompt(){
-  if(promptDone||document.hidden||document.readyState!=='complete'||!document.querySelector('#aop-main main'))return;
-  if(readConsent()){promptDone=true;return;}
-  if(document.documentElement.classList.contains('aop-fullscreen-required')||document.documentElement.classList.contains('aop-start-choice-active')||visibleModal())return;
-  promptDone=true;if(promptObserver){promptObserver.disconnect();promptObserver=null;}consent.hidden=false;
-}
-function schedulePrompt(){if(promptDone||promptTimer)return;promptTimer=setTimeout(()=>{promptTimer=null;offerPrompt();},1200);}
-function watchPrompt(){if(promptDone||promptObserver)return;promptObserver=new MutationObserver(schedulePrompt);promptObserver.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden','aria-modal','inert']});schedulePrompt();}
-watchPrompt();window.addEventListener('load',schedulePrompt,{once:true});document.addEventListener('visibilitychange',schedulePrompt);
-window.addEventListener('pageshow',event=>{if(event.persisted){promptDone=false;watchPrompt();}});
-$('.vc-consent-dismiss').addEventListener('click',()=>{writeConsent('dismissed');closePromptAndRestoreFocus();});
-$('.vc-consent-accept').addEventListener('click',()=>{writeConsent('accepted');finishPrompt();panel.hidden=false;start();const s=$('.vc-start');if(s&&typeof s.focus==='function'){try{s.focus({preventScroll:true});}catch(_){}}});
+/* هیچ شمارنده/ناظری برای بازکردن خودکار رضایت‌نامه وجود ندارد (بند ۲ گزارش QA). */
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finishPrompt();});
+$('.vc-consent-dismiss').addEventListener('click',()=>{writeConsent('dismissed');closePromptAndRestoreFocus();if(dictation)endDictation('برای دیکته اجازهٔ میکروفون داده نشد.');});
+$('.vc-consent-accept').addEventListener('click',()=>{
+  writeConsent('accepted');
+  try{localStorage.setItem(TUTORIAL_KEY,'1');}catch(_){}
+  finishPrompt();
+  const dictationLaunch=!!dictation;
+  start();
+  if(dictationLaunch&&dictation?.el)try{dictation.el.focus({preventScroll:true});}catch(_){}
+});
 /* دکمهٔ «فرمان صوتی» در هدر یک کلید دوحالته است: یک بار زدن = روشن، دفعهٔ بعد = خاموش.
    کاربرها اینجا هیچ مودالی نباید ببینند — نه رضایت‌نامهٔ قبلی، نه پنل کنترل.
    (پنل و رضایت‌نامه فقط از مسیرهای صریح قبلی مثل دکمه‌های منو باز می‌شوند.) */
-window.addEventListener('aop:voice-open',()=>{
-  if(active){stop('میکروفون خاموش شد.');return;}
-  finishPrompt();        // رضایت پیشین را ببند
-  consent.hidden=true;   // و دیگر نشانش نده
-  start();               // مستقیم روشن کن
+/* رضایت‌نامهٔ میکروفون فقط با **لمس خودِ دکمهٔ صدا** پرسیده می‌شود.
+   قبلاً watchPrompt() آن را ۱٫۲ ثانیه پس از بارگذاری خودکار باز می‌کرد، یعنی
+   درست همان چند ثانیهٔ اول ورود که گیت تمام‌صفحه/شروع و راهنما هم سر می‌رسند —
+   کاربر پشت سر هم دو پنجره می‌دید و دومی را نمی‌فهمید. اکنون هیچ پنجره‌ای
+   خودبه‌خود باز نمی‌شود: پیش از هر گوش‌دادن، یا رضایت قبلی هست یا کاربر
+   دقیقاً همین لحظه دکمه را زده است. */
+function needsConsent(){return readConsent()!=='accepted';}
+function askConsentForTap(){
+  promptDone=true;
+  if(promptObserver){promptObserver.disconnect();promptObserver=null;}
+  consent.hidden=false;
+  const accept=$('.vc-consent-accept');
+  if(accept&&typeof accept.focus==='function'){try{accept.focus({preventScroll:true});}catch(_){}}
+}
+window.addEventListener('aop:voice-open',(event)=>{
+  const forDictation=event?.detail?.forDictation===true;
+  if(active){
+    if(forDictation&&dictation?.el){closeVoicePanel();dictation.el.focus({preventScroll:true});return;}
+    stop('میکروفون خاموش شد.');closeVoicePanel();restoreFocus();return;
+  }
+  finishPrompt();               // رضایت پیشین را ببند
+  if(needsConsent()){           // اولین بار: فقط حالا و فقط به‌خاطر این لمس بپرس
+    consent.hidden=true;
+    askConsentForTap();
+    return;
+  }
+  consent.hidden=true;
+  if(forDictation)closeVoicePanel(); // مودال باقیمانده، ورودی دیکته را قفل می‌کند.
+  const firstTutorial=!forDictation&&(()=>{try{return localStorage.getItem(TUTORIAL_KEY)!=='1';}catch(_){return true;}})();
+  const startTask=start();
+  if(firstTutorial)void startTask.then(()=>{if(active)showTutorial();});
+  if(forDictation){
+    const field=dictation?.el;
+    if(field)try{field.focus({preventScroll:true});}catch(_){}
+  }
 });
-$('.vc-close').addEventListener('click',()=>{panel.hidden=true;restoreFocus();});
+$('.vc-close').addEventListener('click',()=>{closeVoicePanel();restoreFocus();});
 startButton.addEventListener('click',start);stopButton.addEventListener('click',()=>stop());
 window.addEventListener('aop:voice-stop',()=>stop('شنیدن فرمان‌ها متوقف شد.'));
 window.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&e.code==='KeyM'&&active){e.preventDefault();stop('شنیدن فرمان‌ها متوقف شد.');}});

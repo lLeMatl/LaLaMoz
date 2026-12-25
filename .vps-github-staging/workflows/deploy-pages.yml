@@ -1,0 +1,421 @@
+name: Static checks (and optional GitHub Pages)
+
+# این مخزن عمومی است و استقرار اصلی روی VPS انجام می‌شود
+# (docs/backend/ci-cd.md). این workflow کارش فقط اجرای تست‌های فرانت‌اند است.
+# انتشار روی GitHub Pages اختیاری و خاموش است؛ برای روشن‌کردن:
+#   Settings → Variables → Actions → DEPLOY_PAGES=true  (+ Pages → Source: GitHub Actions)
+# بدون آن، job دیپلوی «skipped» می‌شود و چیزی عمومی منتشر نمی‌شود.
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# گروه هم‌زمانی عمداً در سطح workflow نیست: قبلاً `group: pages` همهٔ
+# اجراهای این workflow (هر push روی main و هر PR از هر برنچ) را در یک صف
+# می‌گذاشت و `cancel-in-progress: true` باعث می‌شد اجرای PR با اجرای branch
+# دیگر لغو شود. نتیجه: «Static checks» روی main بی‌دلیل cancelled و CI سبزِ
+# ریپو بدون پوشش UI/UX. حالا تست‌ها گروه مخصوص خودشان را دارند و لغو نمی‌شوند؛
+# فقط خودِ دیپلوی Pages (که باید تک‌نفره باشد) گروه `pages` را نگه می‌دارد.
+
+jobs:
+  test:
+    name: UI/UX, layout and logic tests
+    runs-on: ubuntu-latest
+    concurrency:
+      group: static-checks-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # بند ۱۶ گزارش QA: قبلاً فقط deploy می‌شد و ux.py / تست‌ها اصلاً اجرا نمی‌شدند.
+      # لاگ اکشن‌ها در این ریپو قابل دانلود نیست (EOF روی Azure blob)؛ پس شکست
+      # هر دستور باید به‌صورت annotation همراه خروجی‌اش گزارش شود.
+      - name: UX lint (ux.py check)
+        run: |
+          echo "node=$(node --version) python=$(python3 --version)"
+          rc=0
+          python3 scripts/ux.py check >/tmp/ux-check.log 2>&1 || rc=1
+          cat /tmp/ux-check.log
+          grep '^FAIL' /tmp/ux-check.log | sed 's|^|::error::|' || true
+          python3 scripts/update_voice_inventory.py --check \
+            >/tmp/inv-check.log 2>&1 || rc=1
+          cat /tmp/inv-check.log
+          grep stale /tmp/inv-check.log | sed 's|^|::error::|' || true
+          exit $rc
+
+      # Blocks a release if a CSP hash goes stale, an external script/iframe is
+      # added, a pop-up/redirect primitive appears, or a nav flow stops being
+      # same-origin. Policy: docs/reports/security-hardening.md
+      - name: Security audit (CSP hashes, pop-up/redirect policy)
+        run: python3 scripts/audit_security.py
+
+      # مخزن عمداً package.json ندارد. تست‌های .js از require (CommonJS) و
+      # تست‌های .mjs از import روی ماژول‌های ESM استفاده می‌کنند؛ پس دو دسته
+      # باید با دو نوع package.json موقت جدا اجرا شوند، وگرنه هر دو شکست می‌خورند.
+      - name: Node tests — CommonJS (scripts/test_*.js)
+        run: |
+          printf '{"name":"aop-tests","private":true,"type":"commonjs"}' > package.json
+          failed=0
+          for t in scripts/test_*.js; do
+            echo "── $t"
+            node "$t" || { echo "FAILED: $t"; failed=1; }
+          done
+          rm -f package.json
+          exit $failed
+
+      - name: Node tests — ESM (scripts/test_*.mjs)
+        run: |
+          printf '{"name":"aop-tests","private":true,"type":"module"}' > package.json
+          failed=0
+          for t in scripts/test_*.mjs; do
+            echo "── $t"
+            node "$t" || { echo "FAILED: $t"; failed=1; }
+          done
+          rm -f package.json
+          exit $failed
+
+      # نصب puppeteer و chrome-headless-shell اجباری است؛ قبلاً شکستِ نصب فقط
+      # «ready=0» می‌زد و هر۶ تست مرورگری SKIP می‌شدند بی‌آنکه workflow قرمز شود
+      # (در تحلیل این ران۱دقیقه‌و۴۲ثانیه‌ای برای۶ اجرای واقعی ناممکن بود).
+      # حالا شکست نصب = شکست CI، و هیچ تستی دیگر SKIP را تحمل نمی‌کند.
+      - name: Install Puppeteer + chrome-headless-shell (mandatory)
+        run: |
+          npm install --no-save --no-audit --no-fund puppeteer@23
+          npx puppeteer browsers install chrome-headless-shell
+
+      # The account gate moved from username/password + tabs to a single
+      # name/mobile sign-in during onboarding. Keep its real-browser regression
+      # test in CI so removed controls cannot silently drift back into the UI.
+      - name: Browser test — current account gate
+        run: REQUIRE_BROWSER_TESTS=1 node scripts/test_auth_ui.mjs
+
+      # گزارش کاربر: دیالوگ «ورود و بازیابی اطلاعات» بعد از pull با state خالی
+      # (سندِ سرور null) بی‌صدا به همان صفحهٔ معرفی برمی‌گشت — گیتِ بوت index.html
+      # اولین دروازه است و بدون state آنبوردینگ‌شده هیچ ریدایرکتی را رد نمی‌کند.
+      # دو سناریو با مرورگر واقعی: سند آنبوردینگ‌شده باید به پوسته برسد و همان‌جا
+      # بماند؛ سند null باید خطای صادقانه در خود دیالوگ ببیند — بدون ریدایرکت.
+      - name: Browser test — returning login (restore vs empty server doc)
+        run: |
+          mkdir -p /tmp/browser-logs
+          REQUIRE_BROWSER_TESTS=1 node scripts/test_returning_login_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_returning_login_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_returning_login_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_returning_login_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_returning_login_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      # این دو گارد *عمداً بعد از* نصب‌اند: در آن نقطه puppeteer/Chromium نصب
+      # شده، پس SKIPPED یعنی محیطِ مرورگر شکسته است (نه «مرورگر نداشتیم») و
+      # grepِ پایین آن را قرمز می‌کند — همان قراردادِ test_updates_browser.
+      # گاردِ جهشِ فوتر در فاز بوت: با تأخیرِ عمدی روی app.js همان مسابقهٔ
+      # «پارسِ بدنه قبل از mount» مجبُری می‌شود. در درختِ اصلاح‌شده ۰/۱۴ قاب
+      # داخل ویوپورت و CLS ۰٫۰۱۹؛ با حذفِ قاعدهٔ `#root:has(#aop-boot) { min-height:
+      # 100dvh }` از skeleton-loading.css → ۱۴ قاب، top=0، CLS ۰٫۳۲۶ و shiftِ تکی
+      # ۰٫۳۰۷ با منبع FOOTER. (اجراشده در این راند: ۱۱/۱۱ PASS روی درختِ
+      # اصلاح‌شده — همگی «داخل_ویوپورت=0» — و ۵/۵ FAIL وقتی قاعده برداشته
+      # می‌شود — همگی «داخل_ویوپورت=14، top=0».)
+      - name: Browser test — boot footer shift (CLS)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_boot_footer_shift.mjs 2>&1 | tee "/tmp/browser-logs/test_boot_footer_shift.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_boot_footer_shift.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_boot_footer_shift.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_boot_footer_shift.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      # ریسِ «تب مخفی» در platform-updates.js: پاسخِ release.json عمداً تأخیر
+      # دارد و مخفی‌شدن همان‌جا اتفاق می‌افتد که درخواستِ داوری باز است
+      # (سرور با /__state می‌گوید in-flight چند درخواست هست). بدونِ
+      # `apply(document.hidden)` در check()/backgroundCheck()، پارامتر
+      # `_aop_release` در ۸ ثانیه نمی‌آید. (۶/۶ PASS با اصلاح — هر دو شاخهٔ
+      # یافتنِ Chromium — و ۵/۵ FAIL وقتی apply(document.hidden) برداشته شود.)
+      - name: Browser test — hidden-tab update race
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_hidden_update_race.mjs 2>&1 | tee "/tmp/browser-logs/test_hidden_update_race.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_hidden_update_race.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_hidden_update_race.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_hidden_update_race.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+
+      # هر تست یک step جدا دارد تا نامِ step بگوید کدام تست شکست خورده است
+      # (لاگ اکشن‌ها روی این ریپو قابل دانلود نیست). خروجی SKIPPED/SKIP یعنی
+      # مرورگر بالا نیامد یا پیدا نشد — در CI این «قبول» نیست، شکست است.
+      - name: Browser test — header overlap
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_header_overlap.mjs 2>&1 | tee "/tmp/browser-logs/test_header_overlap.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_header_overlap.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_header_overlap.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_header_overlap.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      # پیمانه‌های هندسه/خواناییِ کل رابط (هدف لمسی، متن ≥۱۲px، نام دسترس‌پذیری،
+      # متن بریده، و «آیا کنترل اصلاً از زیر نوارها بیرون می‌آید»). قاعدهٔ
+      # reachable با هندسهٔ اسکرول حساب می‌شود؛ با منفی‌آزمونِ بازسازی‌باگِ PR #247
+      # (nav 560px + بدون padding پایین) ۴۴ مورد را گرفت و روی درخت سالم صفر است.
+      - name: Browser test — UI metrics (touch/text/name/clip/reachability)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_ui_metrics.mjs 2>&1 | tee "/tmp/browser-logs/test_ui_metrics.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_ui_metrics.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_ui_metrics.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_ui_metrics.mjs.log' | tr '\n' ' ')"; fi
+          exit $rc
+
+      - name: Browser test — magicbox route
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_magicbox_route.mjs 2>&1 | tee "/tmp/browser-logs/test_magicbox_route.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_magicbox_route.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_magicbox_route.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_magicbox_route.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — voice control
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_voice_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_voice_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_voice_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_voice_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_voice_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — foresight AI (incl. NO_KEY gate)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_foresight_ai.mjs 2>&1 | tee "/tmp/browser-logs/test_foresight_ai.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_foresight_ai.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_foresight_ai.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_foresight_ai.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — chat runtime (incl. NO_KEY gate)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_chat_runtime.mjs 2>&1 | tee "/tmp/browser-logs/test_chat_runtime.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_chat_runtime.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_chat_runtime.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_chat_runtime.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      # پنل دستیار آرمان (ARMAN): در CI بدون Django بالا می‌آید (سرور استاتیک داخل تست)
+      - name: Browser test — arman panel (ARMAN)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_arman_ui.mjs 2>&1 | tee "/tmp/browser-logs/test_arman_ui.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_arman_ui.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_arman_ui.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_arman_ui.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — navigation tiles (Quick Access)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_navigation_tiles.mjs 2>&1 | tee "/tmp/browser-logs/test_navigation_tiles.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_navigation_tiles.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_navigation_tiles.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_navigation_tiles.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — player layout (profile/skills tabs)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_player_layout.mjs 2>&1 | tee "/tmp/browser-logs/test_player_layout.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_player_layout.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_player_layout.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_player_layout.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — platform updates
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_updates_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_updates_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_updates_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_updates_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_updates_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — pop-ups, redirects, injection (security)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_security_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_security_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_security_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_security_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_security_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — animation cache (IndexedDB)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_animation_cache.mjs 2>&1 | tee "/tmp/browser-logs/test_animation_cache.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_animation_cache.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_animation_cache.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_animation_cache.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — network request budget (real RTT)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_network_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_network_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_network_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_network_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_network_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — workout animation + retry
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_workout_animation.mjs 2>&1 | tee "/tmp/browser-logs/test_workout_animation.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_workout_animation.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_workout_animation.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_workout_animation.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — install prompt contract
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_install_prompt.mjs 2>&1 | tee "/tmp/browser-logs/test_install_prompt.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_install_prompt.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_install_prompt.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_install_prompt.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — skeleton loading styles
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_skeleton_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_skeleton_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_skeleton_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_skeleton_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_skeleton_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      # باگِ «بعد از نصبِ برنامه، اطلاعاتم ریست شد»: کاربرِ صاحبِ حساب با
+      # حافظهٔ محلیِ خالی (نصب PWA / دستگاه دیگر) نباید در آنبوردینگ بیفتد.
+      # این تست بک‌اند قلابی دارد و هر سه مسیر را در مرورگر واقعی می‌سنجد.
+      - name: Browser test — account restore (install must not reset data)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_account_restore_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_account_restore_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_account_restore_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_account_restore_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_account_restore_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      # لاگ اکشن‌ها روی این ریپو قابل دانلود نیست؛ لاگ تست‌های مرورگری را به‌عنوان
+      # artifact می‌گذاریم تا در شکست، علت واقعی قابل خواندن باشد.
+      # چهار تست مرورگری به Playwright نیاز داشتند. چون playwright در CI نصب
+      # نبود، هر چهار تا در حلقهٔ «Node tests — ESM» با rc=0 پیام SKIPPED می‌دادند
+      # و workflow سبز می‌ماند: یعنی test_onboarding_flow (مسیر کامل ورود:
+      # سؤالات → ویدئو → «ظاهر سیستم» → index.html) هرگز اجرا نشده بود و
+      # انتظارش هم از PR #235 عقب مانده بود. حالا نصب اجباری است و SKIPPED
+      # مثل بقیهٔ تست‌های مرورگری = شکست CI.
+      - name: Install Playwright + Chromium (mandatory)
+        run: |
+          # `npm install --no-save` در مخزنی که package.json ندارد، بسته‌هایی را
+          # که قبلاً با --no-save نصب شده‌اند «extraneous» می‌داند و حذف می‌کند.
+          # در رانِ 48471403624 همین باعث شد puppeteer بعد از این قدم ناپدید شود
+          # و آخرین تستِ مرورژی (appearance themes) با «SKIPPED (puppeteer not
+          # installed)» قرمز شود — یعنی همان بیماریِ «سبز/قرمزِ بی‌صدا» ولی این
+          # بار از راهِ حذفِ بسته. پس هر دو درایور در یک دستور نصب می‌شوند و بعد
+          # از نصب، هر دو واقعاً resolve می‌شوند (نه npm ls).
+          npm install --no-save --no-audit --no-fund puppeteer@23 playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node --input-type=module -e "await import('puppeteer'); console.log('driver ok: puppeteer')"
+          node --input-type=module -e "await import('playwright'); console.log('driver ok: playwright')"
+
+      - name: Browser test — onboarding flow (questions → video → appearance → app)
+        run: |
+          mkdir -p /tmp/browser-logs
+          REQUIRE_BROWSER_TESTS=1 node scripts/test_onboarding_flow.mjs 2>&1 | tee "/tmp/browser-logs/test_onboarding_flow.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_onboarding_flow.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_onboarding_flow.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_onboarding_flow.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — entry layout (targets, hit-tests, CTA)
+        run: |
+          mkdir -p /tmp/browser-logs
+          REQUIRE_BROWSER_TESTS=1 timeout --signal=TERM --kill-after=15s 10m node scripts/test_entry_layout.mjs 2>&1 | tee "/tmp/browser-logs/test_entry_layout.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_entry_layout.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_entry_layout.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_entry_layout.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — mini-game layouts (portrait + landscape)
+        run: |
+          mkdir -p /tmp/browser-logs
+          REQUIRE_BROWSER_TESTS=1 LAYOUT_VIEWPORTS=320x568,360x640,390x844,667x375,844x390,1280x800 LAYOUT_SCREENS=game-math,game-memory,game-reaction,game-focus,optional-gate timeout --signal=TERM --kill-after=15s 10m node scripts/test_entry_layout.mjs 2>&1 | tee "/tmp/browser-logs/test_entry_minigame_layout.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_entry_minigame_layout.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::mini-game layout checks failed: $(tail -n 25 '/tmp/browser-logs/test_entry_minigame_layout.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — entry ruler (weight slider)
+        run: |
+          mkdir -p /tmp/browser-logs
+          REQUIRE_BROWSER_TESTS=1 node scripts/test_entry_ruler.mjs 2>&1 | tee "/tmp/browser-logs/test_entry_ruler.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_entry_ruler.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_entry_ruler.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_entry_ruler.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Browser test — required onboarding assessments
+        run: |
+          mkdir -p /tmp/browser-logs
+          REQUIRE_BROWSER_TESTS=1 node scripts/test_entry_minigames.mjs 2>&1 | tee "/tmp/browser-logs/test_entry_minigames.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_entry_minigames.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_entry_minigames.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_entry_minigames.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      # پنج پیش‌تنظیم + پالت سفارشی: با همین step است که باگِ «--accent با
+      # !important قفل شده» از قرمز به سبز رفت (appearance.css?v=11).
+      - name: Browser test — appearance themes (presets + custom palette)
+        run: |
+          mkdir -p /tmp/browser-logs
+          node scripts/test_appearance_themes_browser.mjs 2>&1 | tee "/tmp/browser-logs/test_appearance_themes_browser.mjs.log"; rc=${PIPESTATUS[0]}
+          grep -qE 'SKIPPED|^SKIP ' "/tmp/browser-logs/test_appearance_themes_browser.mjs.log" && rc=1
+          if [ "$rc" -ne 0 ]; then echo "::error::test_appearance_themes_browser.mjs failed: $(tail -n 25 '/tmp/browser-logs/test_appearance_themes_browser.mjs.log' | tr '\n' ' | ')"; fi
+          exit $rc
+
+      - name: Upload browser test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-logs
+          path: /tmp/browser-logs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy:
+    name: Deploy static site to GitHub Pages
+    needs: test
+    if: vars.DEPLOY_PAGES == 'true'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Stage site (committed files only, no .git)
+        run: |
+          mkdir -p _site
+          git archive HEAD | tar -x -C _site
+          python3 scripts/stamp_release.py _site "$GITHUB_SHA"
+          # Excluded artifacts stay in git but never reach the published site
+          rm -f _site/index-25-1.html
+          # Note: the byte-identical .json twins of the workout datasets were deleted
+          # from the repo (single .js format per dataset), so there is nothing to strip here.
+          # تست‌ها و ابزار QA به سایت منتشر نمی‌شوند
+          rm -rf _site/scripts _site/.github _site/.claude
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

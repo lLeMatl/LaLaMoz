@@ -5,45 +5,58 @@
     <!-- Security policy (GitHub Pages cannot send headers; meta CSP is the equivalent).
          Harden/redirect policy: docs/reports/security-hardening.md.
          Regenerate the inline-script hashes with: python3 scripts/audit_security.py --write-csp -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' 'sha256-vetMA17ZWOlw94ByvaTKaXZXVmLUET+CRxOL4PxQ3x0=' 'sha256-aeSlIX6CfJTrBuj0FzbkfnWCsudIr9AwXJ5civYjpQI=' 'sha256-g7cn+yE0mOu81F5Q997JWoftS627AZu/uDpholmz7gA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob: https://translate.google.com https://translate.googleapis.com; connect-src 'self' https://coarena.ai/api/v1/ https://translate.google.com https://translate.googleapis.com; manifest-src 'self' blob:; worker-src 'self' blob:" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' 'sha256-OT9RmcpDEOmiCYFrxxq8hf7HkwNGXo+FuYu+5gtINLg=' 'sha256-aeSlIX6CfJTrBuj0FzbkfnWCsudIr9AwXJ5civYjpQI=' 'sha256-g7cn+yE0mOu81F5Q997JWoftS627AZu/uDpholmz7gA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://trustseal.enamad.ir; font-src 'self'; media-src 'self' blob:; connect-src 'self'; manifest-src 'self' blob:; worker-src 'self' blob:" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <!-- First script on purpose: blocks pop-ups, off-origin navigation and injected
          frames/scripts before any app code runs. It is same-origin and synchronous. -->
-    <script src="./assets/js/security-guard.js?v=1"></script>
-<meta name="aop-release" content="development">
-<script src="./assets/js/platform-updates.js?v=3" defer></script>
+    <script src="./assets/js/security-guard.js?v=3"></script>
+    <!-- Skeleton loading: sync on purpose so the placeholder state exists before the first paint -->
+    <script src="./assets/js/skeleton-loading.js?v=2"></script>
+<meta name="aop-release" content="aae192b8faa9654919462523fb165d8231bb7089">
+<script src="./assets/js/platform-updates.js?v=11" defer></script>
+<!-- قانون زبان پاسخ: پیش‌فرض فارسی؛ زبان دیگر فقط با درخواست صریح کاربر -->
+<script src="./assets/js/reply-lang.js?v=1" defer></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#090F1A" />
+    <meta name="theme-color" content="#0B0D10" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="application-name" content="LaLaMoz" />
     <meta name="apple-mobile-web-app-title" content="LaLaMoz" />
-    <meta name="description" content="LaLaMoz — پلتفرم مدیریت و تکامل زندگی با هوش مصنوعی. داشبورد، ماموریت، پروژه، مهارت، سلامت و هستهٔ هوش مصنوعی." />
+    <meta name="description" content="LaLaMoz؛ همراه هوشمند مدیریت زندگی، از هدف‌ها و مهارت‌ها تا سلامت و برنامه‌های روزانه." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="LaLaMoz" />
     <meta property="og:site_name" content="LaLaMoz" />
-    <meta property="og:description" content="پلتفرم مدیریت و تکامل زندگی با هوش مصنوعی" />
-    <title>LaLaMoz — سیستم شخصیِ در حال تکامل</title>
-    <link rel="icon" type="image/png" sizes="192x192" href="./assets/images/icon-192.png?v=15" />
-    <link rel="icon" type="image/png" sizes="512x512" href="./assets/images/icon-512.png?v=15" />
-    <link rel="stylesheet" href="./assets/css/start-choice.css?v=16" />
+    <meta property="og:description" content="مدیریت و رشد زندگی، با کمک هوش مصنوعی" />
+    <meta property="og:url" content="https://lalamoz.ir/" />
+    <link rel="canonical" href="https://lalamoz.ir/" />
+    <title>LaLaMoz — همراه تو</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="./assets/images/icon-192.png?v=17" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./assets/images/icon-512.png?v=17" />
+    <link rel="stylesheet" href="./assets/css/skeleton.css?v=2" />
+    <link rel="stylesheet" href="./assets/css/start-choice.css?v=17" />
 
-    <style>.aop-boot{position:fixed;inset:0;display:grid;place-items:center;background:#05070e;color:#e6f1ff;font-family:Vazirmatn,"Segoe UI",Tahoma,system-ui,sans-serif;font-size:13px;letter-spacing:.02em}
-    .aop-boot-slow{display:none;color:#8aa0bf;font-size:12px;margin-top:8px;text-align:center;line-height:1.9}
-    .aop-boot-slow a{color:#3be8ff}
+    <style>/* Boot card sits on top of the skeleton, not over a black plate: the skeleton is
+       the loading language, the card is the recoverable status line. */
+    /* Tones come from the APPEARANCE tokens (fallbacks keep the dark shell if the
+       theme engine has not painted yet), so the chip is readable on every theme. */
+    .aop-boot{position:fixed;inset-inline:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));display:grid;place-items:center;padding-inline:16px;color:var(--t-ink,#e6f1ff);font-family:Vazirmatn,"Segoe UI",Tahoma,system-ui,sans-serif;font-size:13px;letter-spacing:.02em;pointer-events:none;z-index:60}
+    .aop-boot>div{display:grid;place-items:center;gap:6px;padding:10px 16px;border:1px solid var(--t-line2,#566c8f);border-radius:999px;background:var(--t-s1,#0a0f1b);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);text-align:center}
+    .aop-boot-fast{color:var(--t-ink,#e6f1ff)}
+    .aop-boot-slow{display:none;color:var(--t-mute,#a8b6ca);font-size:12px;margin-top:8px;text-align:center;line-height:1.9}
+    .aop-boot-slow a{color:var(--accent,#3be8ff);pointer-events:auto}
+    .aop-boot.is-waiting>div{border-radius:14px;padding:14px 16px}
     .aop-boot.is-waiting .aop-boot-fast{display:none}
     .aop-boot.is-waiting .aop-boot-slow{display:block}
-    html,body{margin:0;background:#05070e;color:#e6f1ff}</style>
+    html,body{margin:0;background:var(--t-s0,#05070e);color:var(--t-ink,#e6f1ff)}</style>
 
-    <!-- must stay blocking: reads AOP_START_CHOICE_PENDING set by the inline script right below -->
-    <script src="./assets/js/fullscreen-gate.js?v=23"></script>
+    <!-- Keep blocking: the fullscreen gate must exist before the app shell starts. -->
+    <script src="./assets/js/fullscreen-gate.js?v=26"></script>
 
     <script>
       /* AOP link: route to onboarding until the profile is initialized. */
       (function () {
-        if (window.AOP_START_CHOICE_PENDING) return;
         var HASH = /^#\/?[A-Za-z0-9_-]/.test(location.hash) ? location.hash : "";
         var ENTRY_URL = "./aop-entry.html" + HASH;
         try {
@@ -78,51 +91,165 @@
     </script>
 
     <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/vazirmatn/vazirmatn-arabic-400.woff2" crossorigin fetchpriority="high" />
-    <link rel="stylesheet" href="./assets/css/fonts.css?v=16" />
+    <link rel="stylesheet" href="./assets/css/fonts.css?v=17" />
     <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png?v=15" />
-    <link rel="stylesheet" href="./assets/css/app.css?v=72" />
-    <link rel="stylesheet" href="./assets/css/responsive-ux.css?v=21" />
-    <link rel="stylesheet" href="./assets/css/workout.css?v=46" />
-    <link rel="stylesheet" href="./assets/css/voice-control.css?v=11" />
-    <link rel="stylesheet" href="./assets/css/auth.css?v=2" />
+    <link rel="apple-touch-icon" href="./assets/images/apple-touch-icon.png?v=17" />
+    <link rel="stylesheet" href="./assets/css/app.css?v=106" />
+    <link rel="stylesheet" href="./assets/css/site-polish.css?v=1" />
+    <script src="./assets/js/site-polish.js?v=1" defer></script>
+    <script src="./assets/js/skeleton.js?v=1" defer></script>
 
-    <link rel="preload" as="script" href="./assets/js/app.js?v=69" fetchpriority="high" />
-    <link rel="preload" as="script" href="./assets/js/aop-workout.js?v=48" />
-    <link rel="modulepreload" href="./assets/js/voice-control.js?v=24" />
-    <link rel="modulepreload" href="./assets/js/voice-commands.js?v=11" />
-    <link rel="modulepreload" href="./assets/js/voice-targets.js?v=10" />
+    <link rel="stylesheet" href="./assets/css/responsive-ux.css?v=22" />
+    <link rel="stylesheet" href="./assets/css/workout.css?v=48" />
+    <link rel="stylesheet" href="./assets/css/voice-control.css?v=17" />
+    <link rel="stylesheet" href="./assets/css/commitment.css?v=7" />
+<link rel="stylesheet" href="./assets/css/arman.css?v=1" />
 
-    <script src="./assets/js/visual-viewport.js?v=16" defer></script>
-    <script src="./assets/js/quest-reward.js?v=1" defer></script>
+    <link rel="preload" as="script" href="./assets/js/app.js?v=102" fetchpriority="high" />
+    <link rel="preload" as="script" href="./assets/js/aop-workout.js?v=64" />
+    <link rel="modulepreload" href="./assets/js/voice-control.js?v=39" />
+    <link rel="modulepreload" href="./assets/js/voice-converse.js?v=1" />
+    <link rel="modulepreload" href="./assets/js/voice-stt.js?v=5" />
+    <link rel="modulepreload" href="./assets/js/voice-commands.js?v=13" />
+    <link rel="modulepreload" href="./assets/js/voice-targets.js?v=12" />
+
+    <script src="./assets/js/visual-viewport.js?v=17" defer></script>
+    <script src="./assets/js/numeral-fa.js?v=9" defer></script>
+    <script src="./assets/js/quest-reward.js?v=3" defer></script>
+    <script src="./assets/js/quest-moment.js?v=1" defer></script>
+    <script src="./assets/js/stats-viz.js?v=4" defer></script>
+    <script src="./assets/js/media-preload.js?v=3" defer></script>
     <script src="./assets/js/ai-tool-guard.js?v=1" defer></script>
-    <script src="./assets/js/site-tour.js?v=12" defer></script>
-    <script src="./assets/js/install-prompt.js?v=4" defer></script>
+    <script src="./assets/js/site-tour.js?v=17" defer></script>
+    <link rel="stylesheet" href="./assets/css/install-prompt.css?v=2" />
+    <script src="./assets/js/install-prompt.js?v=7" defer></script>
     <!-- لایهٔ بک‌اند: کلاینت API، همگام‌سازی وضعیت، دروازهٔ ورود (قبل از app.js تا رهگیری ذخیره‌سازی نصب شود) -->
-    <script src="./assets/js/api-client.js?v=1" defer></script>
+    <script src="./assets/js/api-client.js?v=5" defer></script>
     <script src="./assets/js/ai-key-store.js?v=1" defer></script>
-    <script src="./assets/js/backend-sync.js?v=2" defer></script>
-    <script src="./assets/js/auth-gate.js?v=2" defer></script>
-    <script src="./assets/js/app.js?v=69" defer fetchpriority="high"></script>
-    <script src="./assets/js/dialog-accessibility.js?v=15" defer></script>
-    <script id="aop-hljs-inline-js" src="./assets/js/highlight.js?v=15" async fetchpriority="low"></script>
-    <script src="./assets/js/aop-workout.js?v=48" defer></script>
-    <script type="module" src="./assets/js/voice-control.js?v=24"></script>
-    <script id="aop-chat-fx" src="./assets/js/chat-copy.js?v=16" defer></script>
+    <script src="./assets/js/backend-sync.js?v=13" defer></script>
+    <script src="./assets/js/account-sync.js?v=5" defer></script>
+    <script src="./assets/js/appearance-gate.js?v=1" defer></script>
+    <script src="./assets/js/ai-skills.js?v=1" defer></script>
+    <script src="./assets/js/app.js?v=102" defer fetchpriority="high"></script>
+    <script src="./assets/js/dialog-accessibility.js?v=16" defer></script>
+    <script src="./assets/js/aop-workout.js?v=64" defer></script>
+    <script src="./assets/js/arman.js?v=6" defer></script>
+    <script src="./assets/js/auth-ui.js?v=8" defer></script>
+    <script type="module" src="./assets/js/voice-control.js?v=39"></script>
+    <script type="module" src="./assets/js/voice-converse.js?v=1"></script>
+    <script id="aop-chat-fx" src="./assets/js/chat-copy.js?v=17" defer></script>
     <script src="./assets/js/aop-workout-integration.js?v=15" defer></script>
-    <script src="./assets/js/aop-chat-tts-patch.js?v=16" defer></script>
+    <script src="./assets/js/aop-chat-tts-patch.js?v=20" defer></script>
+    <script src="./assets/js/aop-chat-refs-patch.js?v=1" defer></script>
+    <script src="./assets/js/ai-fast-chat.js?v=14" defer></script>
   <link rel="stylesheet" href="./assets/css/browser-guidance.css?v=1" />
 <script src="./assets/js/browser-guidance.js?v=1" defer></script>
 <link rel="stylesheet" href="./assets/css/calm-controls.css?v=1" />
-<link rel="stylesheet" href="./assets/css/system-shadow.css?v=1" />
+<link rel="stylesheet" href="./assets/css/system-shadow.css?v=3" />
+<link rel="stylesheet" href="./assets/css/appearance.css?v=14" />
+<!-- دسترسی سریع (≡): صفحهٔ تمام‌قاب واکنش‌گرا، هم‌هویت با app.css -->
+<link rel="stylesheet" href="./assets/css/quick-access.css?v=18" />
+<link rel="stylesheet" href="./assets/css/enamad.css?v=3" />
+<script src="./assets/js/quick-access.js?v=19" defer></script>
+<script src="./assets/js/commitment-daily.js?v=6" defer></script>
+<script src="./assets/js/enamad-seal.js?v=1" defer></script>
+<script src="./assets/js/aop-idle-warmup.js?v=2" defer></script>
+<!-- ظاهر سیستم (APPEARANCE): تم رنگی سایت — همگام با system-shadow، پیش از نقاشی اعمال می‌شود -->
+<script src="./assets/js/appearance.js?v=12"></script>
+<script src="./assets/js/appearance-custom.js?v=4" defer></script>
+<!-- لایهٔ اجرا (PREMIUM): عمق، سلسله‌مراتب، حالت‌ها و حرکت — فقط از توکن‌های APPEARANCE می‌خواند -->
+<link rel="stylesheet" href="./assets/css/premium.css?v=5" />
+<link rel="stylesheet" href="./assets/css/stats-viz.css?v=4" />
+<link rel="stylesheet" href="./assets/css/skeleton-loading.css?v=4" />
 </head>
-  <body>
-    <a class="aop-skip" href="#aop-main">پرش به محتوای اصلی</a>
-    <noscript><div class="aop-nojs">برای استفاده از -، جاوااسکریپت مرورگر باید فعال باشد.</div></noscript>
+  <body data-aop-shell="main">
+    <a class="aop-skip" href="#aop-main-content">رفتن به متن اصلی</a>
+    <noscript><div class="aop-nojs">برای استفاده از LaLaMoz، جاوااسکریپت رو روشن کن.</div></noscript>
     <div id="aop-main" tabindex="-1">
-      <div id="root"><div class="aop-boot" id="aop-boot" role="status" aria-live="polite">
-          <div><div class="aop-boot-fast">در حال آماده‌سازی -…</div><div class="aop-boot-slow" aria-hidden="true">راه‌اندازی کند پیش می‌رود. اگر صفحه بالا نیامد، <a href="./index.html">بارگذاری مجدد</a> یا <a href="./aop-entry.html?fresh=1">شروع دوبارهٔ هسته</a> را انتخاب کن.</div></div>
-        </div></div>
+      <div id="root">
+        <!-- Skeleton Loading: a static stand-in of the dashboard shell (header buttons +
+             main cards) at the measured geometry (390×844 / 1280×800 renders). It is
+             aria-hidden, so the status card below it stays outside; both are children
+             of #root, so React's mount replaces both and a slow bundle still explains
+             itself and keeps its recovery links. Presentation only — no storage, no
+             state, no focus target. -->
+        <div class="aop-skel" id="aop-skeleton" aria-hidden="true">
+          <div class="aop-skel-header">
+            <div class="aop-skel-greet">
+              <span class="aop-sk aop-sk--line" style="width:72px;max-width:72px"></span>
+              <span class="aop-sk aop-sk--line" style="width:160px;max-width:160px"></span>
+              <span class="aop-sk aop-sk--line is-60" style="max-width:180px"></span>
+            </div>
+            <div class="aop-skel-controls">
+              <span class="aop-sk aop-sk--stat" data-skel-stat></span>
+              <span class="aop-sk aop-sk--stat" data-skel-stat></span>
+              <span class="aop-sk aop-sk--voice"></span>
+              <span class="aop-sk aop-sk--chat"></span>
+              <span class="aop-sk aop-sk--menu"></span>
+            </div>
+            <div class="aop-skel-brand">
+              <span class="aop-sk aop-sk--icon"></span>
+              <span class="aop-sk aop-sk--line is-40"></span>
+            </div>
+          </div>
+          <div class="aop-skel-wrap">
+            <div class="aop-skel-home">
+              <div class="aop-skel-card aop-skel-hero">
+                <div class="aop-skel-hero-row">
+                  <div class="aop-skel-hero-copy">
+                    <span class="aop-sk aop-sk--line is-40" style="max-width:150px"></span>
+                    <span class="aop-sk aop-sk--title"></span>
+                    <span class="aop-sk aop-sk--line is-80"></span>
+                  </div>
+                  <div class="aop-skel-kpis">
+                    <div class="aop-skel-kpi"><span class="aop-sk aop-sk--line is-60"></span><span class="aop-sk aop-sk--line is-40"></span></div>
+                    <div class="aop-skel-kpi"><span class="aop-sk aop-sk--line is-60"></span><span class="aop-sk aop-sk--line is-40"></span></div>
+                    <div class="aop-skel-kpi"><span class="aop-sk aop-sk--line is-60"></span><span class="aop-sk aop-sk--line is-40"></span></div>
+                  </div>
+                </div>
+                <div class="aop-skel-actions">
+                  <span class="aop-sk aop-sk--btn"></span>
+                  <span class="aop-sk aop-sk--btn"></span>
+                  <span class="aop-sk aop-sk--btn"></span>
+                </div>
+              </div>
+              <div class="aop-skel-card">
+                <span class="aop-sk aop-sk--line is-40"></span>
+                <div class="aop-skel-checkin-grid">
+                  <div class="aop-skel-tile"><span class="aop-sk aop-sk--icon"></span><span class="aop-skel-tile-copy"><span class="aop-sk aop-sk--line is-80"></span><span class="aop-sk aop-sk--line is-60"></span></span></div>
+                  <div class="aop-skel-tile"><span class="aop-sk aop-sk--icon"></span><span class="aop-skel-tile-copy"><span class="aop-sk aop-sk--line is-80"></span><span class="aop-sk aop-sk--line is-60"></span></span></div>
+                  <div class="aop-skel-tile"><span class="aop-sk aop-sk--icon"></span><span class="aop-skel-tile-copy"><span class="aop-sk aop-sk--line is-80"></span><span class="aop-sk aop-sk--line is-60"></span></span></div>
+                  <!-- The real strip has four tiles (water, sleep/weight, food, activity);
+                       a fourth stand-in keeps the 4-column row at ≥1200px from ending in
+                       an empty gutter. -->
+                  <div class="aop-skel-tile"><span class="aop-sk aop-sk--icon"></span><span class="aop-skel-tile-copy"><span class="aop-sk aop-sk--line is-80"></span><span class="aop-sk aop-sk--line is-60"></span></span></div>
+                </div>
+              </div>
+              <div class="aop-skel-columns">
+                <div class="aop-skel-card">
+                  <span class="aop-sk aop-sk--line is-40"></span>
+                  <div class="aop-skel-list">
+                    <div class="aop-skel-row"><span class="aop-sk aop-sk--circle"></span><span class="aop-skel-row-copy"><span class="aop-sk aop-sk--line is-80"></span><span class="aop-sk aop-sk--line is-40"></span></span></div>
+                    <div class="aop-skel-row"><span class="aop-sk aop-sk--circle"></span><span class="aop-skel-row-copy"><span class="aop-sk aop-sk--line is-60"></span><span class="aop-sk aop-sk--line is-40"></span></span></div>
+                    <div class="aop-skel-row"><span class="aop-sk aop-sk--circle"></span><span class="aop-skel-row-copy"><span class="aop-sk aop-sk--line is-80"></span><span class="aop-sk aop-sk--line is-40"></span></span></div>
+                  </div>
+                </div>
+                <div class="aop-skel-card">
+                  <span class="aop-sk aop-sk--line is-40"></span>
+                  <span class="aop-sk aop-sk--line is-80"></span>
+                  <span class="aop-sk aop-sk--line is-60"></span>
+                  <span class="aop-sk aop-sk--line is-40"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- The status card is a *sibling* of the skeleton on purpose: the skeleton is
+             aria-hidden, and a live region inside it would never be announced. -->
+        <div class="aop-boot" id="aop-boot" role="status" aria-live="polite">
+          <div><div class="aop-boot-fast">در حال آماده‌سازی…</div><div class="aop-boot-slow" aria-hidden="true">بارگذاری طول کشیده. اگر صفحه باز نشد، <a href="./index.html">تلاش دوباره</a> یا <a href="./aop-entry.html?fresh=1">راه‌اندازی دوباره</a> رو انتخاب کن.</div></div>
+        </div>
+      </div>
     </div>
     <script>
       /* If the bundle has not painted after 10s, say so instead of leaving a black screen. */
@@ -137,5 +264,20 @@
         }, 10000);
       })();
     </script>
+    <footer class="aop-trust-footer aop-noprint" aria-label="نماد اعتماد الکترونیکی">
+      <div class="aop-trust-footer-inner">
+        <div class="aop-trust-seal-group">
+          <div class="aop-enamad-box">
+            <a referrerpolicy='origin' target='_blank' href='https://trustseal.enamad.ir/?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY'><img referrerpolicy='origin' src='https://trustseal.enamad.ir/logo.aspx?id=9122725&Code=8wjrZyWsAKl0rZljve22zjTzRH7z0RkY' alt='' style='cursor:pointer' code='8wjrZyWsAKl0rZljve22zjTzRH7z0RkY'></a>
+            <span class="aop-enamad-fallback" aria-hidden="true">اینماد</span>
+          </div>
+          <div class="aop-enamad-copy">
+            <p class="aop-enamad-title">نماد اعتماد الکترونیکی</p>
+            <p class="aop-enamad-sub">برای بررسی اصالت دامنه، وارد سامانه رسمی شوید</p>
+          </div>
+        </div>
+        <p class="aop-trust-brand-note"><span class="tech">LaLaMoz</span> — همراه مدیریت و رشد زندگی</p>
+      </div>
+    </footer>
   </body>
 </html>

@@ -1,0 +1,208 @@
+/* Skeleton loading — اسکلت بارگذاری حرفه‌ای برای «همهٔ» محتوای صفحه (کارت‌های قاب‌دار،
+   نوار ابزارها، فیلترها، آمارها و صفحه‌های بدون کارت) با سایهٔ نرم و عبور نور ظریف.
+   کلاس‌ها و نشانه‌گذاری کارت‌ها (.aop-skel-card) را skeleton-loading.js می‌گذارد؛ این
+   فایل فقط UI است و هیچ داده‌ای را نمی‌خواند.
+   - فعال‌سازی: html.aop-skel-on (ورود — یک بار در هر بارگذاری/رفرش) و html.aop-skel-cards
+     (فقط اولین بازدید هر صفحه در همین بارگذاری).
+   - پوشش: همهٔ نوادگان main#aop-main-content به‌جز دیالوگ‌ها پنهان می‌شوند؛ کارت‌های
+     نشانه‌خورده و دکمه‌های هدر خودشان را با همان اسکلت نشان می‌دهند. ناوبری و هدر (کروم
+     صفحه) سر جایشان می‌مانند تا کاربر بتواند حرکت کند.
+   - خروج: لایهٔ اسکلت با --aop-skel-a در ۲۴۰ms محو می‌شود و محتوا همزمان با aop-skel-reveal
+     (۳۶۰ms، فقط opacity تا شفافیت واقعی هر عنصر حفظ شود) ظاهر می‌شود.
+   شیمر روی background-image است (نه ::after) چون app.css برای کارت‌ها ::after را
+   می‌بندد؛ سایه با filter: drop-shadow می‌شود چون clip-path گوشه‌های کارت box-shadow
+   بیرونی را می‌برد. */
+
+/* شدت لایهٔ اسکلت؛ ثبت‌شده تا بتوان آن را انیمیت (محو) کرد */
+@property --aop-skel-a {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
+@keyframes aop-skel-sweep {
+  from { background-position: 160% 0, 0 0; }
+  to   { background-position: -160% 0, 0 0; }
+}
+
+/* ظاهر شدن نرم محتوا هنگام خروج: فقط opacity و مقدار مقصدِ ضمنی، تا شفافیت
+   واقعی هر عنصر (مثلاً iconهای opacity-70) بعد از انیمیشن دست‌نخورده بماند */
+@keyframes aop-skel-reveal {
+  from { opacity: 0; }
+}
+
+/* — ۱) پنهان‌کردن محتوا: همهٔ نوادگان main به‌جز دیالوگ‌ها —
+   در خروج (aop-skel-exit) این قانون خاموش می‌شود تا محتوا دوباره دیده شود. */
+:is(html.aop-skel-on, html.aop-skel-cards)
+  main#aop-main-content
+  :not([role="dialog"], [role="dialog"] *) {
+  visibility: hidden !important;
+}
+
+/* دیالوگ‌های باز داخل محتوا (منو، ویرایش، …) همیشه دیده می‌شوند */
+:is(html.aop-skel-on, html.aop-skel-cards)
+  main#aop-main-content
+  [role="dialog"] {
+  visibility: visible !important;
+}
+
+/* — ۲) سطح اسکلتِ کارت‌ها: زمینهٔ تیرهٔ نرم + نور عبوری + حلقهٔ داخلی + سایهٔ دو لایه.
+   این قانون در aop-skel-exit هم می‌ماند تا --aop-skel-a لایه را محو کند؛ فقط
+   pointer-events/color از قانون «وضعیت» می‌آیند که در خروج خاموش می‌شود. */
+:is(html.aop-skel-on, html.aop-skel-cards, html.aop-skel-exit)
+  main#aop-main-content
+  .aop-skel-card {
+  background-image:
+    linear-gradient(100deg,
+      rgba(174, 212, 255, 0) 38%,
+      rgba(174, 212, 255, calc(0.10 * var(--aop-skel-a))) 47%,
+      rgba(206, 232, 255, calc(0.17 * var(--aop-skel-a))) 50%,
+      rgba(174, 212, 255, calc(0.10 * var(--aop-skel-a))) 53%,
+      rgba(174, 212, 255, 0) 62%),
+    linear-gradient(180deg,
+      rgba(27, 40, 61, calc(0.74 * var(--aop-skel-a))),
+      rgba(17, 27, 44, calc(0.74 * var(--aop-skel-a))));
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 0 0 1px rgba(146, 182, 224, calc(0.12 * var(--aop-skel-a))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.05 * var(--aop-skel-a)));
+  filter:
+    drop-shadow(0 14px 26px rgba(3, 7, 14, calc(0.55 * var(--aop-skel-a))))
+    drop-shadow(0 2px 6px rgba(3, 7, 14, calc(0.38 * var(--aop-skel-a))));
+  animation: aop-skel-sweep 2s linear infinite;
+}
+
+/* وضعیت کارت‌ها حین اسکلت (در خروج برمی‌گردد تا محتوا و کلیک‌ها فوری شوند) */
+:is(html.aop-skel-on, html.aop-skel-cards)
+  main#aop-main-content
+  .aop-skel-card {
+  visibility: visible !important;
+  pointer-events: none;
+  color: transparent !important;
+  border-color: rgba(120, 160, 200, 0.14) !important;
+  /* کارت‌های واقعی روی color/background/border ترنزیشن دارند؛ در حالت اسکلت
+     این ترنزیشن‌ها فقط یک «نیمه‌رنگ»ِ چندفریمی می‌سازند (متنِ کارت چند فریم
+     نیمه‌خوانا می‌شود) و آزمونِ رنگ را هم زمان‌محور می‌کنند. اسکلت باید
+     لحظه‌ای باشد؛ محو شدن فقط در فازِ خروج (aop-skel-exit) اتفاق می‌افتد. */
+  transition: none !important;
+}
+
+/* Settings' custom theme is an interactive editor, not a loading placeholder.
+   Keep its controls usable during route-pulse skeletons as well as initial load. */
+:is(html.aop-skel-on, html.aop-skel-cards)
+  main#aop-main-content #aopCustomTheme,
+:is(html.aop-skel-on, html.aop-skel-cards)
+  main#aop-main-content #aopCustomTheme * {
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+
+/* — ۳) دکمه‌های هدر (کروم بالای صفحه) در هر دو حالت، همان اسکلت — */
+:is(html.aop-skel-on, html.aop-skel-cards, html.aop-skel-exit)
+  #root header button:not([role="dialog"] *) {
+  background-image:
+    linear-gradient(100deg,
+      rgba(174, 212, 255, 0) 38%,
+      rgba(174, 212, 255, calc(0.10 * var(--aop-skel-a))) 47%,
+      rgba(206, 232, 255, calc(0.17 * var(--aop-skel-a))) 50%,
+      rgba(174, 212, 255, calc(0.10 * var(--aop-skel-a))) 53%,
+      rgba(174, 212, 255, 0) 62%),
+    linear-gradient(180deg,
+      rgba(27, 40, 61, calc(0.74 * var(--aop-skel-a))),
+      rgba(17, 27, 44, calc(0.74 * var(--aop-skel-a))));
+  background-size: 260% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 0 0 1px rgba(146, 182, 224, calc(0.12 * var(--aop-skel-a))),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.05 * var(--aop-skel-a)));
+  filter:
+    drop-shadow(0 14px 26px rgba(3, 7, 14, calc(0.55 * var(--aop-skel-a))))
+    drop-shadow(0 2px 6px rgba(3, 7, 14, calc(0.38 * var(--aop-skel-a))));
+  animation: aop-skel-sweep 2s linear infinite;
+}
+
+:is(html.aop-skel-on, html.aop-skel-cards)
+  #root header button:not([role="dialog"] *) {
+  color: transparent !important;
+  border-color: rgba(120, 160, 200, 0.14) !important;
+  pointer-events: none;
+}
+
+:is(html.aop-skel-on, html.aop-skel-cards)
+  #root header button:not([role="dialog"] *) * {
+  visibility: hidden !important;
+}
+
+/* — ۴) خروج: محو شدنلایهٔ اسکلت (۲۴۰ms)؛ reveal (پایین) بعداً همین دکمه را می‌گیرد — */
+html.aop-skel-exit
+  main#aop-main-content
+  .aop-skel-card,
+html.aop-skel-exit
+  #root header button:not([role="dialog"] *) {
+  --aop-skel-a: 0;
+  animation: none;
+  transition: --aop-skel-a 240ms ease-out;
+}
+
+/* لایهٔ در حال محو شدن هم نباید لمس را برباید: در فاز خروج کلاسِ «وضعیت»
+   برداشته می‌شود و pointer-events به auto برمی‌گشت، پس تا ۴۰۰ms پس از هر
+   تعویض صفحه کارتِ اسکلت روی محتوای واقعی hit-test می‌گرفت و کنترل‌های زیرش
+   (مثلاً skill-starter در #/ai) «بدون پاسخ» می‌شدند.
+   عمداً فقط کارت‌ها: دکمه‌های هدر کنترلِ واقعی‌اند و همان لحظهٔ شروع خروج باید
+   کلیک‌پذیر باشند (پیش از این‌که برچسبشان کامل برگردد)، وگرنه هر آزمونی که
+   بعد از «پایان aop-skel-on» کلیک می‌کند دکمهٔ ≡ را «پوشیده» می‌بیند. */
+html.aop-skel-exit
+  main#aop-main-content
+  .aop-skel-card {
+  pointer-events: none;
+}
+
+/* ظاهر شدن نرم محتوا: محتوای کارت‌ها و خودِ دکمه‌های هدر (۳۶۰ms).
+   باید بعد از قانون محو بیاید تا animation دکمه‌ها reveal شود نه sweep متوقف‌شده. */
+html.aop-skel-exit
+  main#aop-main-content
+  .aop-skel-card > *,
+html.aop-skel-exit
+  #root header button:not([role="dialog"] *) {
+  animation: aop-skel-reveal 360ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(html.aop-skel-on, html.aop-skel-cards, html.aop-skel-exit)
+    main#aop-main-content
+    .aop-skel-card,
+  :is(html.aop-skel-on, html.aop-skel-cards, html.aop-skel-exit)
+    #root header button:not([role="dialog"] *) {
+    animation: none;
+    background-position: 50% 0, 0 0;
+  }
+  html.aop-skel-exit
+    main#aop-main-content
+    .aop-skel-card > *,
+  html.aop-skel-exit
+    #root header button:not([role="dialog"] *) {
+    animation: none;
+  }
+}
+
+/* ── رزقدِ قدِ ریشه در فازِ بوت (۲۰۲۶-۱۲-۰۹) ─────────────────────────────
+   فوترِ اعتماد در index.html *بعد از* #root و در markupِ استاتیک است. تا لحظهٔ
+   mount، #root قدی ندارد (اسکلتن هنوز کارتِ واقعی نساخته) و بدنه روی
+   100vh قفل است، پس فوتر داخل ویوپورت و در top:0 نقاشی می‌شود؛ وقتی React
+   محتوا را می‌سازد فوتر به 2008px پرتاب می‌شود. Chromium همین یک حرکت را
+   CLS 0.307 گزارش می‌کند — ۹۷٪ِ بی‌ثباتیِ whole boot (پیمانه:
+   scripts/perf_boot_probe.mjs، پروفایل app، ۳۹۰×۸۴۴، با شبکهٔ تراتل‌شده).
+   رزقدِ یک ویوپورت برای ریشه در همین فاز، جابه‌جایی را حذف می‌کند. */
+/* `:has()` عمداً این را به همان شرطی گره می‌زند که خودِ skeleton-loading.js با
+   `appMounted()` چک می‌کند (نبودِ `.aop-boot` داخل #root): به‌محضِ رفتنِ اسپلش،
+   قاعده از کار می‌افتد و حتی فازِ aop-skel-cards (که بعد از mount روشن می‌شود)
+   را تحت تأثیر قرار نمی‌دهد. دو فرمول‌بندی (این و `html.aop-skel-on #root`) با
+   ptmp/audit/hasrule.mjs مقایسه شدند: هندسهٔ پس از mount در ۳۹۰ و ۱۲۸۰ در هر
+   چهار حالت یکی بود (rootH 2050/1153، footerTop 2050/1153، docH 2310/1316)،
+   پس این انتخاب احتیاطی است نه یک تفاوتِ اندازه‌گیری‌شده. `:has()` همین‌جا در
+   پروژه مجاز است (app.css:78/788/1086). */
+#root:has(#aop-boot) {
+  min-height: 100vh;
+  min-height: 100dvh;
+}

@@ -1,0 +1,169 @@
+/* پنل مدیریت LaLaMoz — روی متغیرهای خود ادمین جنگو می‌نشیند تا صفحه‌های داخلی
+   (تغییر گذرواژه، خروج) هم همین ظاهر را بگیرند. حالت روشن/تاریک/خودکار از همان
+   دکمهٔ استاندارد جنگو (data-theme) می‌آید. فونت همان فونت self-hosted سایت است. */
+@font-face { font-family: "Vazirmatn"; font-weight: 400; font-display: swap; src: url("/assets/fonts/vazirmatn/vazirmatn-arabic-400.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Vazirmatn"; font-weight: 700; font-display: swap; src: url("/assets/fonts/vazirmatn/vazirmatn-arabic-700.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+2010-2011, U+FB50-FDFF, U+FE70-FEFC; }
+@font-face { font-family: "Vazirmatn"; font-weight: 400; font-display: swap; src: url("/assets/fonts/vazirmatn/vazirmatn-latin-400.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-200B, U+2012-206F; }
+@font-face { font-family: "Vazirmatn"; font-weight: 700; font-display: swap; src: url("/assets/fonts/vazirmatn/vazirmatn-latin-700.woff2") format("woff2"); unicode-range: U+0000-00FF, U+2000-200B, U+2012-206F; }
+
+html[data-theme="light"], :root {
+  --font-family-primary: "Vazirmatn", Tahoma, sans-serif;
+  --p-bg: #f3f6f5;
+  --p-surface: #ffffff;
+  --p-line: #d5dedc;
+  --p-ink: #14211f;
+  --p-mute: #50625f;
+  --p-accent: #0f5f5c;
+  --p-on-accent: #ffffff;
+  --p-track: #e1e9e7;
+  --p-ok: #17663a;
+  --p-bad: #a62b24;
+  --p-warn-bg: #fdf1d8;
+  --p-warn-line: #d9ab4a;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --p-bg: #0a0f1b;
+    --p-surface: #111a2b;
+    --p-line: #2b3a54;
+    --p-ink: #e6f1ff;
+    --p-mute: #9db0cc;
+    --p-accent: #9fc6d8;
+    --p-on-accent: #0a0f1b;
+    --p-track: #22304a;
+    --p-ok: #7fd6a2;
+    --p-bad: #ff9a94;
+    --p-warn-bg: #2b2412;
+    --p-warn-line: #8c6c26;
+    color-scheme: dark;
+  }
+}
+html[data-theme="dark"] {
+  --p-bg: #0a0f1b;
+  --p-surface: #111a2b;
+  --p-line: #2b3a54;
+  --p-ink: #e6f1ff;
+  --p-mute: #9db0cc;
+  --p-accent: #9fc6d8;
+  --p-on-accent: #0a0f1b;
+  --p-track: #22304a;
+  --p-ok: #7fd6a2;
+  --p-bad: #ff9a94;
+  --p-warn-bg: #2b2412;
+  --p-warn-line: #8c6c26;
+  color-scheme: dark;
+}
+
+/* رنگ‌های خود جنگو → رنگ‌های پنل (دکمه‌ها، فرم‌ها و آیکون تم صفحه‌های داخلی) */
+:root, html[data-theme] {
+  --font-family-primary: "Vazirmatn", Tahoma, sans-serif;
+  --body-fg: var(--p-ink); --body-bg: var(--p-surface); --body-quiet-color: var(--p-mute);
+  --body-medium-color: var(--p-mute); --body-loud-color: var(--p-ink);
+  --header-bg: var(--p-surface); --header-link-color: var(--p-ink); --header-color: var(--p-ink);
+  --link-fg: var(--p-accent); --link-hover-color: var(--p-ink); --hairline-color: var(--p-line);
+  --border-color: var(--p-mute); --darkened-bg: var(--p-surface); --error-fg: var(--p-bad);
+  --button-fg: var(--p-on-accent); --button-bg: var(--p-accent); --button-hover-bg: var(--p-accent);
+  --default-button-bg: var(--p-accent); --default-button-hover-bg: var(--p-accent);
+}
+
+/* ── پوستهٔ مشترک همهٔ صفحه‌های ادمین ── */
+html, body { background: var(--p-bg); }
+body { color: var(--p-ink); font-size: 1rem; line-height: 1.7; }
+body #container { background: var(--p-bg); }
+body #header { flex-direction: row; background: var(--p-surface); color: var(--p-ink); border-bottom: 1px solid var(--p-line); padding: 8px 24px; gap: 8px 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+body #branding { display: block; }
+body #site-name { margin: 0; font-size: 1.125rem; line-height: 1.5; }
+body #site-name a:link, body #site-name a:visited { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--p-ink); font-weight: 700; }
+#site-name small { color: var(--p-mute); font-size: .875rem; font-weight: 400; }
+body #user-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; font-size: .875rem; font-weight: 400; letter-spacing: 0; text-transform: none; text-align: start; }
+body #user-tools a:link, body #user-tools a:visited, body #user-tools button, body #logout-form button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--p-ink); font-size: .875rem; text-decoration: none; cursor: pointer; }
+body #user-tools a:hover, body #user-tools button:hover { background: var(--p-track); color: var(--p-ink); }
+body #content { max-width: 1080px; width: 100%; box-sizing: border-box; margin: 0 auto; padding: 24px; }
+body .breadcrumbs { max-width: 1080px; box-sizing: border-box; margin: 0 auto; background: none; color: var(--p-mute); padding: 12px 24px; font-size: .875rem; }
+body .breadcrumbs a { color: var(--p-accent); }
+body :focus-visible { outline: 2px solid var(--p-accent); outline-offset: 2px; }
+body #footer:empty { display: none; }
+
+.skip-to-content-link { min-height: 44px; box-sizing: border-box; }
+
+/* فرم‌های خود جنگو (تغییر گذرواژه) */
+body .form-row label, body .form-row .help, body .form-row .help ul li, body .form-row .errorlist { font-size: .875rem; }
+body .form-row input[type="password"] { width: 100%; max-width: 360px; min-height: 44px; box-sizing: border-box; padding: 0 12px; border-radius: 8px; font-size: 1rem; }
+body .submit-row input[type="submit"] { min-height: 44px; height: auto; padding: 0 20px; border-radius: 10px; font-size: .9375rem; font-weight: 700; }
+
+/* ── داشبورد ── */
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; float: none; width: auto; }
+.panel h1, .panel h2, .panel h3, .panel p, .panel dl, .panel dt, .panel dd, .panel ul { margin: 0; padding: 0; }
+.panel h1 { color: var(--p-ink); font-size: 1.625rem; font-weight: 700; line-height: 1.5; }
+.panel h2 { background: none; color: var(--p-ink); font-size: 1.0625rem; font-weight: 700; line-height: 1.6; }
+.panel h3 { color: var(--p-ink); font-size: .9375rem; font-weight: 700; margin-top: 20px; }
+.panel p { font-size: .9375rem; line-height: 1.8; }
+.panel dt, .panel dd { font-size: .9375rem; line-height: 1.7; font-weight: 400; color: inherit; }
+.panel p.panel-muted, .panel dd.panel-note { color: var(--p-mute); font-size: .875rem; }
+.panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.panel a.panel-button, .panel button.panel-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box; padding: 0 20px; border: 1px solid var(--p-line); border-radius: 10px; background: var(--p-surface); color: var(--p-ink); font: 700 .9375rem/1 var(--font-family-primary); text-decoration: none; cursor: pointer; }
+.panel a.panel-button:hover { border-color: var(--p-accent); }
+.panel button.panel-button.is-primary { width: 100%; border-color: var(--p-accent); background: var(--p-accent); color: var(--p-on-accent); }
+.panel button.panel-button.is-primary:hover { filter: brightness(1.12); }
+
+.panel-alerts { padding: 16px 20px; border: 1px solid var(--p-warn-line); border-radius: 14px; background: var(--p-warn-bg); }
+.panel-alerts li { font-size: .9375rem; line-height: 1.8; list-style: none; }
+
+/* خطوط بین خانه‌ها از پس‌زمینهٔ dl می‌آید؛ در هر چیدمان ۴/۲ ستونه درست می‌ماند. */
+.panel .panel-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: clip; border: 1px solid var(--p-line); border-radius: 14px; background: var(--p-line); }
+.panel-stats > div { padding: 20px; background: var(--p-surface); }
+.panel-stats dt { color: var(--p-mute); font-size: .875rem; }
+.panel-stats dd:not(.panel-note) { font-size: 2rem; font-weight: 700; line-height: 1.5; }
+
+.panel-card { min-width: 0; padding: 20px; border: 1px solid var(--p-line); border-radius: 14px; background: var(--p-surface); }
+.panel-chart { display: flex; align-items: flex-end; gap: 4px; height: 160px; margin-top: 16px; border-bottom: 1px solid var(--p-line); }
+.panel-chart span { display: flex; flex: 1 1 0; align-items: flex-end; height: 100%; min-width: 0; }
+.panel-chart i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--p-accent); }
+.panel-chart span:hover { background: var(--p-track); }
+.panel-axis { display: flex; justify-content: space-between; margin-top: 8px; color: var(--p-mute); font-size: .8125rem; }
+.panel-details { margin-top: 8px; }
+.panel-details summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--p-accent); font-size: .9375rem; cursor: pointer; }
+.panel-details summary::before { content: "+"; display: inline-block; width: 1em; margin-inline-end: 6px; }
+.panel-details[open] summary::before { content: "−"; }
+.panel-details table { width: 100%; max-width: 360px; background: none; border-collapse: collapse; }
+.panel-details th, .panel-details td { padding: 8px 0; border: 0; border-bottom: 1px solid var(--p-line); background: none; color: var(--p-ink); font-size: .875rem; font-weight: 400; text-align: start; }
+.panel-details tr { background: none; }
+
+.panel-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 24px; }
+.panel .panel-rows { margin-top: 8px; }
+.panel-rows > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--p-line); }
+.panel-rows > div:last-child { border-bottom: 0; }
+.panel-rows dt { color: var(--p-mute); }
+.panel-rows dd { font-weight: 700; text-align: end; overflow-wrap: anywhere; }
+.panel dd.is-ok { color: var(--p-ok); }
+.panel dd.is-bad { color: var(--p-bad); }
+.panel-quota { margin-top: 12px; }
+.panel-quota p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; font-size: .875rem; }
+.panel-meter { height: 8px; margin-top: 6px; border-radius: 4px; background: var(--p-track); }
+.panel-meter i { display: block; height: 100%; border-radius: 4px; background: var(--p-accent); }
+.panel-quota.is-high .panel-meter i { background: var(--p-bad); }
+
+/* ── ورود ── */
+.panel.panel-login { width: 100%; max-width: 400px; box-sizing: border-box; margin: 8vh auto 0; padding: 28px; border: 1px solid var(--p-line); border-radius: 16px; background: var(--p-surface); gap: 16px; }
+.panel-login h1 { font-size: 1.25rem; }
+.panel-login form { display: grid; gap: 8px; }
+.panel-login label { width: auto; padding: 0; color: var(--p-ink); font-size: .9375rem; font-weight: 400; }
+.panel-login input[type="password"] { width: 100%; min-height: 48px; box-sizing: border-box; margin: 0 0 8px; padding: 0 14px; border: 1px solid var(--p-mute); border-radius: 10px; background: var(--p-bg); color: var(--p-ink); font-size: 1rem; }
+.panel-login p.errornote { padding: 10px 14px; border: 1px solid var(--p-bad); border-radius: 10px; background: none; color: var(--p-bad); font-size: .9375rem; font-weight: 400; }
+.panel-login .errorlist { margin: 0; padding: 0; color: var(--p-bad); }
+
+@media (max-width: 860px) {
+  .panel .panel-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .panel-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  body #header { flex-direction: row; padding: 8px 16px; }
+  body #content { padding: 16px; }
+  .panel { gap: 16px; }
+  .panel-columns { gap: 16px; }
+  .panel-stats > div { padding: 14px; }
+  .panel-stats dd:not(.panel-note) { font-size: 1.625rem; }
+  .panel-chart { gap: 2px; height: 128px; }
+  body #user-tools a:link, body #user-tools a:visited, body #user-tools button, body #logout-form button { padding: 0 8px; }
+}

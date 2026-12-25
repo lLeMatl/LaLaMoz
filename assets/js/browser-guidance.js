@@ -28,7 +28,7 @@
   const copy=document.createElement('button');copy.type='button';copy.textContent='کپی پیوند';
   const status=document.createElement('p');status.setAttribute('role','status');
   copy.onclick=async()=>{
-    try{await navigator.clipboard.writeText(url.href);status.textContent='پیوند کپی شد؛ آن را در مرورگر باز کن.';}
+    try{await navigator.clipboard.writeText(url.href);status.textContent='پیوند کپی شد؛ در مرورگر بازش کن.';}
     catch{field.hidden=false;field.focus();field.select();status.textContent='پیوند را انتخاب و کپی کن.';}
   };
   const field=document.createElement('input');field.type='url';field.readOnly=true;field.value=url.href;field.hidden=true;field.setAttribute('aria-label','پیوند سایت برای کپی');

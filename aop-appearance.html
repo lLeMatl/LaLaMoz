@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="system">
+<head>
+<meta charset="UTF-8" />
+<!-- Security policy — same canonical policy as index.html / aop-entry.html.
+     Regenerate the inline-script hashes with: python3 scripts/audit_security.py --write-csp -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' 'sha256-mod9KzSds+O4t+XGtn68du8p7TKBNttOhMLsqMa7hMQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://trustseal.enamad.ir; font-src 'self'; media-src 'self' blob:; connect-src 'self'; manifest-src 'self' blob:; worker-src 'self' blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<script src="./assets/js/security-guard.js?v=3"></script>
+<meta name="theme-color" content="#0B0D10" />
+<title>ظاهر سیستم — LaLaMoz</title>
+<meta name="description" content="پالت رنگی LaLaMoz را انتخاب یا بساز؛ بعد وارد برنامه شو." />
+<link rel="icon" href="./assets/images/icon-192.png?v=17" />
+<link rel="stylesheet" href="./assets/css/app.css?v=102" />
+<link rel="stylesheet" href="./assets/css/system-shadow.css?v=3" />
+<link rel="stylesheet" href="./assets/css/appearance.css?v=14" />
+<link rel="stylesheet" href="./assets/css/fonts.css?v=17" />
+<style>
+/* ── this page is its own shell: the app chrome does not exist yet ───────── */
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  min-height:100dvh;
+  font-family:var(--font-persian, "Vazirmatn", system-ui, sans-serif);
+  background:var(--t-s0);
+  color:var(--t-ink);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  padding:clamp(16px,3vw,40px) clamp(12px,3vw,32px) 28px;
+  gap:clamp(14px,2vw,22px);
+  overflow-x:hidden;
+}
+/* the same console grid the app draws, kept faint so the palette is the star */
+.apg-grid{
+  position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:
+    radial-gradient(120% 60% at 80% -10%, var(--t-glow) 0%, transparent 60%),
+    radial-gradient(90% 50% at 0% 0%, var(--t-glow) 0%, transparent 55%),
+    linear-gradient(var(--t-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--t-grid) 1px, transparent 1px);
+  background-size:auto, auto, 44px 44px, 44px 44px;
+  opacity:.9;
+  transition:background-image .35s ease;
+}
+.apg{width:100%;max-width:880px;display:flex;flex-direction:column;gap:14px}
+.apg-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.apg-brand{display:flex;align-items:center;gap:9px;min-width:0}
+.apg-brand img{width:30px;height:30px;border-radius:8px;display:block}
+.apg-brand b{font-size:14px;letter-spacing:.01em}
+.apg-brand small{display:block;font-size:11.5px;color:var(--t-mute)}
+.apg-step{
+  font-family:var(--font-tech,"Chakra Petch",monospace);
+  font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--accent);direction:ltr;text-align:end;line-height:1.4;
+}
+.apg-step em{display:block;font-style:normal;color:var(--t-mute);letter-spacing:.02em;direction:rtl}
+
+.apg-card{
+  border:1px solid var(--t-line);
+  border-radius:16px;
+  background:linear-gradient(180deg, var(--t-grad-from), var(--t-grad-to, var(--t-s2)));
+  padding:clamp(14px,2.4vw,22px);
+  position:relative;
+  overflow:hidden;
+}
+.apg-card::before{
+  content:"";position:absolute;inset-inline:0;inset-block-start:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.75;
+}
+.apg-title{margin:0 0 4px;font-size:clamp(17px,2.6vw,21px);font-weight:800;line-height:1.5}
+.apg-sub{margin:0 0 14px;font-size:12.5px;line-height:2;color:var(--t-mute);max-width:58ch}
+
+/* Match the Settings picker while keeping the quick preset choices first;
+   the more detailed custom editor follows below. */
+.apg-shell .aop-appearance > div{display:flex;flex-direction:column;gap:12px}
+.apg-shell .aop-appearance-titles{order:0}
+.apg-shell .aop-appearance-grid{order:1}
+.apg-shell #aopCustomTheme{order:2}
+.apg-shell .aop-appearance{padding:0}
+.apg-shell .aop-appearance-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.apg-shell .aop-appearance-head{padding:0 0 10px}
+.apg-shell .aop-appearance-eyebrow,.apg-shell .aop-custom-eyebrow,.apg-shell .aop-custom-badge{display:none}
+.apg-custom-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:38px;padding:8px 13px;border:1px solid var(--t-line2);border-radius:10px;
+  background:var(--t-s2);color:var(--t-ink);font:inherit;font-size:12.5px;font-weight:750;
+  cursor:pointer;transition:border-color .16s ease,background-color .16s ease,transform .16s ease;
+}
+.apg-custom-toggle:hover{border-color:var(--accent);background:var(--t-s3)}
+.apg-custom-toggle:active{transform:translateY(1px)}
+.apg-custom-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.apg-custom-toggle::before{content:"＋";color:var(--accent);font-size:16px;line-height:1}
+.apg-custom-toggle[aria-expanded="true"]::before{content:"−"}
+.apg-custom-shell[hidden]{display:none!important}
+@media(max-width:760px){.apg-shell .aop-appearance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.apg-shell .aop-appearance-grid{grid-template-columns:1fr}}
+.apg-shell .aop-appearance-title{font-size:13.5px}
+.apg-shell .aop-appearance-desc{margin:6px 0 10px}
+
+.apg-foot{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding-top:2px;
+}
+.apg-go{
+  font:inherit;font-size:13.5px;font-weight:800;
+  display:inline-flex;align-items:center;gap:8px;
+  padding:11px 20px;border-radius:10px;cursor:pointer;
+  color:var(--primary-ink,var(--t-on-accent));
+  background:var(--accent);border:1px solid var(--accent);
+  transition:filter .16s ease, transform .16s ease, box-shadow .16s ease;
+  box-shadow:0 6px 18px -10px var(--accent);
+}
+.apg-go:hover{filter:brightness(1.08)}
+.apg-go:active{transform:translateY(1px)}
+.apg-go:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.apg-go svg{width:16px;height:16px}
+.apg-skip{
+  font:inherit;font-size:12.5px;color:var(--t-mute);background:transparent;
+  border:0;cursor:pointer;padding:8px 4px;text-decoration:underline;
+  text-underline-offset:3px;
+}
+.apg-skip:hover{color:var(--t-ink)}
+.apg-skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.apg-hint{font-size:11.5px;color:var(--t-faint);line-height:1.9;margin:0}
+
+/* ── the transition into the dashboard ──────────────────────────────────── */
+.apg-veil{
+  position:fixed;inset:0;z-index:80;
+  display:grid;place-items:center;
+  background:var(--t-s0);
+  opacity:0;visibility:hidden;
+  transition:opacity .5s ease, visibility .5s;
+}
+.apg-veil.is-on{opacity:1;visibility:visible}
+.apg-veil.is-out{opacity:0}
+.apg-veil-inner{display:flex;flex-direction:column;align-items:center;gap:14px}
+.apg-veil-ring{
+  width:62px;height:62px;border-radius:50%;
+  border:2px solid var(--t-line);
+  border-top-color:var(--accent);
+  animation:apg-spin .9s linear infinite;
+}
+.apg-veil-word{
+  font-family:var(--font-tech,"Chakra Petch",monospace);
+  font-size:12px;letter-spacing:.3em;text-transform:uppercase;
+  color:var(--accent);direction:ltr;
+  display:flex;gap:2px;
+}
+.apg-veil-word span{opacity:0;transform:translateY(6px);animation:apg-letter .5s ease forwards}
+@keyframes apg-spin{to{transform:rotate(360deg)}}
+@keyframes apg-letter{to{opacity:1;transform:none}}
+/* the whole page lifts and fades when the palette is confirmed */
+body.is-leaving .apg,
+body.is-leaving .apg-head{animation:apg-lift .62s cubic-bezier(.3,.8,.3,1) forwards}
+body.is-leaving .apg-card{animation-delay:.05s}
+@keyframes apg-lift{
+  0%{opacity:1;transform:none;filter:none}
+  100%{opacity:0;transform:translateY(-14px) scale(.985);filter:blur(6px)}
+}
+
+@media (max-width:520px){
+  body{padding:14px 12px 22px}
+  .apg-foot{flex-direction:column;align-items:stretch}
+  .apg-go{width:100%;justify-content:center}
+  .apg-skip{text-align:center}
+}
+@media (prefers-reduced-motion:reduce){
+  .apg-veil-ring{animation:none}
+  .apg-veil-word span{animation:none;opacity:1;transform:none}
+  body.is-leaving .apg,body.is-leaving .apg-head{animation:none;opacity:0;transition:opacity .2s}
+}
+</style>
+</head>
+<body data-aop-shell="appearance">
+<div class="apg-grid" aria-hidden="true"></div>
+
+<!-- painted immediately, before the builder mounts, so there is no flash of
+     the wrong palette while appearance.js/custom mount in <head> -->
+<script src="./assets/js/appearance.js?v=12"></script>
+<script src="./assets/js/appearance-custom.js?v=4" defer></script>
+<script src="./assets/js/backend-sync.js?v=11" defer></script>
+
+<main class="apg" id="apgMain">
+  <header class="apg-head">
+    <div class="apg-brand">
+      <img src="./assets/images/icon-192.png?v=17" alt="" width="30" height="30" />
+      <span><b>LaLaMoz</b><small>ظاهر سیستم</small></span>
+    </div>
+  </header>
+
+  <section class="apg-card" aria-labelledby="apgTitle">
+    <h1 class="apg-title" id="apgTitle">ظاهر سیستم را انتخاب کن</h1>
+    <p class="apg-sub">یه تم انتخاب کن یا از «تم من» رنگ دلخواهت رو بساز.</p>
+    <div class="apg-shell" id="apgShell"></div>
+    <div class="apg-foot">
+      <button class="apg-go" id="apgGo" type="button">
+        <span>تایید و ورود به برنامه</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+      </button>
+      <button class="apg-skip" id="apgSkip" type="button">رد کردن و ورود با تم فعلی</button>
+    </div>
+    <p class="apg-hint">انتخابت روی همین دستگاه ذخیره می‌شود و بعد از هر ورود هم همان‌جا می‌ماند.</p>
+  </section>
+</main>
+
+<div class="apg-veil" id="apgVeil" role="status" aria-live="polite" aria-label="ورود به برنامه">
+  <div class="apg-veil-inner">
+    <span class="apg-veil-ring" aria-hidden="true"></span>
+    <span class="apg-veil-word" aria-hidden="true">
+      <span style="animation-delay:.02s">E</span><span style="animation-delay:.09s">N</span><span style="animation-delay:.16s">T</span><span style="animation-delay:.23s">E</span><span style="animation-delay:.3s">R</span><span style="animation-delay:.37s">I</span><span style="animation-delay:.44s">N</span><span style="animation-delay:.51s">G</span>
+    </span>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var ONBOARD_KEY = "aop.appearance.onboarded.v1";
+  var DONE_KEY = "aop.onboarding.appearanceDone.v1";
+  var TARGET = "./index.html";
+  var LEAVING = false;
+  /* Which control does the confirmation apply? The builder keeps a draft even
+     when the user only looked at a preset, so blindly committing it would throw
+     away a preset the user just picked. Track the last real choice instead. */
+  var lastChoice = "";
+
+  function readDone() {
+    try {
+      return localStorage.getItem(ONBOARD_KEY) === "1" || localStorage.getItem(DONE_KEY) === "1";
+    } catch (e) { return false; }
+  }
+  function markDone() {
+    try { localStorage.setItem(ONBOARD_KEY, "1"); localStorage.setItem(DONE_KEY, "1"); } catch (e) {}
+  }
+  function hasOnboarding() {
+    try {
+      var s = JSON.parse(localStorage.getItem("aop.state.v1") || "null");
+      return !!(s && ((s.settings && s.settings.onboarded) || (s.profile && s.profile.name)));
+    } catch (e) { return false; }
+  }
+  function goHome(mark, confirm) {
+    if (LEAVING) return;
+    LEAVING = true;
+    if (mark) markDone();
+    /* commit whatever the builder is previewing, so the dashboard opens with
+       exactly the colours that were on screen when the button was pressed —
+       but only when the builder was the last thing the user touched */
+    if (confirm && lastChoice === "custom") {
+      try {
+        if (window.AopAppearanceCustom && typeof window.AopAppearanceCustom.confirm === "function") {
+          window.AopAppearanceCustom.confirm();
+        }
+      } catch (e) {}
+    }
+    /* the dashboard reads this stamp and plays the hand-off animation */
+    try { sessionStorage.setItem("aop.gate.enter.v1", String(Date.now())); } catch (e) {}
+    var veil = document.getElementById("apgVeil");
+    document.body.classList.add("is-leaving");
+    veil.classList.add("is-on");
+    /* let the lift + veil finish before the dashboard starts loading, so the
+       dashboard's own entrance animation picks up where this one ends */
+    setTimeout(function () {
+      try { location.replace(TARGET + "?fromAppearance=1"); } catch (e) { location.replace(TARGET); }
+    }, 420);
+  }
+
+  /* the builder expects to be injected under the preset grid; give it a host
+     that mimics the Settings card, then let appearance-custom.js fill it */
+  function mountBuilder() {
+    var host = document.getElementById("apgShell");
+    if (!host || host.querySelector("#aopAppearanceSection")) return true;
+    if (!window.AopAppearance || typeof window.AopAppearance.refresh !== "function") return false;
+    /* appearance-custom.js anchors on '#aopAppearanceSection .aop-appearance-grid';
+       build the two wrappers it looks for, then ask for a refresh */
+    if (!host.querySelector("#aopAppearanceSection")) {
+      var sec = document.createElement("section");
+      sec.className = "aop-appearance";
+      sec.id = "aopAppearanceSection";
+      sec.setAttribute("aria-labelledby", "apgThemeTitle");
+      var titles = document.createElement("div");
+      titles.className = "aop-appearance-titles";
+      var eb = document.createElement("span");
+      eb.className = "aop-appearance-eyebrow";
+      eb.textContent = "APPEARANCE";
+      var h2 = document.createElement("h2");
+      h2.className = "aop-appearance-title";
+      h2.id = "apgThemeTitle";
+      h2.textContent = "تم رنگی برنامه";
+      titles.appendChild(eb);
+      titles.appendChild(h2);
+      var grid = document.createElement("div");
+      grid.className = "aop-appearance-grid";
+      grid.setAttribute("role", "group");
+      grid.setAttribute("aria-label", "نمونهٔ تم‌های رنگی");
+      var body = document.createElement("div");
+      body.appendChild(titles);
+      body.appendChild(grid);
+      sec.appendChild(body);
+      host.appendChild(sec);
+    }
+    /* appearance.js builds the preset cards inside the supplied shell */
+    if (typeof window.AopAppearance.mount === "function") {
+      try { window.AopAppearance.mount(host); } catch (e) {}
+    }
+    /* appearance-custom.js injects itself on DOM mutations — nudge it with a
+       no-op mutation in case it mounted before our host existed */
+    try { host.appendChild(document.createComment("theme-host")); } catch (e) {}
+    return !!host.querySelector(".aop-appearance-card");
+  }
+
+  var tries = 0;
+  var builderWatched = false;
+  var customDisclosureReady = false;
+  function configureCustomDisclosure() {
+    var panel = document.getElementById("aopCustomTheme");
+    var head = panel && panel.querySelector(".aop-custom-head");
+    var shell = panel && panel.querySelector(".aop-custom-shell");
+    if (!panel || !head || !shell) return false;
+    if (panel.querySelector(".apg-custom-toggle")) return true;
+    shell.id = "apgCustomEditor";
+    shell.classList.add("apg-custom-shell");
+    shell.hidden = true;
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "apg-custom-toggle";
+    toggle.textContent = "ساخت تم دلخواه";
+    toggle.setAttribute("aria-controls", shell.id);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.addEventListener("click", function () {
+      var open = shell.hidden;
+      shell.hidden = !open;
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      toggle.textContent = open ? "بستن ویرایشگر" : "ساخت تم دلخواه";
+    });
+    panel.insertBefore(toggle, shell);
+    return true;
+  }
+  function boot() {
+    tries++;
+    var ok = mountBuilder();
+    var hasCustom = !!document.getElementById("aopCustomTheme");
+    if (hasCustom && !customDisclosureReady) customDisclosureReady = configureCustomDisclosure();
+    if (hasCustom && !builderWatched) builderWatched = watchBuilder();
+    if ((!ok || !hasCustom) && tries < 120) { setTimeout(boot, 60); return; }
+    if (!ok) {
+      /* the presets could not be built: never trap the user on this page */
+      document.getElementById("apgShell").innerHTML =
+        '<p class="apg-hint">نمونه‌ها بارگذاری نشدند؛ با تم فعلی وارد می‌شوی و بعداً از تنظیمات عوضش می‌کنی.</p>';
+    }
+  }
+
+  document.addEventListener("aop:theme", function (e) {
+    /* appearance.js announces preset clicks (and the reset) here */
+    lastChoice = (e && e.detail && e.detail.theme && e.detail.theme !== "system" &&
+      e.detail.theme !== "custom") ? "preset" : "";
+  }, true);
+  function watchBuilder() {
+    var panel = document.getElementById("aopCustomTheme");
+    if (!panel) return false;
+    ["input", "click", "change"].forEach(function (ev) {
+      panel.addEventListener(ev, function (e) {
+        var t = e.target;
+        if (!t || !t.closest) return;
+        /* the apply button and the starter chips own a palette; typing a hex,
+           dragging a swatch or clicking a starter all mean «the builder» */
+        if (t.closest(".aop-custom-apply") || t.closest(".aop-custom-start") ||
+            t.closest(".aop-custom-row") || t.closest(".aop-custom-chip") ||
+            t.closest(".aop-custom-hex")) {
+          lastChoice = "custom";
+        }
+      }, true);
+    });
+    return true;
+  }
+  document.getElementById("apgGo").addEventListener("click", function () { goHome(true, true); });
+  /* «رد کردن» keeps whatever is already saved (a preview that was never
+     confirmed is discarded with the page) */
+  document.getElementById("apgSkip").addEventListener("click", function () { goHome(true, false); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) goHome(true);
+  });
+
+  /* a direct visit (bookmark) is fine; after the choice it just continues */
+  document.addEventListener("DOMContentLoaded", function () {
+    /* کاربران قدیمی پیش از اضافه شدن دروازهٔ ظاهر ممکن است پیش از اجرای
+       account-sync از index.html به این صفحه بیایند؛ دورهٔ آنبوردینگ را اینجا
+       هم چک می‌کنیم تا یک بار از آنبوردینگ شروع کنند (برای کاربری که همین الان
+       در همین نشست از آنبوردینگ آمده درخواست اضافه فرستاده نمی‌شود). */
+    var skipEntry = false;
+    try { skipEntry = /(?:[?&]|^)(?:skip-entry|skip_entry)(?:=1?)?(?:&|$)/.test(location.search) || location.search.indexOf("skip-entry") >= 0; } catch (e) {}
+    if (!skipEntry && (typeof navigator === "undefined" || navigator.onLine !== false) &&
+        hasOnboarding() && window.fetch && window.AOPSync &&
+        typeof window.AOPSync.ensureOnboardingEpoch === "function") {
+      var doneEpoch = "", verifiedEpoch = "";
+      try { doneEpoch = localStorage.getItem("aop.onboarding.epoch.v1") || ""; } catch (e) {}
+      try { verifiedEpoch = sessionStorage.getItem("aop.onboarding.epochVerified.v1") || ""; } catch (e) {}
+      if (doneEpoch !== "pending-local" && !(doneEpoch && verifiedEpoch === doneEpoch)) {
+        var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        var timer = ctrl ? window.setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 4000) : 0;
+        window.fetch("/api/v1/health/", {
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+          signal: ctrl ? ctrl.signal : undefined
+        })
+          .then(function (r) {
+            if (!r || !r.ok) return null;
+            var ct = r.headers && typeof r.headers.get === "function" ? (r.headers.get("content-type") || "") : "";
+            return /json/i.test(ct) ? r.json() : null;
+          })
+          .then(function (h) {
+            if (h && h.status === "ok" && h.onboarding_epoch) {
+              window.AOPSync.ensureOnboardingEpoch(h.onboarding_epoch);
+            }
+          })
+          .catch(function () {})
+          .finally(function () { if (timer) window.clearTimeout(timer); });
+      }
+    }
+    if (readDone()) {
+      /* already confirmed once: this page is only reachable on purpose, so
+         show it normally (it doubles as the "change theme" screen) */
+      document.getElementById("apgGo").querySelector("span").textContent = "ورود به برنامه";
+      document.getElementById("apgSkip").textContent = "بازگشت به برنامه";
+    }
+    boot();
+    /* expose for tests / debugging */
+    window.AopAppearanceGate = {
+      done: readDone, markDone: markDone, go: goHome, hasOnboarding: hasOnboarding,
+      host: function () { return document.getElementById("apgShell"); }
+    };
+  });
+})();
+</script>
+</body>
+</html>

@@ -108,14 +108,16 @@ async function measure(width) {
       const lbl = voice.querySelector('.aop-voice-header-label');
       out.labels.push({ name: 'voice-label', w: lbl ? lbl.getBoundingClientRect().width : 0 });
       // متن نباید از باکس دکمه بیرون بزند (شامل padding)
-      if (lbl) {
+      // برچسبِ display:none (مثلاً در ≤360px برای جا برای برند) rect صفر دارد؛
+      // فقط برچسب نمایان را اندازه می‌گیریم تا false positive ندهد.
+      if (lbl && lbl.getBoundingClientRect().width > 0) {
         const vr = voice.getBoundingClientRect(), lr = lbl.getBoundingClientRect();
         out.voiceOverflow = Math.max(0, vr.left - lr.left, lr.right - vr.right);
       }
     }
     if (ai) {
       const lbl = ai.querySelector('.aop-ai-header-label');
-      if (lbl) {
+      if (lbl && lbl.getBoundingClientRect().width > 0) {
         const ar = ai.getBoundingClientRect(), lr = lbl.getBoundingClientRect();
         out.aiOverflow = Math.max(0, ar.left - lr.left, lr.right - ar.right);
       }

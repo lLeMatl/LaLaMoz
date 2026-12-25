@@ -24,6 +24,8 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.appstate",
     "apps.aiproxy",
+    "apps.commitments",
+    "apps.arman",
 ]
 
 MIDDLEWARE = [
@@ -87,13 +89,22 @@ MEDIA_ROOT = env("DJANGO_MEDIA_ROOT", default=str(BASE_DIR / "media"))
 
 # ── نشست و CSRF (احراز هویت Session-based،同源) ──
 SESSION_ENGINE = "django.contrib.sessions.backends.db"
-SESSION_COOKIE_AGE = 60 * 60 * 24 * 14          # ۱۴ روز
+# ثبت‌نام عمومی: true = باز. اگر روی VPS آن را 0 کنید، صفحهٔ ورود تب «ساخت حساب» را
+# پنهان می‌کند و endpoint ثبت‌نام هم 403 می‌دهد (مثلاً اپ شخصی/تک‌کاربره).
+ALLOW_SIGNUP = env.bool("ALLOW_SIGNUP", default=True)
+# برچسب اختیاری برای آغاز دوبارهٔ یک‌بارهٔ آنبوردینگ بدون پاک‌کردن دیتابیس.
+# در حالت عادی خالی است و هر ریست کامل دیتابیس خودش epoch تازه در SiteState می‌سازد.
+ONBOARDING_EPOCH = env("AOP_ONBOARDING_EPOCH", default="").strip()
+# ۱۴ روز پیش‌فرض. برای «نشست ابدی» در /opt/aop/shared/.env مقدار
+# SESSION_COOKIE_AGE=315360000 بگذارید (۱۰ سال) — از env خوانده می‌شود تا بدون تغییر کد
+# و فقط با ری‌استارت سرویس اعمال شود.
+SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", default=60 * 60 * 24 * 14)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_SAVE_EVERY_REQUEST = True               # انقضای لغزان
 CSRF_COOKIE_HTTPONLY = False                    # کلاینت JS باید توکن را بخواند
 CSRF_COOKIE_SAMESITE = "Lax"
-CSRF_COOKIE_AGE = 60 * 60 * 24 * 14
+CSRF_COOKIE_AGE = env.int("CSRF_COOKIE_AGE", default=SESSION_COOKIE_AGE)
 SESSION_COOKIE_SECURE = False                   # در prod روشن می‌شود
 CSRF_COOKIE_SECURE = False
 CSRF_TRUSTED_ORIGINS: list[str] = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
@@ -111,25 +122,45 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
         "rest_framework.throttling.ScopedRateThrottle",
     ],
+    # سقف ورود/ثبت‌نام به‌ازای «IP + حساب» است (apps.accounts.views._SubjectThrottle)؛
+    # سقف‌های `*_ip` فقط دیوارِ سوءاستفاده برای هر IP مشترک‌اند و عمداً باز هستند،
+    # وگرنه یک خروجیِ VPN/NAT ده‌ها کاربر را از ورود محروم می‌کرد.
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "60/min",
+        "anon": "300/min",
         "user": "240/min",
         "login": "10/min",
+        "login_ip": "240/min",
         "register": "6/hour",
+        "register_ip": "120/hour",
         "password_reset": "5/hour",
+        "password_reset_ip": "60/hour",
         "state_write": "90/min",
         "ai": "30/min",
+        "arman": "30/min",
+        "arman_audio": "8/min",
+        "arman_speech": "30/min",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
     "EXCEPTION_HANDLER": "apps.core.exceptions.fa_exception_handler",
     "UNAUTHENTICATED_USER": "django.contrib.auth.models.AnonymousUser",
+    # nginx تنها پروکسیِ جلوی Gunicorn است و `X-Forwarded-For` را با
+    # `$proxy_add_x_forwarded_for` می‌سازد؛ یعنی آخرین عضو زنجیره همیشه IP واقعیِ
+    # دیده‌شده توسط nginx است. بدون این عدد DRF کل رشتهٔ XFF را (که کلاینت هم
+    # می‌تواند در آن بنویسد) به‌عنوان شناسه برمی‌داشت و محدودیت نرخ با یک هدرِ
+    # ساختگی قابل دور زدن بود.
+    "NUM_PROXIES": 1,
 }
 
 CACHES = {
-    # بدون Redis: کش حافظهٔ محلی هر worker برای throttle. برای استقرار چندنودی
-    # در آینده می‌توان Redis اضافه کرد (فعلاً نیاز واقعی نیست).
-    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    # کش مشترک دیتابیسی بین تمام workerهای Gunicorn؛ LocMem باعث می‌شد هر worker
+    # شمارندهٔ throttle جداگانه داشته باشد و سقف درخواست عملاً قابل دور زدن شود.
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+        "TIMEOUT": 300,
+        "OPTIONS": {"MAX_ENTRIES": 100000},
+    }
 }
 
 # ── ایمیل (بازیابی رمز) ──
@@ -142,11 +173,128 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="noreply@example.com")
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 2            # ۲ ساعت
 
 # ── پروکسی هوش مصنوعی (کلید فقط سمت سرور) ──
-AI_PROXY_ENABLED = env.bool("AI_PROXY_ENABLED", default=False)
+# پیش‌فرض روشن: با وجود کلیدها در سکرت‌های گیت‌هاب، اتصال بدون هیچ var دستی
+# انجام می‌شود. نبودِ کلید یعنی health.ai_proxy=false و فرانت حالت direct می‌ماند.
+AI_PROXY_ENABLED = env.bool("AI_PROXY_ENABLED", default=True)
+# ارائه‌دهندهٔ OpenAI-compatible اصلی؛ کلید فقط سمت سرور و از GitHub Secret می‌آید.
+# اگر پاسخ ندهد، مسیر قدیمی Coarena با AI_UPSTREAM_* به‌عنوان پشتیبان امتحان می‌شود.
+AI_API_KEY = env("AI_API_KEY", default="")
+# جست‌وجوی وب آرمان: با کلید Tavily نتایج بهتر؛ بدون کلید از DuckDuckGo/ویکی‌پدیا.
+TAVILY_API_KEY = env("TAVILY_API_KEY", default="")
+AI_BASE_URL = env("AI_BASE_URL", default="https://ahura.site/v1").rstrip("/")
+AI_MODEL = env("AI_MODEL", default="puta").strip()
+AI_AUTH_SCHEME = env("AI_AUTH_SCHEME", default="bearer").strip() or "bearer"
 AI_UPSTREAM_BASE = env("AI_UPSTREAM_BASE", default="https://coarena.ai/api/v1")
 AI_UPSTREAM_KEY = env("AI_UPSTREAM_KEY", default="")
-AI_PROXY_TIMEOUT = env.float("AI_PROXY_TIMEOUT", default=120.0)
+# ── استخر کلیدها: چند کلید که «از هم حمایت می‌کنند» ──
+# AI_UPSTREAM_KEYS = "key1,key2,key3" (اولویت) — یا AI_UPSTREAM_KEYS_FILE که هر خط یک کلید
+# دارد (برای ۹ کلید خواناتر است). کلید تکِ AI_UPSTREAM_KEY هم اگر باشد اضافه می‌شود.
+def _load_keys() -> list[str]:
+    found: list[str] = []
+    raw = env("AI_UPSTREAM_KEYS", default="")
+    if raw:
+        found += [k.strip() for k in raw.replace("\n", ",").split(",") if k.strip()]
+    path = env("AI_UPSTREAM_KEYS_FILE", default="")
+    if path:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                found += [ln.strip() for ln in fh if ln.strip() and not ln.startswith("#")]
+        except OSError:
+            pass
+    single = env("AI_UPSTREAM_KEY", default="")
+    # جای‌نگهدارهای نمونه/env نباید کلید واقعی حساب شوند
+    if single and not single.startswith("__"):
+        found.append(single.strip())
+    # بدون تکرار، با حفظ ترتیب
+    return list(dict.fromkeys(k for k in found if len(k) >= 8))
+
+
+AI_UPSTREAM_KEYS = _load_keys()
+# مدل ترجیحی و زنجیرهٔ پشتیبان (هر کدام جدا با کاما). اگر خالی باشد، مدل خواستهٔ کلاینت
+# دست‌نخورده می‌ماند و فقط کلیدها می‌چرخند.
+AI_PREFERRED_MODEL = env("AI_PREFERRED_MODEL", default="gemini-3-8-flash")
+
+# ── آرمان — دستیار صوتی هوشمند (apps/arman + arman_speech) ──
+ARMAN_ENABLED = env.bool("ARMAN_ENABLED", default=True)
+# سقف عملیات خودکار بدون تأیید (READ..EXECUTE). بالاتر (CONFIRM) همیشه تأیید صریح می‌خواهد.
+ARMAN_AUTO_LEVEL = env("ARMAN_AUTO_LEVEL", default="EXECUTE")
+ARMAN_LLM_TIMEOUT = env.int("ARMAN_LLM_TIMEOUT", default=18)
+ARMAN_LLM_TOTAL_TIMEOUT = env.float("ARMAN_LLM_TOTAL_TIMEOUT", default=24.0)
+ARMAN_LLM_MAX_ATTEMPTS = env.int("ARMAN_LLM_MAX_ATTEMPTS", default=4)
+ARMAN_LLM_MAX_TOKENS = env.int("ARMAN_LLM_MAX_TOKENS", default=700)
+ARMAN_CONTEXT_MESSAGES = env.int("ARMAN_CONTEXT_MESSAGES", default=12)
+ARMAN_PENDING_TTL_SECONDS = env.int("ARMAN_PENDING_TTL_SECONDS", default=300)
+TAVILY_SEARCH_TIMEOUT = env.float("TAVILY_SEARCH_TIMEOUT", default=12.0)
+ARMAN_MAX_TEXT = env.int("ARMAN_MAX_TEXT", default=2000)
+ARMAN_MAX_AUDIO_BYTES = env.int("ARMAN_MAX_AUDIO_BYTES", default=2_000_000)
+ARMAN_SPEECH_URL = env("ARMAN_SPEECH_URL", default="http://127.0.0.1:8765")
+ARMAN_STT_TIMEOUT = env.int("ARMAN_STT_TIMEOUT", default=45)
+# ── سهمیهٔ مستقل Whisper محلی (CPU VPS) ──
+AI_STT_MAX_AUDIO_BYTES = env.int("AI_STT_MAX_AUDIO_BYTES", default=1_500_000)
+AI_STT_RATE_LIMIT_PER_MINUTE = env.int("AI_STT_RATE_LIMIT_PER_MINUTE", default=12)
+AI_STT_RATE_LIMIT_PER_DAY = env.int("AI_STT_RATE_LIMIT_PER_DAY", default=100)
+AI_STT_GLOBAL_MINUTE_LIMIT = env.int("AI_STT_GLOBAL_MINUTE_LIMIT", default=30)
+AI_STT_GLOBAL_DAILY_LIMIT = env.int("AI_STT_GLOBAL_DAILY_LIMIT", default=250)
+ARMAN_TTS_TIMEOUT = env.int("ARMAN_TTS_TIMEOUT", default=30)
+# زنجیرهٔ پشتیبان: اگر خالی باشد، فهرست رسمی Coarena (۳۳ مدل) به‌ترتیب اولویت استفاده
+# می‌شود — از apps.aiproxy.keys.default_model_chain. اگر پر باشد، همان اولویت است.
+AI_MODEL_FALLBACKS = [m.strip() for m in env("AI_MODEL_FALLBACKS", default="").split(",") if m.strip()]
+AI_MODEL_STRICT = env.bool("AI_MODEL_STRICT", default=False)  # True = مدل کلاینت را عوض نکن
+# سوخت‌گیری استخر
+# cooldown کلید خطادار: پایه ۶۰ ثانیه و سقف ۳۰ دقیقه. قبلاً ۳۰s/۶۰۰s بود؛ با سهمیهٔ
+# روزانهٔ بالادست، ۱۰ دقیقه خیلی زود تمام می‌شد و کلیدِ تمام‌شده دوباره امتحان می‌شد.
+# حالا بعد از چند خطا کلید عملاً برای نیم‌ساعت کنار می‌رود و بقیهٔ استخر کار می‌کنند.
+AI_KEY_COOLDOWN = env.int("AI_KEY_COOLDOWN", default=60)        # پایه، ثانیه
+AI_KEY_COOLDOWN_MAX = env.int("AI_KEY_COOLDOWN_MAX", default=1800)
+AI_MAX_ATTEMPTS = env.int("AI_MAX_ATTEMPTS", default=0)         # ۰ = خودکار
+# سقف مدل‌های امتحان‌شده در یک درخواست. ۰ = همهٔ زنجیره (اولویت ۱ + ۳۲ مدل اولویت ۲).
+# با ۹ کلید، بدترین حالت ۹×۳۳ تلاش است؛ برای پاسخ سریع‌تر مثلاً 3 بگذارید.
+AI_MAX_MODEL_TRIES = env.int("AI_MAX_MODEL_TRIES", default=0)
+# مهلت هر تلاش به بالادست. ۶۰ ثانیه کافی است (فرانت در ۹۰ ثانیه قطع می‌کند) و
+# failover به کلید بعدی را سریع‌تر می‌کند؛ برای تولید بلند ابزار هم کافی است.
+AI_PROXY_TIMEOUT = env.float("AI_PROXY_TIMEOUT", default=60.0)
+# گفت‌وگوی آزاد (بدون tools): مهلت کوتاه‌تر + تلاش کمتر تا پاسخ در چند ثانیه برسد.
+# سقف تلاش چت = یک دور کامل کلیدها با حداقل این مقدار (fallback مدل).
+# ۳۰s → ۱۸s: بالادست سالم در چند ثانیه جواب می‌دهد؛ مهلت طولانی‌تر فقط یعنی
+# کاربر پشت یک کلید کند گیر می‌کند. مسیر ابزار (تولید بلند) مهلت کامل را دارد.
+AI_CHAT_TIMEOUT = env.float("AI_CHAT_TIMEOUT", default=18.0)
+# ── سرعت: مسابقهٔ موازی کلیدها + چرخش زمانی ──
+# تعداد درخواست هم‌زمان به کلیدهای مختلف برای یک پیام چت (۱ = خاموش، صف قدیمی).
+# ۲ یعنی اگر کلید اول کند/۴۲۹ بود، کلید دوم موازی شروع می‌شود و هرکدام اول
+# جواب داد همان به کاربر می‌رسد. بیش از ۲ فقط مصرف سهمیه را بالا می‌برد.
+AI_PARALLEL_KEYS = env.int("AI_PARALLEL_KEYS", default=2)
+# چقدر صبر کنیم کلید اول جواب بدهد و بعد کلید دوم را موازی شروع کنیم (میلی‌ثانیه)
+AI_HEDGE_AFTER_MS = env.int("AI_HEDGE_AFTER_MS", default=700)
+# چرخش زمانی کلیدها: هر N ثانیه کلید فعال استخر یک خانه جلو می‌رود (۰ = خاموش).
+# با ۹ کلید و ۳۰ ثانیه، هر کلید در ۴.۵ دقیقه یک‌بار صدرنشین می‌شود و بار
+# کاربرانِ هم‌زمان بین کلیدها پخش می‌شود؛ همهٔ workerها بدون هماهنگی هم‌نظرند.
+AI_KEY_ROTATE_SECONDS = env.int("AI_KEY_ROTATE_SECONDS", default=30)
+AI_CHAT_MAX_ATTEMPTS = env.int("AI_CHAT_MAX_ATTEMPTS", default=4)
 AI_PROXY_MAX_BODY = 1_000_000                   # ~1MB
+# ── سهمیه‌های سمت سرور (هیچ‌کدام در فرانت‌اند پیاده نمی‌شوند) ──
+# سهمیهٔ هر **حساب** (و برای بازدیدکنندهٔ ناشناس، هر مرورگر با کوکی `aop_vid`).
+# ۲۰ در دقیقه: گفت‌وگوی پیوسته (چت) نباید بعد از ۷ پیام 429 بگیرد؛ سقف روزانه
+# (۱۰۰) و سقف سراسری همچنان تخلیهٔ اعتبار را می‌بندند.
+AI_RATE_LIMIT_PER_MINUTE = env.int("AI_RATE_LIMIT_PER_MINUTE", default=20)
+AI_RATE_LIMIT_PER_DAY = env.int("AI_RATE_LIMIT_PER_DAY", default=100)
+# سقفِ شبکه (روی همان IP) — فقط برای بازدیدکنندهٔ کوکی‌دار، تا پاک‌کردن کوکی
+# «سهمیهٔ بی‌نهایت» نسازد. اکثریت کاربران ایرانی از فیلترشکن می‌آیند و یک IP
+# خروجی بین صدها نفر مشترک است؛ پس این سقف عمداً چند برابر سهمیهٔ یک نفر است
+# و نقشش «دیوار سوءاستفاده» است، نه محدودکردن کاربر واقعی. با سقف‌های سراسری
+# (۱۲۰/دقیقه و ۱۰۰۰/روز) هم‌پوشانی دارد و در عمل سراسری زودتر می‌بندد.
+AI_IP_MINUTE_LIMIT = env.int("AI_IP_MINUTE_LIMIT", default=90)
+AI_IP_DAILY_LIMIT = env.int("AI_IP_DAILY_LIMIT", default=600)
+# سراسری (فقط مصرف‌کنندهٔ کلید سرور): تخلیهٔ اعتبار از IPهای متعدد را می‌بندد.
+AI_GLOBAL_MINUTE_LIMIT = env.int("AI_GLOBAL_MINUTE_LIMIT", default=120)
+AI_GLOBAL_DAILY_LIMIT = env.int("AI_GLOBAL_DAILY_LIMIT", default=1000)
+# درخواست کاملاً یکسان از یک IP در این پنجره (ثانیه) → 429 duplicate_request. 0 = خاموش.
+AI_DUPLICATE_WINDOW = env.int("AI_DUPLICATE_WINDOW", default=5)
+# ── کش پاسخ AI (بازی/محتوای تکراری — «دفعات بعد از دادهٔ جمع‌آوری‌شده») ──
+# فقط با `cache_key` در بدنهٔ درخواست فعال می‌شود؛ 0 = خاموش. ذخیره در دیتابیس
+# (مشترک بین workerها) با سقف حجم و سقف ردیف تا فضای اشغال‌شده کوچک بماند.
+AI_CACHE_TTL = env.int("AI_CACHE_TTL", default=172800)          # ۴۸ ساعت
+AI_CACHE_MAX_BODY = env.int("AI_CACHE_MAX_BODY", default=32_768)  # ~۳۲KB هر پاسخ
+AI_CACHE_MAX_ROWS = env.int("AI_CACHE_MAX_ROWS", default=5000)    # سقف ردیف (قدیمی‌ها حذف)
 
 # ── سرو فرانت‌اند توسط جنگو (فقط dev/preview؛ در production با Nginx) ──
 SERVE_FRONTEND = env.bool("SERVE_FRONTEND", default=False)

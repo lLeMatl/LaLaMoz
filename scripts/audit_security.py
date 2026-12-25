@@ -15,8 +15,8 @@ navigation and injection policy documented in docs/reports/security-hardening.md
   6. Every target="_blank" anchor carries rel="noopener noreferrer".
   7. Every navigation sink (location.replace/assign/href) is a known, same-origin
      flow from the allowlist below.
-  8. Every external host mentioned anywhere is documented with a reason, and the
-     hosts that are actually fetched are exactly the ones the CSP allows.
+  8. Every external host mentioned anywhere is documented with a reason; the browser
+     only uses same-origin APIs, local media, and the official eNamad image.
   9. Service workers: none registered from a non-first-party URL.
 
 Usage
@@ -36,21 +36,23 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGES = [ROOT / "index.html", ROOT / "aop-entry.html"]
+PAGES = [ROOT / "index.html", ROOT / "aop-entry.html", ROOT / "aop-appearance.html"]
 GUARD = "assets/js/security-guard.js"
 
 # --------------------------------------------------------------------------- policy
 
-CONNECT_HOSTS = [
-    # Trailing slash: CSP path matching is prefix-based only for "/"-terminated
-    # sources, and the app calls both /api/v1/chat/completions and /api/v1/models.
-    ("https://coarena.ai/api/v1/", "existing AI gateway used by app.js (AIBase)"),
-    ("https://translate.google.com", "existing cloud-TTS fallback (aop-workout.js speakCloud)"),
-    ("https://translate.googleapis.com", "existing cloud-TTS fallback (second endpoint)"),
-]
-MEDIA_HOSTS = [
-    ("https://translate.google.com", "cloud-TTS audio element (media-src)"),
-    ("https://translate.googleapis.com", "cloud-TTS audio element (media-src)"),
+# AI chat and local voice STT/TTS use same-origin HTTPS endpoints on LaLaMoz.
+# No remote model vendor or cloud-TTS host is permitted in browser CSP.
+CONNECT_HOSTS = []
+MEDIA_HOSTS = []
+# استثنای رسمی نماد اعتماد الکترونیکی (اینماد): لوگوی داینامیک از سامانه رسمی بارگذاری
+# می‌شود و کپی محلی/استاتیک طبق ضوابط اینماد مجاز نیست.
+ENAMAD_ID = "9122725"
+ENAMAD_CODE = "8wjrZyWsAKl0rZljve22zjTzRH7z0RkY"
+TRUSTED_ENAMAD_LINK = f"https://trustseal.enamad.ir/?id={ENAMAD_ID}&Code={ENAMAD_CODE}"
+TRUSTED_ENAMAD_IMG = f"https://trustseal.enamad.ir/logo.aspx?id={ENAMAD_ID}&Code={ENAMAD_CODE}"
+IMG_HOSTS = [
+    ("https://trustseal.enamad.ir", "official eNamad dynamic trust-seal logo (img-src)"),
 ]
 
 # Requests the shipped code actually makes. The CSP must cover each one; a wrong
@@ -60,29 +62,26 @@ SELF_ORIGIN = "https://armannia125-ship-it.github.io"
 EXPECTED_REQUESTS = [
     ("connect-src", SELF_ORIGIN + "/Arman-Of-Polaris-/assets/data/release.json",
      "release check (platform-updates.js)"),
-    ("connect-src", "https://coarena.ai/api/v1/chat/completions",
-     "AI chat completion (app.js)"),
-    ("connect-src", "https://coarena.ai/api/v1/models",
-     "AI model list (app.js)"),
-    ("media-src", "https://translate.google.com/translate_tts?ie=UTF-8&q=x&tl=fa&client=tw-ob",
-     "cloud-TTS audio element (aop-workout.js)"),
-    ("media-src", "https://translate.googleapis.com/translate_tts?ie=UTF-8&q=x&tl=fa&client=gtx",
-     "cloud-TTS audio element, second endpoint"),
     ("media-src", SELF_ORIGIN + "/Arman-Of-Polaris-/VID_20261201_113305_613.mp4",
      "onboarding video"),
+    ("media-src", SELF_ORIGIN + "/Arman-Of-Polaris-/WATER.mp4",
+     "first-water celebration video"),
     ("img-src", SELF_ORIGIN + "/Arman-Of-Polaris-/assets/images/icon-192.png?v=15",
      "dashboard icons"),
+    ("img-src", TRUSTED_ENAMAD_IMG,
+     "eNamad official trust-seal logo"),
 ]
 
 DIRECTIVES = [
     ("default-src", ["'self'"]),
     ("base-uri", ["'self'"]),
     ("object-src", ["'none'"]),
-    ("frame-src", ["'none'"]),
+    # iframe پخش زندهٔ بازی در QUICK ACCESS (هم‌مبدأ game/index.html) — فقط self.
+    ("frame-src", ["'self'"]),
     ("form-action", ["'self'"]),
     ("script-src", ["'self'"]),  # hashes appended at render time
     ("style-src", ["'self'", "'unsafe-inline'"]),
-    ("img-src", ["'self'", "data:", "blob:"]),
+    ("img-src", ["'self'", "data:", "blob:"] + [h for h, _ in IMG_HOSTS]),
     ("font-src", ["'self'"]),
     ("media-src", ["'self'", "blob:"] + [h for h, _ in MEDIA_HOSTS]),
     ("connect-src", ["'self'"] + [h for h, _ in CONNECT_HOSTS]),
@@ -96,6 +95,8 @@ TEXT_ONLY_HOSTS = {
     "react.dev": "React production bundle error-message URL (string only)",
     "tailwindcss.com": "MIT licence banner comment in app.css (string only)",
     "www.w3.org": "SVG/MathML/XHTML namespace identifiers used by katex, lottie and React (never fetched)",
+    "lalamoz.ir": "the site's own apex domain — canonical/og:url metadata only, never fetched as an asset",
+    "coarena.ai": "legacy AI URL marker in backend-sync.js; requests are rewritten to same-origin LaLaMoz, and CSP forbids direct browser connections",
 }
 
 # Vendored libraries: third-party code kept byte-for-byte, with the reason it is safe.
@@ -106,6 +107,15 @@ VENDOR_ALLOW = {
     ],
     "assets/js/katex.js": [("https://www.w3.org", "MathML namespace string")],
     "assets/js/highlight.js": [("https://github.com", "link inside a console.warn string")],
+}
+
+# استثنای مستندِ srcdoc: فقط فایل‌هایی که همین نشانگر امنیتی را در متنِ خود
+# داشته باشند. شرط سخت‌گیرانه است: محتوا باید سندِ هم‌مبدأِ واکشی‌شده باشد
+# (ورودی کاربر/URL هرگز)، با base هم‌مبدأ و پاک‌سازی هنگام بستن.
+SRCDOC_ALLOW = {
+    "assets/js/quick-access.js":
+        "SECURITY-NOTE(srcdoc): content is the same-origin fetched game document; "
+        "never user input; torn down on close.",
 }
 
 FORBIDDEN_JS = [
@@ -128,6 +138,18 @@ NAV_ALLOW = {
         (r"location\.replace\(APP_URL\)",
          "onboarding completion -> ./index.html (+hash) — same origin, constant prefix"),
     ],
+    "aop-appearance.html": [
+        (r"location\.replace\(TARGET \+ \"\?fromAppearance=1\"\)",
+         "post-onboarding appearance -> ./index.html?fromAppearance=1 — same origin, constant"),
+    ],
+    "assets/js/appearance-gate.js": [
+        (r"location\.replace\(GATE_URL\)",
+         "safety net -> ./aop-appearance.html — same origin, constant"),
+    ],
+    "assets/js/backend-sync.js": [
+        (r"location\.replace\(entryUrl\)",
+         "one-time onboarding epoch reset -> ./aop-entry.html (+validated hash) — same origin, constant prefix"),
+    ],
     "assets/js/entry-restore.js": [
         (r"location\.replace\(backTo\)",
          "cancel onboarding -> new URL('./index.html', location.href) — same origin"),
@@ -135,12 +157,6 @@ NAV_ALLOW = {
     "assets/js/platform-updates.js": [
         (r"location\.replace\(url\.href\)",
          "release reload of the current document +?_aop_release= — same origin"),
-    ],
-    "assets/js/auth-gate.js": [
-        (r"location\.replace\('\./index\.html' \+ hash\)",
-         "post-login routing -> ./index.html (+hash) — same origin, constant prefix"),
-        (r"location\.replace\('\./aop-entry\.html' \+ hash\)",
-         "post-login routing -> ./aop-entry.html (+hash) — same origin, constant prefix"),
     ],
 }
 
@@ -324,15 +340,21 @@ def check_page(path: Path) -> None:
         else:
             ok(f"{name}: guard is the first, blocking script ({src})")
 
-    # 3. No external or absolute script/style/font/image references.
+    # 3. No external or absolute script/style/font/image references
+    #    (narrow exact-URL exception for the official dynamic eNamad seal <img>).
     for m in re.finditer(r"<(script|link|img|source|video|audio)\b([^>]*)>", html, re.I):
         tag, attrs = m.group(1).lower(), m.group(2)
         url = attr(attrs, "src") if tag != "link" else attr(attrs, "href")
         if url is None:
             continue
+        if tag == "link" and re.search(r"rel\s*=\s*[\"']?canonical", attrs, re.I):
+            continue  # متادیتای SEO است، دانلود نمی‌شود؛ می‌تواند مطلق باشد
+        if tag == "img" and url.strip() == TRUSTED_ENAMAD_IMG:
+            notes.append(f"{name}: official dynamic eNamad <img> allowed ({TRUSTED_ENAMAD_IMG})")
+            continue
         if re.match(r"^(?:[a-z][a-z0-9+.-]*:|//)", url.strip(), re.I):
             fail(f"{name}: <{tag}> references an absolute URL: {url}")
-    ok(f"{name}: every asset reference is relative")
+    ok(f"{name}: every asset reference is relative (except pinned eNamad dynamic seal)")
 
     # 4. No framing / embedding / meta-refresh / base / inline handlers.
     if re.search(r"<(iframe|object|embed|applet|portal)\b", html, re.I):
@@ -348,13 +370,23 @@ def check_page(path: Path) -> None:
         fail(f"{name}: an element carries a tracking ping attribute")
     ok(f"{name}: no embedded content, redirects, base tags or inline handlers")
 
-    # 5. Every target=_blank anchor is noopener noreferrer.
+    # 5. Every target=_blank anchor is noopener noreferrer
+    #    (narrow exact-URL exception for the verbatim official eNamad anchor:
+    #    it uses referrerpolicy='origin' without noreferrer so trustseal.enamad.ir
+    #    receives the registered origin; security-guard adds rel='noopener' at runtime).
     for m in re.finditer(r"<a\b([^>]*)>", html, re.I):
         attrs = m.group(1)
         target = (attr(attrs, "target") or "").lower()
         if target == "_blank":
-            rel = (attr(attrs, "rel") or "").lower()
-            if "noopener" not in rel or "noreferrer" not in rel:
+            href = (attr(attrs, "href") or "").strip()
+            ref_pol = (attr(attrs, "referrerpolicy") or "").strip().lower()
+            rel_tokens = set((attr(attrs, "rel") or "").lower().split())
+            if href == TRUSTED_ENAMAD_LINK and ref_pol == "origin":
+                if "noreferrer" in rel_tokens:
+                    fail(f"{name}: eNamad anchor must not set rel=noreferrer (overrides referrerpolicy=origin)")
+                notes.append(f"{name}: official verbatim eNamad anchor allowed (security-guard applies rel=noopener)")
+                continue
+            if "noopener" not in rel_tokens or "noreferrer" not in rel_tokens:
                 fail(f"{name}: target=_blank anchor without noopener noreferrer")
     ok(f"{name}: new-tab links are hardened")
 
@@ -370,6 +402,10 @@ def check_script_files() -> None:
                 allow = next((reason for marker, reason in vendored if marker in label), None)
                 if allow is None and rel == "assets/js/security-guard.js":
                     allow = "the guard itself: these strings are the policy it enforces"
+                if allow is None and label == "iframe srcdoc":
+                    note = SRCDOC_ALLOW.get(rel)
+                    if note and note in text:
+                        allow = note
                 if allow is not None:
                     notes.append(f"{rel}:{line}: {label} — allowed: {allow}")
                     continue
@@ -399,9 +435,10 @@ def check_script_files() -> None:
         html = page.read_text(encoding="utf-8")
         name = page.name
         sinks = list(re.finditer(r"location\s*\.\s*(?:replace|assign)\s*\(", html))
+        allowed_patterns = [p for p, _ in NAV_ALLOW.get(name, [])]
         for m in sinks:
             line = html.count("\n", 0, m.start()) + 1
-            allowed = any(re.search(p, html) for p, _ in NAV_ALLOW.get(name, []))
+            allowed = any(re.search(p, html) for p in allowed_patterns)
             if not allowed:
                 fail(f"{name}:{line}: undocumented navigation sink `location.replace/assign`")
         for m in re.finditer(r"location\s*\.\s*href\s*=", html):
@@ -413,7 +450,7 @@ def check_script_files() -> None:
 
 def check_external_hosts() -> None:
     allowed_request_hosts = {
-        urlsplit(src).hostname for src, _ in CONNECT_HOSTS + MEDIA_HOSTS
+        urlsplit(src).hostname for src, _ in CONNECT_HOSTS + MEDIA_HOSTS + IMG_HOSTS
     }
     seen: dict[str, set[str]] = {}
     targets = list((ROOT / "assets").rglob("*.js")) + list((ROOT / "assets").rglob("*.css"))

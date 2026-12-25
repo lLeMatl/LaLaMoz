@@ -110,6 +110,9 @@ await page.reload({waitUntil:'networkidle2'});
 await page.waitForSelector('#aop-corners');
 if(await page.$eval('#aop-corners',el=>el.value)!=='8')throw new Error('Invalid preference not sanitized');
 if(errors.length)throw new Error(errors.join('\n'));
+/* بعد از reload اسکلت لودینگ یک بار فعال است؛ انیمیشن ورود واقعی (aopQuietEnter)
+   فقط بعد از پایان اسکلت قابل سنجش است — وگرنه نام انیمیشن اسکلت خوانده می‌شود. */
+await page.waitForFunction(() => !/aop-skel-(on|cards|exit)/.test(document.documentElement.className), { timeout: 10000 });
 await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
 let motion=await page.evaluate(()=>{const el=document.querySelector('main .frame');const s=getComputedStyle(el);return {name:s.animationName,duration:s.animationDuration};});
 if(motion.name!=='aopQuietEnter'||motion.duration!=='0.28s')throw new Error('Quiet entrance not applied');

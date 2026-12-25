@@ -33,3 +33,15 @@ __pycache__/
 *.tar.gz
 Unselected files/
 /tmp/
+
+# بررسی بصری محلی (scripts/visual_check.mjs) — اسکرین‌شات/گزارش موقت
+visual-shots/
+
+# خروجی موقت تست‌های مرورگری
+.tmp-shots/
+.tmp-game/
+.tmp-logo/
+
+# ARMAN speech service — محلی/مجدد (هرگز وارد git نمی‌شود)
+backend/arman_speech/.venv/
+backend/arman_speech/.cache/

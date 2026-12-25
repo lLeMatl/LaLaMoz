@@ -1,0 +1,399 @@
+/* LaLaMoz — eNamad official trust seal (نماد اعتماد الکترونیکی)
+ * Presentation only; preserves the exact dynamic HTML snippet from trustseal.enamad.ir.
+ * Uses the shared System/Shadow palette tokens (--abyss, --panel, --line, --line2, --ink, --mute, --accent).
+ */
+
+/* ── Shared badge box (exact <a><img></a> stays untouched inside) ── */
+.aop-enamad-box {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 92px;
+  min-width: 48px;
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--line2, #63829e);
+  /* Without JS (and once the dynamic image loads), keep a crisp white backing so
+     eNamad's dark-ink emblem remains fully legible on the dark app surfaces. */
+  background: #ffffff;
+  box-sizing: border-box;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.aop-enamad-box:hover {
+  border-color: var(--accent);
+}
+
+.aop-enamad-box[data-enamad-state="loading"],
+.aop-enamad-box[data-enamad-state="fallback"] {
+  background: var(--panel, #151b21);
+  border-color: var(--line2, #63829e);
+}
+
+.aop-enamad-box[data-enamad-state="ready"] {
+  background: #ffffff;
+  border-color: rgba(230, 237, 247, 0.35);
+}
+
+.aop-enamad-box[data-enamad-state="ready"]:hover {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--t-shadow-c, #000) 28%, transparent);
+}
+
+.aop-enamad-box > a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: inherit;
+  text-decoration: none;
+  color: var(--ink, #e6edf7);
+  touch-action: manipulation;
+}
+
+.aop-enamad-box > a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.aop-enamad-box > a > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: center;
+  border: 0;
+}
+
+/* While waiting or when trustseal.enamad.ir is unreachable (e.g. VPN / non-registered host),
+   hide the broken-image glyph cleanly without substituting a fake static logo image. */
+.aop-enamad-box[data-enamad-state="loading"] > a > img,
+.aop-enamad-box[data-enamad-state="fallback"] > a > img {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.aop-enamad-fallback {
+  display: none;
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: var(--font-fa, "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--mute, #a8b6ca);
+}
+
+.aop-enamad-box[data-enamad-state="loading"] .aop-enamad-fallback,
+.aop-enamad-box[data-enamad-state="fallback"] .aop-enamad-fallback {
+  display: flex;
+}
+
+.aop-enamad-box[data-enamad-state="fallback"]:hover .aop-enamad-fallback {
+  color: var(--ink, #e6edf7);
+}
+
+.aop-enamad-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  text-align: start;
+}
+
+.aop-enamad-title {
+  margin: 0;
+  font-family: var(--font-fa, "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink, #e6edf7);
+}
+
+.aop-enamad-sub {
+  margin: 0;
+  font-family: var(--font-fa, "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--mute, #a8b6ca);
+}
+
+/* ── 1. Main dashboard footer (index.html) ── */
+body[data-aop-shell="main"] .aop-trust-footer {
+  width: 100%;
+  border-top: 1px solid var(--line, #304158);
+  background: var(--abyss, #101418);
+  color: var(--ink, #e6edf7);
+  box-sizing: border-box;
+  /* Clear the fixed mobile bottom navigation bar (< 1024px) */
+  padding: 16px 16px calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+body[data-aop-shell="main"] .aop-trust-footer-inner {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+body[data-aop-shell="main"] .aop-trust-seal-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #304158);
+  background: var(--panel, #151b21);
+  box-sizing: border-box;
+}
+
+body[data-aop-shell="main"] .aop-trust-brand-note {
+  margin: 0;
+  font-family: var(--font-fa, "Vazirmatn", "Segoe UI", Tahoma, system-ui, sans-serif);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--mute, #a8b6ca);
+}
+
+body[data-aop-shell="main"] .aop-trust-brand-note .tech {
+  color: var(--ink, #e6edf7);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+@media (max-width: 600px) {
+  body[data-aop-shell="main"] .aop-trust-footer-inner {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  body[data-aop-shell="main"] .aop-trust-brand-note {
+    width: 100%;
+    margin-inline: auto;
+    text-align: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  body[data-aop-shell="main"] .aop-trust-footer {
+    /* Align inner content column under <main>, beside the 228px sticky RTL sidebar */
+    padding: 20px 24px 24px 24px;
+    padding-inline-start: calc(228px + 24px);
+  }
+}
+
+/* Hide footer during fullscreen interactive modes and report print */
+html.aop-chat-open .aop-trust-footer,
+html.aop-qa-open .aop-trust-footer,
+html.aw-session-live .aop-trust-footer,
+body.aop-workout-open .aop-trust-footer,
+body:has(.aop-fs-page) .aop-trust-footer,
+body:has(.aop-report) .aop-trust-footer {
+  display: none;
+}
+
+/* ── 2. Public welcome landing footer (aop-entry.html) ── */
+body[data-aop-shell="entry"] .screen--welcome > .cta-area {
+  margin-block: 0;
+}
+
+body[data-aop-shell="entry"] .aop-trust-entry {
+  flex: 0 0 auto;
+  align-self: center;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  margin-block-start: 0;
+  margin-block-end: auto;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(99, 130, 158, 0.35);
+  background: rgba(18, 28, 43, 0.85);
+  box-sizing: border-box;
+}
+
+body[data-aop-shell="entry"] .aop-trust-entry .aop-enamad-box {
+  width: 56px;
+  height: 62px;
+  border-radius: 8px;
+}
+
+body[data-aop-shell="entry"] .aop-trust-entry .aop-enamad-title {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+body[data-aop-shell="entry"] .aop-trust-entry .aop-enamad-sub {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@media (min-width: 960px) {
+  body[data-aop-shell="entry"] .screen--welcome .wlc {
+    min-height: min(46vh, 400px);
+  }
+}
+
+@media (max-height: 700px) {
+  body[data-aop-shell="entry"] .aop-trust-entry {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  body[data-aop-shell="entry"] .aop-trust-entry .aop-enamad-box {
+    width: 48px;
+    height: 52px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  body[data-aop-shell="entry"] .screen--welcome {
+    gap: 6px;
+  }
+
+  body[data-aop-shell="entry"] .screen--welcome .wlc {
+    padding: 10px 14px;
+    gap: 4px;
+  }
+
+  body[data-aop-shell="entry"] .screen--welcome > .cta-area {
+    padding-top: 4px;
+    gap: 6px;
+  }
+
+  body[data-aop-shell="entry"] .aop-trust-entry {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  body[data-aop-shell="entry"] .aop-trust-entry .aop-enamad-box {
+    width: 50px;
+    height: 50px;
+  }
+
+  body[data-aop-shell="entry"] .aop-trust-entry .aop-enamad-sub {
+    display: none;
+  }
+}
+
+/* ورودی دستی نصب در صفحهٔ آنبوردینگ (مودال در install-prompt.js است) */
+body[data-aop-shell="entry"] .aop-entry-install {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 10px auto 0;
+  padding: 8px 16px;
+  border: 1px solid #38536c;
+  border-radius: 999px;
+  background: rgba(12, 23, 38, 0.85);
+  color: #cfe3f5;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+body[data-aop-shell="entry"] .aop-entry-install svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+body[data-aop-shell="entry"] .aop-entry-install:hover,
+body[data-aop-shell="entry"] .aop-entry-install:focus-visible {
+  border-color: #51c5db;
+  color: #eaf6ff;
+}
+
+body[data-aop-shell="entry"] .aop-entry-install:focus-visible {
+  outline: 2px solid #a3f0ff;
+  outline-offset: 2px;
+}
+
+@media print {
+  .aop-trust-footer,
+  .aop-trust-entry {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aop-enamad-box {
+    transition: none;
+  }
+}
+
+/* Welcome cover keeps the trust seal markup available to crawlers, but removes
+   the old floating badge from the immersive first-screen composition. */
+body[data-aop-shell="entry"] #screens > section.active > .aop-trust-entry {
+  display: none;
+}
+
+/* Center the manual install affordance below the brand lockup, inside the welcome frame. */
+body[data-aop-shell="entry"] .screen--welcome > .aop-entry-install {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + clamp(92px, 15vh, 124px));
+  inset-inline-start: auto;
+  inset-inline-end: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  min-height: 40px;
+  margin: 0;
+  padding: 7px 11px;
+  border-color: rgba(226, 233, 241, .24);
+  background: rgba(12, 18, 28, .56);
+  color: rgba(242, 245, 248, .8);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+@media (max-width: 380px) {
+  body[data-aop-shell="entry"] .screen--welcome > .aop-entry-install {
+    min-height: 44px;
+    max-width: calc(100% - 24px);
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+}

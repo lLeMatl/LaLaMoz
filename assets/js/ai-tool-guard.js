@@ -18,6 +18,6 @@
   }
   window.AopValidateTool = function (name, args, tools) {
     const tool = tools.find(t => t.type === 'function' && t.function?.name === name);
-    if (!tool || !valid(args, tool.function.parameters, 0)) throw new Error('ابزار یا ورودی پیشنهادی AI معتبر نیست؛ عملیاتی اجرا نشد.');
+    if (!tool || !valid(args, tool.function.parameters, 0)) throw new Error('این ابزار یا ورودی معتبر نیست؛ چیزی اجرا نشد.');
   };
 })();

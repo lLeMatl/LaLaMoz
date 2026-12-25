@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch for an AOP deploy request (created by panel button or GitHub webhook)
+Documentation=file:///opt/aop/current/docs/backend/self-update.md
+
+[Path]
+# هرگاه این فایل وجود داشته باشد (یا ساخته شود)، سرویس اجرا می‌شود.
+PathExists=/opt/aop/shared/requests/update.request
+# Trigger even if the file is re-created after removal.
+Unit=aop-pull-latest.service
+
+[Install]
+WantedBy=multi-user.target

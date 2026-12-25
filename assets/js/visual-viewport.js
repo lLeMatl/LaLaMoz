@@ -23,15 +23,20 @@
   function apply(){
     raf=0;
     var h=vv?vv.height:window.innerHeight,top=vv?vv.offsetTop:0;
-    var focused=!!coarse&&coarse.matches&&isField(d.activeElement);
+    var typing=isField(d.activeElement);
     var unzoomed=!vv||Math.abs(vv.scale-1)<.02;
     // Some browsers resize both viewports; comparing innerHeight to vv.height alone misses them.
     if(Math.abs(window.innerWidth-baselineWidth)>80){baseline=window.innerHeight;baselineWidth=window.innerWidth;}
-    if(!focused&&unzoomed)baseline=Math.max(baseline,window.innerHeight);
+    if(!typing&&unzoomed)baseline=Math.max(baseline,window.innerHeight);
     var shrunk=unzoomed&&Math.max(window.innerHeight-h,baseline-h)>120;
+    // Keyboard-open is decided by what actually happened (a field is focused *and* the
+    // visual viewport lost >120px), not by pointer type: tablets with a trackpad,
+    // touch laptops and iOS in "fine pointer" mode all report pointer:fine while the
+    // on-screen keyboard still opens. `coarse` now only gates the recentring below,
+    // where a desktop scroll jump would be the worse outcome.
     root.style.setProperty('--aop-vh',Math.round(h*100)/100+'px');
     root.style.setProperty('--aop-vt',Math.round(top*100)/100+'px');
-    root.classList.toggle('aop-kb',focused&&shrunk);
+    root.classList.toggle('aop-kb',typing&&shrunk);
     if(root.classList.contains('aop-chat-open')&&(window.pageYOffset||root.scrollTop))window.scrollTo(0,0);
     window.dispatchEvent(new Event('aop:viewport-change'));
     if(reveal){reveal=false;keepFieldVisible();}

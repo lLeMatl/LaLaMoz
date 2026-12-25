@@ -1,0 +1,104 @@
+{% extends "admin/base_site.html" %}
+{% load admin_dashboard %}
+
+{% block title %}مدیریت | {{ site_title }}{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+{% block content %}
+{% admin_dashboard as d %}
+<div id="content-main" class="panel">
+  <div class="panel-head">
+    <div>
+      <h1>مدیریت</h1>
+      <p class="panel-muted">آمار تا {{ d.generated_at }}</p>
+    </div>
+    <a class="panel-button" href="{% url 'admin:index' %}">تازه‌سازی</a>
+  </div>
+
+  {% if d.alerts %}
+  <section class="panel-alerts" aria-labelledby="alerts-heading">
+    <h2 id="alerts-heading">نیاز به رسیدگی</h2>
+    <ul>{% for alert in d.alerts %}<li>{{ alert }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  <dl class="panel-stats">
+    <div>
+      <dt>تعداد شماره‌های ثبت‌شده</dt>
+      <dd id="account-count">{{ d.accounts|fa }}</dd>
+      <dd class="panel-note">{{ d.signups.month|fa }} نفر در ۳۰ روز اخیر</dd>
+    </div>
+    <div>
+      <dt>ثبت‌نام امروز</dt>
+      <dd>{{ d.signups.today|fa }}</dd>
+      <dd class="panel-note">به وقت تهران</dd>
+    </div>
+    <div>
+      <dt>ثبت‌نام ۷ روز اخیر</dt>
+      <dd>{{ d.signups.week|fa }}</dd>
+      <dd class="panel-note">{% if d.signups.week_delta > 0 %}{{ d.signups.week_delta_abs|fa }} نفر بیشتر از ۷ روز قبل{% elif d.signups.week_delta < 0 %}{{ d.signups.week_delta_abs|fa }} نفر کمتر از ۷ روز قبل{% else %}برابر با ۷ روز قبل{% endif %}</dd>
+    </div>
+    <div>
+      <dt>کاربران فعال ۷ روز اخیر</dt>
+      <dd>{{ d.activity.active_week|fa }}</dd>
+      <dd class="panel-note">{{ d.activity.active_day|fa }} نفر در ۲۴ ساعت گذشته</dd>
+    </div>
+  </dl>
+
+  <section class="panel-card" aria-labelledby="signup-heading">
+    <h2 id="signup-heading">ثبت‌نام روزانه</h2>
+    {% if d.signups.peak %}
+    <p class="panel-muted">۳۰ روز اخیر، بیشترین روز {{ d.signups.peak|fa }} نفر</p>
+    <div class="panel-chart" aria-hidden="true">
+      {% for day in d.signups.days %}<span title="{{ day.label }}: {{ day.count|fa }} نفر"><i style="height:{{ day.height }}%"></i></span>{% endfor %}
+    </div>
+    <div class="panel-axis" aria-hidden="true"><span>{{ d.signups.days.0.label }}</span><span>امروز</span></div>
+    <details class="panel-details">
+      <summary>دیدن عدد هر روز</summary>
+      <table>
+        <thead><tr><th scope="col">روز</th><th scope="col">ثبت‌نام</th></tr></thead>
+        <tbody>{% for day in d.signups.days reversed %}<tr><th scope="row">{{ day.label }}</th><td>{{ day.count|fa }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </details>
+    {% else %}
+    <p class="panel-muted">در ۳۰ روز اخیر ثبت‌نامی انجام نشده است.</p>
+    {% endif %}
+  </section>
+
+  <div class="panel-columns">
+    <section class="panel-card" aria-labelledby="usage-heading">
+      <h2 id="usage-heading">استفاده از برنامه</h2>
+      <dl class="panel-rows">
+        <div><dt>مأموریت‌های ثبت‌شده</dt><dd>{{ d.activity.quests|fa }}</dd></div>
+        <div><dt>مأموریت‌های انجام‌شده</dt><dd>{{ d.activity.quests_done|fa }}</dd></div>
+        <div><dt>هدف‌ها</dt><dd>{{ d.activity.goals|fa }}</dd></div>
+        <div><dt>تعهدهای فعال</dt><dd>{{ d.activity.commitments|fa }}</dd></div>
+        <div><dt>پیام به آرمان در ۷ روز</dt><dd>{{ d.activity.arman_messages|fa }}</dd></div>
+        <div><dt>پاسخ ناموفق آرمان در ۷ روز</dt><dd>{{ d.activity.arman_errors|fa }}</dd></div>
+      </dl>
+    </section>
+
+    <section class="panel-card" aria-labelledby="service-heading">
+      <h2 id="service-heading">وضعیت سرویس</h2>
+      <dl class="panel-rows">
+        <div><dt>هوش مصنوعی</dt><dd class="{% if d.service.ai_enabled %}is-ok{% else %}is-bad{% endif %}">{% if d.service.ai_enabled %}روشن{% else %}خاموش{% endif %}</dd></div>
+        <div><dt>کلید سرویس اصلی</dt><dd>{% if d.service.primary_configured %}تنظیم شده{% else %}تنظیم نشده{% endif %}</dd></div>
+        <div><dt>کلیدهای پشتیبان آماده</dt><dd>{% if d.service.keys_total %}{{ d.service.keys_ready|fa }} از {{ d.service.keys_total|fa }}{% else %}ندارد{% endif %}</dd></div>
+        <div><dt>مدل اصلی</dt><dd><bdi>{{ d.service.model|default:"تنظیم نشده" }}</bdi></dd></div>
+        <div><dt>ثبت‌نام کاربر جدید</dt><dd>{% if d.service.signup_open %}باز{% else %}بسته{% endif %}</dd></div>
+        <div><dt>نسخهٔ سرویس</dt><dd><bdi>{{ d.service.version }}</bdi></dd></div>
+      </dl>
+      <h3>سهمیهٔ امروز</h3>
+      {% for q in d.service.quotas %}
+      <div class="panel-quota{% if q.high %} is-high{% endif %}">
+        <p><span id="quota-{{ forloop.counter }}">{{ q.label }}</span><span>{% if q.unlimited %}بدون سقف{% else %}{{ q.used|fa }} از {{ q.limit|fa }}{% endif %}</span></p>
+        {% if not q.unlimited %}<div class="panel-meter" role="meter" aria-labelledby="quota-{{ forloop.counter }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ q.percent }}"><i style="width:{{ q.percent }}%"></i></div>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+
+  <p class="panel-muted">این پنل فقط آمار کلی را نشان می‌دهد؛ نام، شماره و نوشته‌های کاربران در آن دیده نمی‌شود.</p>
+</div>
+{% endblock %}

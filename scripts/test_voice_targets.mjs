@@ -4,7 +4,7 @@ const read=async name=>await readFile(new URL('../assets/js/'+name,import.meta.u
 const data=code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64');
 const parser=data(await read('voice-commands.js'));
 const vocabulary=data(await read('voice-vocabulary.js'));
-const targets=data((await read('voice-targets.js')).replace("'./voice-commands.js?v=11'",JSON.stringify(parser)).replace("'./voice-vocabulary.js?v=3'",JSON.stringify(vocabulary)));
+const targets=data((await read('voice-targets.js')).replace("'./voice-commands.js?v=13'",JSON.stringify(parser)).replace("'./voice-vocabulary.js?v=3'",JSON.stringify(vocabulary)));
 const {spokenLabel,targetPhrase}=await import(targets);
 assert.equal(spokenLabel('✦ ثبت خوراک'), 'ثبت خوراک');
 assert.equal(targetPhrase('لطفا دکمه ثبت خوراک را بزن'), 'ثبت خوراک');

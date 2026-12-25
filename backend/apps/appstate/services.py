@@ -58,13 +58,13 @@ def _depth_ok(value, limit=MAX_DEPTH) -> bool:
 
 def validate_state(data):
     if not isinstance(data, dict):
-        raise ValidationError({"detail": "ساختار وضعیت باید یک شیء JSON باشد.", "code": "bad_state"})
+        raise ValidationError({"detail": "وضعیت باید یک شیء JSON باشه.", "code": "bad_state"})
     try:
         raw = canonical(data)
     except (ValueError, TypeError):
-        raise ValidationError({"detail": "وضعیت شامل مقدار غیرمجاز (NaN/Infinity) است.", "code": "bad_state"})
+        raise ValidationError({"detail": "مقدار NaN یا Infinity مجاز نیست.", "code": "bad_state"})
     if len(raw) > MAX_STATE_CHARS:
-        raise ValidationError({"detail": "حجم داده از سقف مجاز (۲ مگابایت) بیشتر است.", "code": "state_too_large"})
+        raise ValidationError({"detail": "حجم داده از ۲ مگابایت بیشتره.", "code": "state_too_large"})
     if not _depth_ok(data):
         raise ValidationError({"detail": "عمق داده بیش از حد مجاز است.", "code": "bad_state"})
     for key, cap in _LIMITS.items():
@@ -72,18 +72,18 @@ def validate_state(data):
         if value is None:
             continue
         if not isinstance(value, list) or len(value) > cap:
-            raise ValidationError({"detail": f"بخش «{key}» معتبر نیست یا بیش از حد بزرگ است.", "code": "bad_state"})
+            raise ValidationError({"detail": f"بخش «{key}» نامعتبره یا بیش از حده.", "code": "bad_state"})
     health = data.get("health")
     if health is not None and (not isinstance(health, dict) or len(health) > 4000):
-        raise ValidationError({"detail": "بخش سلامت معتبر نیست.", "code": "bad_state"})
+        raise ValidationError({"detail": "سلامت نامعتبر است.", "code": "bad_state"})
     mind = data.get("mind")
     if mind is not None:
         if not isinstance(mind, dict):
-            raise ValidationError({"detail": "بخش نقشهٔ ذهنی معتبر نیست.", "code": "bad_state"})
+            raise ValidationError({"detail": "نقشهٔ ذهنی معتبر نیست.", "code": "bad_state"})
         for key in ("nodes", "edges"):
             items = mind.get(key, [])
             if not isinstance(items, list) or len(items) > 5000:
-                raise ValidationError({"detail": "نقشهٔ ذهنی بیش از حد بزرگ است.", "code": "bad_state"})
+                raise ValidationError({"detail": "نقشهٔ ذهنی بیش از حد بزرگه.", "code": "bad_state"})
 
 
 def _ms(value):

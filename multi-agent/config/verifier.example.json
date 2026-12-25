@@ -1,0 +1,22 @@
+{
+  "$comment": "قرارداد سازگار با workflow dev-agents پروژه (role/task/include). کلید هرگز اینجا نمی‌آید.",
+  "enabled": false,
+  "workflow": "dev-agents.yml",
+  "repo": "MrOsram/LaLaMoz",
+  "ref": "",
+  "max_concurrent": 2,
+  "poll_seconds": 20,
+  "timeout_seconds": 900,
+  "roles": {
+    "architecture": "architect",
+    "frontend": "reviewer",
+    "backend": "reviewer",
+    "ai_chat": "reviewer",
+    "database": "projection-integrity",
+    "ui_ux": "a11y",
+    "performance": "perf-auditor",
+    "security": "security",
+    "qa": "qa",
+    "doctor": "researcher"
+  }
+}

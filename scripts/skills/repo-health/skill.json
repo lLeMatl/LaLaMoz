@@ -1,0 +1,29 @@
+{
+  "name": "repo-health",
+  "title": "سلامت ریپو",
+  "description": "وضعیت git، فایل‌های بزرگِ بدون commit، شمار TODO و الگوهای احتمالی نشت کلید — بدون چاپ هیچ مقدار حساس.",
+  "version": 1,
+  "entry": "run.mjs",
+  "accepts": [
+    "--json",
+    "--strict"
+  ],
+  "needs": [
+    "git"
+  ],
+  "category": "repository",
+  "triggers": [
+    "repo",
+    "repository",
+    "health",
+    "secret",
+    "dependency",
+    "ریپو",
+    "مخزن",
+    "امنیت",
+    "وابستگی"
+  ],
+  "risk": "low",
+  "context_cost": 160,
+  "enabled": true
+}

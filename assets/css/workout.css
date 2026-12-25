@@ -179,7 +179,7 @@ body.aop-workout-open {
   padding: 16px;
   border-radius: 14px;
   border: 1px solid var(--color-line);
-  background: linear-gradient(180deg, rgba(14, 21, 36, 0.92), rgba(10, 15, 27, 0.94));
+  background: linear-gradient(180deg, rgba(var(--t-s2-rgb), 0.92), rgba(var(--t-s2-rgb), 0.94));
 }
 
 .aw-compact {
@@ -268,7 +268,7 @@ body.aop-workout-open {
   padding: 12px 14px;
   border-radius: 14px;
   border: 1px solid var(--color-line);
-  background: rgba(5, 7, 14, 0.6);
+  background: rgba(var(--t-s0-rgb), 0.6);
   color: var(--color-ink);
   font: inherit;
   text-align: start;
@@ -312,20 +312,20 @@ body.aop-workout-open {
 
 .aw-badge-gold {
   color: var(--color-gold);
-  border-color: rgba(242, 179, 61, 0.35);
-  background: rgba(242, 179, 61, 0.08);
+  border-color: rgba(var(--gold-rgb, 201, 169, 106), 0.35);
+  background: rgba(var(--gold-rgb, 201, 169, 106), 0.08);
 }
 
 .aw-badge-blue {
-  color: #8fb3ff;
-  border-color: rgba(30, 79, 216, 0.5);
-  background: rgba(30, 79, 216, 0.12);
+  color: var(--accent);
+  border-color: rgba(var(--accent-rgb), 0.5);
+  background: rgba(var(--accent-rgb), 0.12);
 }
 
 .aw-badge-danger {
   color: var(--color-danger);
-  border-color: rgba(255, 77, 109, 0.35);
-  background: rgba(255, 77, 109, 0.08);
+  border-color: rgba(var(--danger-rgb, 226, 144, 154), 0.35);
+  background: rgba(var(--danger-rgb, 226, 144, 154), 0.08);
 }
 
 .aw-badge-mute {
@@ -358,8 +358,8 @@ body.aop-workout-open {
 }
 
 .aw-bar-gold > span {
-  background: linear-gradient(90deg, #a86f12, var(--color-gold));
-  box-shadow: 0 0 10px rgba(242, 179, 61, 0.6);
+  background: linear-gradient(90deg, var(--gold), var(--color-gold));
+  box-shadow: 0 0 10px rgba(var(--gold-rgb, 201, 169, 106), 0.6);
 }
 
 .aw-stat {
@@ -381,7 +381,7 @@ body.aop-workout-open {
 }
 
 .aw-text-blue {
-  color: #8fb3ff;
+  color: var(--accent);
 }
 
 .aw-text-danger {
@@ -518,7 +518,7 @@ body.aop-workout-open {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(2, 4, 10, 0.72);
+  background: rgba(var(--t-s0-rgb), 0.72);
 }
 
 .aw-modal {
@@ -599,7 +599,7 @@ body.aop-workout-open {
   padding: 10px 14px;
   border-radius: 14px;
   border: 1px solid var(--color-line);
-  background: rgba(14, 21, 36, 0.9);
+  background: rgba(var(--t-s2-rgb), 0.9);
   font-size: 14px;
   line-height: 1.9;
   white-space: pre-wrap;
@@ -613,7 +613,7 @@ body.aop-workout-open {
 }
 
 .aw-msg-ai .aw-bubble {
-  border-color: rgba(242, 179, 61, 0.3);
+  border-color: rgba(var(--gold-rgb, 201, 169, 106), 0.3);
 }
 
 .aw-typing {
@@ -855,8 +855,8 @@ body.aop-workout-open .aop-workout-mount{position:fixed;inset:0;z-index:55}
 }
 
 .aw-card{
-  border:1px solid var(--color-line,#1b2740) !important;
-  background:linear-gradient(150deg,#0a1120 0%,#060b14 68%) !important;
+  border:1px solid var(--color-line,var(--t-line)) !important;
+  background:linear-gradient(150deg,var(--t-s2) 0%,var(--t-s1) 68%) !important;
   padding:clamp(12px,2vw,16px) !important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.05) !important;
   min-width:0;
@@ -864,7 +864,7 @@ body.aop-workout-open .aop-workout-mount{position:fixed;inset:0;z-index:55}
 
 .aw-title{font-size:clamp(18px,3vw,22px) !important;line-height:1.5 !important}
 .aw-title-sm{font-size:13.5px !important;line-height:1.7 !important}
-.aw-sub{font-size:12px !important;line-height:1.9 !important;color:var(--color-mute,#8aa0bf)}
+.aw-sub{font-size:12px !important;line-height:1.9 !important;color:var(--color-mute,var(--t-mute))}
 .aw-kicker{font-size:12px !important;letter-spacing:.08em}
 
 /* Header row of every view: title block + actions that wrap instead of colliding. */
@@ -889,8 +889,8 @@ body.aop-workout-open .aop-workout-mount{position:fixed;inset:0;z-index:55}
   align-items:center;
   gap:6px;
   padding:8px 10px;
-  border:1px solid var(--color-line,#1b2740);
-  background:#070c16;
+  border:1px solid var(--color-line,var(--t-line));
+  background:var(--t-s1);
 }
 .aw-transport-btn{
   display:inline-flex;
@@ -898,9 +898,9 @@ body.aop-workout-open .aop-workout-mount{position:fixed;inset:0;z-index:55}
   gap:6px;
   min-height:30px;
   padding:0 10px;
-  border:1px solid #22355a;
-  background:#0a1120;
-  color:#8aa0bf;
+  border:1px solid var(--t-line);
+  background:var(--t-s2);
+  color:var(--t-mute);
   font:inherit;
   font-size:12px;
   font-weight:700;
@@ -909,7 +909,7 @@ body.aop-workout-open .aop-workout-mount{position:fixed;inset:0;z-index:55}
 .aw-transport-btn svg{flex:0 0 auto;display:block}
 .aw-transport-btn:hover,
 .aw-transport-btn:focus-visible{color:var(--accent);border-color:rgba(var(--accent-rgb),.5)}
-.aw-transport-btn.is-on{color:var(--color-gold,#f2b33d);border-color:rgba(242,179,61,.5)}
+.aw-transport-btn.is-on{color:var(--color-gold,var(--gold));border-color:rgba(var(--gold-rgb, 201, 169, 106), .5)}
 
 /* Session/video frames keep an exact pixel ratio so GIFs never jump. */
 .aw-anim{aspect-ratio:480/420;contain:layout paint}
@@ -934,7 +934,7 @@ body:not(.aop-workout-open) .aop-workout-mount{display:none !important}
 .aw-btn-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:0 0 16px}
 .aw-btn-icon svg{width:16px;height:16px;display:block}
 .aw-card.aw-action{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:start;cursor:pointer;border-radius:0!important}
-.aw-action-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #22355a;color:var(--accent,#3be8ff)}
+.aw-action-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid var(--t-line);color:var(--accent)}
 .aw-action-icon svg{width:20px;height:20px;display:block}
 
 /* خوانایی آمار و فرم گفت‌وگو در همهٔ عرض‌ها */
@@ -949,7 +949,7 @@ body:not(.aop-workout-open) .aop-workout-mount{display:none !important}
 @media(min-height:360px){
   html:has(.aw-session.is-ready),body:has(.aw-session.is-ready){overflow:hidden}
   .anim-rise:has(.aw-session.is-ready),.frame:has(.aw-session.is-ready){animation:none!important;transform:none!important;filter:none!important;perspective:none!important}
-  .aw-session.is-ready{position:fixed;inset:0;z-index:1000;box-sizing:border-box;background:#05070e;padding:calc(env(safe-area-inset-top, 0px) + 12px) max(16px,env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(16px,env(safe-area-inset-left, 0px));gap:10px;align-items:stretch;overflow-y:auto}
+  .aw-session.is-ready{position:fixed;inset:0;z-index:1000;box-sizing:border-box;background:var(--t-s0);padding:calc(env(safe-area-inset-top, 0px) + 12px) max(16px,env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 12px) max(16px,env(safe-area-inset-left, 0px));gap:10px;align-items:stretch;overflow-y:auto}
   .aw-session.is-ready>*{width:100%;max-width:560px;margin-inline:auto}
   .aw-session.is-ready>.aw-card{flex:1 1 0;min-height:0;gap:8px;justify-content:center}
   .aw-session.is-ready .aw-anim{width:auto;max-width:100%;height:min(42vh,340px);max-height:100%;flex:0 1 auto;aspect-ratio:480/420}
@@ -961,7 +961,7 @@ body:not(.aop-workout-open) .aop-workout-mount{display:none !important}
 @media(min-width:480px) and (max-height:359px){
   html:has(.aw-session.is-ready),body:has(.aw-session.is-ready){overflow:hidden}
   .anim-rise:has(.aw-session.is-ready),.frame:has(.aw-session.is-ready){animation:none!important;transform:none!important;filter:none!important;perspective:none!important}
-  .aw-session.is-ready{position:fixed;inset:0;z-index:1000;box-sizing:border-box;background:#05070e;padding:8px 16px;gap:6px;overflow-y:auto}
+  .aw-session.is-ready{position:fixed;inset:0;z-index:1000;box-sizing:border-box;background:var(--t-s0);padding:8px 16px;gap:6px;overflow-y:auto}
   .aw-session.is-ready>*{width:100%;max-width:700px;margin-inline:auto}
   .aw-session.is-ready>.aw-card{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,32%);grid-template-rows:auto auto auto;align-content:center;align-items:center;gap:4px 12px;text-align:start}
   .aw-session.is-ready .aw-anim{grid-column:2;grid-row:1 / 4;width:auto;height:min(43vh,150px);max-width:100%;justify-self:center}
@@ -977,7 +977,7 @@ body:not(.aop-workout-open) .aop-workout-mount{display:none !important}
 
    AOP owns everything visible here: square corners (the sheet zeroes its own
    radius because the platform's `border-radius:0 !important` pass comes first
-   in this file), the cyan primary, the ink/mute palette, Vazirmatn + Chakra
+   in this file), the active theme accent, the ink/mute palette, Vazirmatn + Chakra
    Petch, and the 44px minimum target.
    ========================================================================== */
 
@@ -1058,15 +1058,15 @@ html.aw-session-live body {
   padding: 0;
   border: 1px solid rgba(80, 100, 138, 0.45);
   border-radius: 0;
-  background: #0a1120;
-  color: var(--color-ink, #e6f1ff);
+  background: var(--t-s2);
+  color: var(--color-ink, var(--t-ink));
   cursor: pointer;
   transition: border-color 0.16s ease, color 0.16s ease;
 }
 .aw-session .aw-round:hover,
 .aw-session .aw-round:focus-visible {
-  color: var(--color-cyan, #3be8ff);
-  border-color: rgba(59, 232, 255, 0.6);
+  color: var(--color-cyan, var(--accent));
+  border-color: rgba(var(--accent-rgb), 0.6);
 }
 .aw-session .aw-round svg {
   display: block;
@@ -1078,12 +1078,12 @@ html.aw-session-live body {
 /* the same pause/resume action lives in the corner: a thumb reaches it without
    crossing the screen, and its icon carries the state (pause ⇄ play) */
 .aw-session .aw-round-pause {
-  border-color: rgba(59, 232, 255, 0.45);
-  color: var(--color-cyan, #3be8ff);
+  border-color: rgba(var(--accent-rgb), 0.45);
+  color: var(--color-cyan, var(--accent));
 }
 .aw-session .aw-round-pause.is-paused {
-  border-color: rgba(242, 179, 61, 0.6);
-  color: var(--color-gold, #f2b33d);
+  border-color: rgba(var(--gold-rgb, 201, 169, 106), 0.6);
+  color: var(--color-gold, var(--gold));
 }
 /* the row is: 44px control · centred text · 44px control */
 .aw-session.is-live .aw-session-head {
@@ -1122,7 +1122,7 @@ html.aw-session-live body {
   font-size: 13px;
   font-weight: 700;
   line-height: 1.6;
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1141,7 +1141,7 @@ html.aw-session-live body {
   gap: 8px;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-session .aw-rail-text,
 .aw-session .aw-rail-pct {
@@ -1151,27 +1151,27 @@ html.aw-session-live body {
 }
 .aw-session .aw-rail-pct {
   font-weight: 700;
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
 }
 .aw-session .aw-rail-track {
   position: relative;
   height: 5px;
   overflow: hidden;
   border: 1px solid rgba(80, 100, 138, 0.45);
-  background: #0b1220;
+  background: var(--t-s2);
 }
 .aw-session .aw-rail-track > span {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
   width: 100%;
-  background: linear-gradient(90deg, #1e4fd8, #3be8ff);
+  background: linear-gradient(90deg, var(--accent), var(--accent));
   transform: scaleX(var(--p, 0));
   transform-origin: 100% 50%; /* RTL: grows from the start (right) edge */
   transition: transform 0.4s ease;
 }
 .aw-session.is-complete .aw-rail-track > span {
-  background: linear-gradient(90deg, #a86f12, #f2b33d);
+  background: linear-gradient(90deg, var(--gold), var(--gold));
 }
 
 /* --- the stage: art, then name + help, then the hero number ------------- */
@@ -1182,8 +1182,8 @@ html.aw-session-live body {
   min-height: 0;
   padding: 0 !important;
   overflow: hidden;
-  background: linear-gradient(165deg, #0a1120 0%, #060b14 70%) !important;
-  border: 1px solid #333d5c !important;
+  background: linear-gradient(165deg, var(--t-s2) 0%, var(--t-s1) 70%) !important;
+  border: 1px solid var(--t-line) !important;
 }
 .aw-session .aw-work-visual {
   position: relative;
@@ -1204,10 +1204,10 @@ html.aw-session-live body {
   border: 0;
   border-radius: 0;
   background:
-    radial-gradient(circle at 50% 42%, rgba(59, 232, 255, 0.07), transparent 62%),
+    radial-gradient(circle at 50% 42%, rgba(var(--accent-rgb), 0.07), transparent 62%),
     repeating-linear-gradient(0deg, rgba(80, 100, 138, 0.06) 0 1px, transparent 1px 26px),
     repeating-linear-gradient(90deg, rgba(80, 100, 138, 0.06) 0 1px, transparent 1px 26px),
-    #05080f;
+    var(--t-s0);
 }
 .aw-session .aw-pos {
   position: absolute;
@@ -1215,8 +1215,8 @@ html.aw-session-live body {
   inset-inline-end: 8px;
   padding: 2px 8px;
   border: 1px solid rgba(80, 100, 138, 0.6);
-  background: rgba(5, 7, 14, 0.9);
-  color: var(--color-ink, #e6f1ff);
+  background: rgba(var(--t-s0-rgb), 0.9);
+  color: var(--color-ink, var(--t-ink));
   font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
   font-size: 12px;
   font-weight: 700;
@@ -1236,8 +1236,8 @@ html.aw-session-live body {
   position: absolute;
   inset-block-start: 8px;
   inset-inline-start: 8px;
-  border-color: rgba(59, 232, 255, 0.45);
-  background: rgba(5, 7, 14, 0.9) !important;
+  border-color: rgba(var(--accent-rgb), 0.45);
+  background: rgba(var(--t-s0-rgb), 0.9) !important;
 }
 
 /* info block = the reference's centred caption + the big timer */
@@ -1263,7 +1263,7 @@ html.aw-session-live body {
   font-weight: 800;
   line-height: 1.3 !important;
   text-align: center;
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
 }
 .aw-session .aw-work-badges {
   display: flex;
@@ -1281,10 +1281,10 @@ html.aw-session-live body {
   text-overflow: ellipsis;
   font-size: 12px !important;
   line-height: 1.7;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-session .aw-next-hint b {
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
   font-weight: 700;
 }
 
@@ -1321,9 +1321,9 @@ html.aw-session-live body {
   font-weight: 700;
   line-height: 1;
   text-align: center;
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 26px rgba(59, 232, 255, 0.16);
+  text-shadow: 0 0 26px rgba(var(--accent-rgb), 0.16);
 }
 .aw-session .aw-timer-cap {
   display: block;
@@ -1332,7 +1332,7 @@ html.aw-session-live body {
   font-weight: 700;
   line-height: 1.7;
   text-align: center;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-strip-track {
   position: relative;
@@ -1340,14 +1340,14 @@ html.aw-session-live body {
   height: 4px;
   overflow: hidden;
   border: 1px solid rgba(80, 100, 138, 0.45);
-  background: #0b1220;
+  background: var(--t-s2);
 }
 .aw-strip-track > span {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
   width: 100%;
-  background: linear-gradient(90deg, #1e4fd8, #3be8ff);
+  background: linear-gradient(90deg, var(--accent), var(--accent));
   transform: scaleX(var(--p, 0));
   transform-origin: 100% 50%;
   transition: transform 0.4s ease;
@@ -1368,7 +1368,7 @@ html.aw-session-live body {
   font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
 }
 .aw-session .aw-reps-v b {
   font-size: clamp(50px, 16vw, 72px) !important;
@@ -1378,13 +1378,13 @@ html.aw-session-live body {
   font-family: var(--font-fa, "Vazirmatn", sans-serif);
   font-size: 22px;
   font-weight: 700;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-session .aw-reps-cap {
   font-family: var(--font-fa, "Vazirmatn", sans-serif);
   font-size: 12px !important;
   line-height: 1.7;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-session .aw-reps .aw-bar {
   width: 100%;
@@ -1393,7 +1393,7 @@ html.aw-session-live body {
 .aw-session .aw-bar {
   height: 8px;
   border: 1px solid rgba(80, 100, 138, 0.45);
-  background: #0b1220;
+  background: var(--t-s2);
 }
 
 /* --- transport: four equal corner controls, then the wide primary --------- */
@@ -1474,9 +1474,9 @@ html.aw-session-live body {
   height: 56px;
   min-height: 56px;
   padding: 0;
-  border: 1px solid #33496d;
-  background: #0a1120;
-  color: var(--color-mute, #8aa0bf);
+  border: 1px solid var(--t-line);
+  background: var(--t-s2);
+  color: var(--color-mute, var(--t-mute));
   font: inherit;
   cursor: pointer;
   transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
@@ -1487,30 +1487,30 @@ html.aw-session-live body {
 }
 .aw-tbtn:hover:not(:disabled),
 .aw-tbtn:focus-visible {
-  color: var(--color-ink, #e6f1ff);
-  border-color: rgba(59, 232, 255, 0.65);
+  color: var(--color-ink, var(--t-ink));
+  border-color: rgba(var(--accent-rgb), 0.65);
 }
 .aw-tbtn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
-/* the one primary action: AOP cyan fill, dark ink, square corners */
+/* the primary action follows the active theme accent and foreground */
 .aw-tbtn-primary {
   gap: 0;
   padding-inline: 16px;
-  border-color: rgba(59, 232, 255, 0.85);
-  background: linear-gradient(180deg, #7ef1ff, #23c9e6);
-  color: #041018;
+  border-color: rgba(var(--accent-rgb), 0.85);
+  background: linear-gradient(180deg, var(--accent), var(--accent));
+  color: var(--t-on-accent);
   font-family: var(--font-fa, "Vazirmatn", sans-serif);
   font-size: 15px;
   font-weight: 800;
-  box-shadow: 0 10px 26px -18px rgba(59, 232, 255, 0.95);
+  box-shadow: 0 10px 26px -18px rgba(var(--accent-rgb), 0.95);
 }
 .aw-tbtn-primary:hover:not(:disabled),
 .aw-tbtn-primary:focus-visible {
-  color: #041018;
-  background: linear-gradient(180deg, #9df6ff, #3be8ff);
-  border-color: #3be8ff;
+  color: var(--t-on-accent);
+  background: linear-gradient(180deg, var(--accent), var(--accent));
+  border-color: var(--accent);
 }
 .aw-tbtn-label {
   white-space: nowrap;
@@ -1557,12 +1557,12 @@ html.aw-session-live body {
   white-space: nowrap;
   text-overflow: ellipsis;
   line-height: 1.35;
-  border-bottom: 1px dashed rgba(59, 232, 255, 0.3);
+  border-bottom: 1px dashed rgba(var(--accent-rgb), 0.3);
 }
 .aw-exname-btn:hover,
 .aw-exname-btn:focus-visible {
-  border-bottom-color: rgba(59, 232, 255, 0.55);
-  color: var(--color-cyan, #3be8ff);
+  border-bottom-color: rgba(var(--accent-rgb), 0.55);
+  color: var(--color-cyan, var(--accent));
 }
 /* the back corner: the arrow is the label, so it keeps the plain round shape */
 .aw-session .aw-round-back {
@@ -1573,12 +1573,12 @@ html.aw-session-live body {
 .aw-session .aw-tbtn-ghost {
   border-color: rgba(80, 100, 138, 0.35);
   background: transparent;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-session .aw-tbtn-ghost:hover:not(:disabled),
 .aw-session .aw-tbtn-ghost:focus-visible {
-  color: var(--color-cyan, #3be8ff);
-  border-color: rgba(59, 232, 255, 0.5);
+  color: var(--color-cyan, var(--accent));
+  border-color: rgba(var(--accent-rgb), 0.5);
 }
 
 /* --- guide sheet ------------------------------------------------------- */
@@ -1592,7 +1592,7 @@ html.aw-session-live body {
   /* above the workout module's fixed layer (55) and the ready screen's own
      full-viewport layer (1000) */
   z-index: 1100;
-  background: rgba(2, 4, 10, 0.78);
+  background: rgba(var(--t-s0-rgb), 0.78);
 }
 .aw-sheet {
   position: fixed;
@@ -1605,10 +1605,10 @@ html.aw-session-live body {
   max-width: 560px;
   margin-inline: auto;
   padding: 0;
-  border: 1px solid #333d5c;
+  border: 1px solid var(--t-line);
   border-radius: 0;
-  background: linear-gradient(165deg, #0a1120, #060b14);
-  box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
+  background: linear-gradient(165deg, var(--t-s2), var(--t-s1));
+  box-shadow: 0 30px 80px -40px color-mix(in srgb, var(--t-shadow-c, #000) 90%, transparent);
   overflow: hidden;
 }
 @media (min-height: 640px) {
@@ -1631,7 +1631,7 @@ html.aw-session-live body {
   font-size: 15px;
   font-weight: 800;
   line-height: 1.6;
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1645,17 +1645,17 @@ html.aw-session-live body {
   min-height: 44px;
   flex: 0 0 44px;
   padding: 0;
-  border: 1px solid #33496d;
-  background: #0a1120;
-  color: var(--color-mute, #8aa0bf);
+  border: 1px solid var(--t-line);
+  background: var(--t-s2);
+  color: var(--color-mute, var(--t-mute));
   font-size: 17px;
   font-weight: 700;
   cursor: pointer;
 }
 .aw-sheet-close:hover,
 .aw-sheet-close:focus-visible {
-  color: var(--color-ink, #e6f1ff);
-  border-color: rgba(59, 232, 255, 0.6);
+  color: var(--color-ink, var(--t-ink));
+  border-color: rgba(var(--accent-rgb), 0.6);
 }
 /* the panel itself takes first focus, so the reading order starts at the title;
    it is a container, not a control, so its own ring is suppressed and the ring
@@ -1665,7 +1665,7 @@ html.aw-session-live body {
   outline: none;
 }
 .aw-sheet :focus-visible {
-  outline: 2px solid var(--color-cyan, #3be8ff);
+  outline: 2px solid var(--color-cyan, var(--accent));
   outline-offset: 2px;
 }
 .aw-sheet-body {
@@ -1691,13 +1691,13 @@ html.aw-session-live body {
 .aw-sheet-kicker {
   font-size: 12px !important;
   letter-spacing: 0.06em;
-  color: var(--color-cyan, #3be8ff);
+  color: var(--color-cyan, var(--accent));
 }
 .aw-sheet-lead {
   margin: 0;
   font-size: 13px;
   line-height: 2;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 /* the tips are «نکات», one row each with a cyan bullet — not a wall of text */
 .aw-sheet-tips {
@@ -1713,7 +1713,7 @@ html.aw-session-live body {
   padding-inline-start: 16px;
   font-size: 13px;
   line-height: 1.9;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-sheet-tips li[dir="ltr"] {
   text-align: start;
@@ -1726,7 +1726,7 @@ html.aw-session-live body {
   inset-inline-start: 0;
   width: 5px;
   height: 5px;
-  background: var(--color-cyan, #3be8ff);
+  background: var(--color-cyan, var(--accent));
 }
 .aw-sheet-actions {
   flex: 0 0 auto;
@@ -1779,8 +1779,8 @@ html.aw-session-live body {
 }
 .aw-session .aw-rest-head .aw-timer {
   font-size: clamp(54px, 17vw, 78px) !important;
-  color: var(--color-gold, #f2b33d);
-  text-shadow: 0 0 26px rgba(242, 179, 61, 0.18);
+  color: var(--color-gold, var(--gold));
+  text-shadow: 0 0 26px rgba(var(--gold-rgb, 201, 169, 106), 0.18);
 }
 .aw-session .aw-rest-next {
   display: grid;
@@ -1789,7 +1789,7 @@ html.aw-session-live body {
   gap: 10px;
   padding: 8px 10px;
   border: 1px dashed rgba(80, 100, 138, 0.6) !important;
-  background: rgba(5, 7, 14, 0.5) !important;
+  background: rgba(var(--t-s0-rgb), 0.5) !important;
 }
 .aw-rest-next-copy {
   display: flex;
@@ -1820,7 +1820,7 @@ html.aw-session-live body {
   grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   width: 100%;
   border: 1px solid rgba(80, 100, 138, 0.5) !important;
-  background: rgba(5, 7, 14, 0.55) !important;
+  background: rgba(var(--t-s0-rgb), 0.55) !important;
 }
 .aw-session .aw-fact {
   display: flex;
@@ -1838,18 +1838,18 @@ html.aw-session-live body {
   font-size: 22px;
   font-weight: 700;
   line-height: 1.3;
-  color: var(--color-ink, #e6f1ff);
+  color: var(--color-ink, var(--t-ink));
 }
 .aw-session .aw-fact span {
   font-size: 12px !important;
   line-height: 1.6;
-  color: var(--color-mute, #8aa0bf);
+  color: var(--color-mute, var(--t-mute));
 }
 .aw-session .aw-ready-hint {
   text-align: center;
 }
 .aw-session .aw-done .aw-big {
-  color: var(--color-gold, #f2b33d);
+  color: var(--color-gold, var(--gold));
 }
 
 /* --- tiny phones (≤ 600px tall): the position badge already says «۲ / ۱۸»,

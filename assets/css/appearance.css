@@ -1,0 +1,1659 @@
+/* =============================================================================
+   appearance.css — APPEARANCE / ظاهر سیستم  (theme engine)
+   User-selectable colour themes for LaLaMoz.
+
+   HOW THE THEMES WORK
+   -------------------
+   The UI is drawn from a small set of design tokens. app.css used to hard-code
+   literal colours ("#05070e", "rgba(5,8,16,.88)"), which meant a theme could
+   only re-colour the few pieces that happened to use a token — that is why the
+   first light theme produced black cards and invisible text.
+
+   This file defines one *palette contract* that every stylesheet now reads:
+
+     surfaces   --t-s0  page canvas            (darkest in dark, lightest in light)
+                --t-s1  header / raised bar
+                --t-s2  card surface            (the old .frame)
+                --t-s3  nested panel / input
+                --t-s4  hover & selected fill
+     lines      --t-line (soft divider)  --t-line2 (visible border)
+                --t-line-strong (control border)
+     text       --t-ink  --t-mute  --t-faint  --t-on-accent
+     effects    --t-veil (scrim)  --t-glow (rgba of the accent)
+
+   A theme only sets these values (plus its accent). Everything else follows,
+   so a theme cannot half-apply: there is no second place to forget.
+
+   Presets
+     1) sage  — نعناعی آرام    : the owner's supplied light palette
+                                #A8B5A0 #C7D3C1 #F2F5EF #FAFAF7
+     2) navy  — شبِ ناو و ماسه : the owner's supplied dark palette
+                                #24344D + #FCF3B2
+     3) dawn  — سپیدهٔ گرم     : researched light theme (see docs/appearance-themes.md)
+
+   Accessibility: every theme's ink/mute pair is checked against its own
+   surfaces by scripts/test_appearance_themes.mjs (WCAG 2.2 AA, 4.5:1 body /
+   3:1 UI). Focus outlines stay a separate colour from decoration, and state
+   colour is never the only signal.
+   ========================================================================== */
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   DEFAULT (no theme chosen): «شب زغالی» / NINJA — the owner's choice
+   (2026-12-09). Charcoal night #0B0D10 with one katana-steel accent #9FC6D8.
+
+   This is the *same* palette as preset 5 below, declared once here and once
+   there on purpose: `:root` is the baseline a page that only loads app.css
+   paints with, and `html[data-theme="ninja"]` is what the picker applies.
+   Keep the two blocks byte-identical in values if either one changes.
+
+   Interaction colours are NOT the old blue-gold shell's: primary fills are
+   steel mixed into the card, not a saturated cyan, so the accent stays the
+   quietest thing on a night screen.
+   ───────────────────────────────────────────────────────────────────────────── */
+:root,
+html[data-theme="system"] {
+  color-scheme: dark;
+
+  --t-s0: #0b0d10;
+  --t-s0-rgb: 11, 13, 16;   /* page */
+  --t-s1: #101418;
+  --t-s1-rgb: 16, 20, 24;   /* header / bars  */
+  --t-s2: #151b21;
+  --t-s2-rgb: 21, 27, 33;   /* cards          */
+  --t-s3: #101418;   /* inputs/nested  */
+  --t-s4: #1d252d;   /* hover/fill     */
+  --t-veil: rgba(6, 8, 10, .78);
+  /* the sticky header sits on a scrim just short of the page black */
+  --t-header-rgb: 6, 8, 10;
+
+  --t-line: #2f3a44;
+  --t-line-rgb: 47, 58, 68;
+  --t-line2: #43525e;
+  --t-line-strong: #5a6c7a;
+
+  --t-ink: #e8eef3;
+  --t-mute: #b3c0ca;
+  --t-faint: #8e9ca7;
+  --t-on-accent: #08110f;
+  --shadow-violet: #a9b7e8;
+
+  /* Semantic colours of the charcoal shell: low chroma, so success / warning /
+     danger remain the only saturated notes (and are still readable). */
+  --gold: #c9a96a; --gold-rgb: 201, 169, 106;
+  --success: #8fbf9a; --success-rgb: 143, 191, 154;
+  --danger: #e2909a; --danger-rgb: 226, 144, 154;
+  --warning: #c9a96a;
+  --gold-glow: 0 0 12px -4px rgba(201, 169, 106, .32);
+
+  /* Interaction fills of this shell. Steel is the only accent, so a primary
+     action is a steel wash on the card rather than a glowing cyan bar. */
+  --shell-btn-bg: #151b21;
+  --shell-btn-primary: #22303a;
+  --shell-btn-primary-hover: #2b3b47;
+  --shell-btn-primary-line: #5a6c7a;
+  --shell-btn-primary-line-hover: color-mix(in srgb, var(--accent) 72%, var(--t-ink));
+  --shell-btn-ghost-hover: #1b232a;
+  --shell-btn-danger-bg: #2b1d21;
+  --shell-btn-danger-line: #a9767c;
+  --shell-btn-gold-bg: #282319;
+  --shell-btn-gold-line: #8f7c55;
+
+  /* Secondary identity steps: the violet reads as a cold grey on charcoal. */
+  --shell-violet-line: #5b6480;
+  --shell-level-line: #4a5368;
+  --shell-active-bg: #22303a;
+
+  --t-glow: rgba(159, 198, 216, .26);
+  --t-grid: rgba(67, 82, 94, .3);      /* console background grid */
+  --t-grad-from: #151b21;
+  --t-grad-to: #0b0d10;
+
+  /* — the palette itself. Default and preset 5 must carry the SAME values. — */
+  /* --accent / --accent-rgb / --color-cyan عمداً بدون `!important`‌اند:
+     لایهٔ تمِ JS همین سه توکن را inline روی <html> می‌نویسد
+     (appearance.js:applyAccentVars برای «رنگ تأکیدی» و appearance-custom.js:paint
+     برای پالت سفارشی)، و یک `!important` در شیت، inline را می‌بازد — پس انتخابِ
+     کاربر بی‌صدا دور ریخته می‌شد. اندازه‌گیری قبل از اصلاح: روی
+     `data-theme="ninja"` مقدار inline ‏#7CC7EE بود ولی computed هنوز
+     #9fc6d8؛ و پالت سفارشی #7a3bc8 روی صفحه نمی‌آمد.
+     بدون !important هم برنده‌ایم: appearance.css لایه‌نشده است و بعد از
+     app.css (لایهٔ theme) می‌آید، و سلکتور html[data-theme="…"] (0,1,1) از
+     :root (0,1,0) بالاتر است.  */
+  --accent: #9fc6d8;
+  --primary-fill: var(--accent);
+  --primary-ink: var(--t-on-accent);
+  --primary-line: var(--accent);
+  --accent-rgb: 159, 198, 216;
+  --color-cyan: #9fc6d8;
+
+  /* kept for the older tokens that components still reference directly */
+  --void: var(--t-s0);
+  --abyss: var(--t-s1);
+  --panel: var(--t-s2);
+  /* nested-panel surface: a *lighter* surface than the card, as in the shell */
+  --panel2: var(--t-s4);
+  --line: var(--t-line);
+  --line2: var(--t-line2);
+  --ink: var(--t-ink);
+  --mute: var(--t-mute);
+  --faint: var(--t-faint);
+
+  --blue: #9fc6d8;
+  --blue-rgb: 159, 198, 216;
+  --cyan: #9fc6d8;
+  --system-blue: #9fc6d8;
+  --line-deep-rgb: 47, 58, 68;
+  --cyan-glow: 0 0 12px -4px rgba(159, 198, 216, .34);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   1) SAGE — نعناعی آرام   (light)
+   Supplied palette: #A8B5A0 (sage), #C7D3C1 (mist sage), #F2F5EF (paper),
+   #FAFAF7 (canvas). Green reads as growth/balance, which fits a
+   personal-development product, and the warm off-white avoids the clinical
+   glare of pure white. The supplied sage is too light to carry body text, so
+   text and actions use a darkened derivative (#43603F: 6.0:1 on the canvas and
+   4.9:1 even on the tinted chip fill; white text on it is 7.0:1).
+   ───────────────────────────────────────────────────────────────────────────── */
+html[data-theme="sage"] {
+  color-scheme: light;
+
+  --t-s0: #fafaf7;
+  --t-s0-rgb: 250, 250, 247;
+  --t-s1: #f2f5ef;
+  --t-s1-rgb: 242, 245, 239;
+  --t-s2: #ffffff;
+  --t-s2-rgb: 255, 255, 255;
+  --t-s3: #f2f5ef;
+  --t-s4: #e8eee3;
+  --t-veil: rgba(44, 53, 42, .38);
+
+  --t-line: #dde5d8;
+  --t-line-rgb: 221, 229, 216;
+  --t-line2: #c7d3c1;
+  --t-line-strong: #a8b5a0;
+
+  --t-ink: #2c352a;
+  --t-mute: #53614c;
+  --t-faint: #63705a;
+  --t-on-accent: #ffffff;
+
+  --t-glow: rgba(76, 106, 72, .22);
+  --t-grid: rgba(168, 181, 160, .16);
+  --t-grad-from: #ffffff;
+  --t-grad-to: #f4f6f0;
+
+  --shadow-violet: #6b5aa6;
+  --accent: #43603f;
+  --primary-fill: var(--accent);
+  --primary-ink: var(--t-on-accent);
+  --primary-line: var(--accent);
+  --accent-rgb: 67, 96, 63;
+  --color-cyan: #43603f;
+
+  --void: var(--t-s0);
+  --abyss: var(--t-s1);
+  --panel: var(--t-s2);
+  /* nested-panel surface: the original shell used a *lighter* surface here
+     than the card, not the darker input fill */
+  --panel2: var(--t-s4);
+  --line: var(--t-line);
+  --line2: var(--t-line2);
+  --ink: var(--t-ink);
+  --mute: var(--t-mute);
+  --faint: var(--t-faint);
+
+  --blue: #43603f;
+  --blue-rgb: 67, 96, 63;
+  --cyan: #43603f;
+  --system-blue: #43603f;
+  --gold: #7a5d18;
+  --gold-rgb: 122, 93, 24;
+  --success: #316034;
+  --success-rgb: 49, 96, 52;
+  --warning: #8a6413;
+  --danger: #a33c4c;
+  --danger-rgb: 163, 60, 76;
+  --line-deep-rgb: 221, 229, 216;
+  --cyan-glow: 0 0 12px -4px rgba(76, 106, 72, .3);
+  --gold-glow: 0 0 12px -4px rgba(138, 106, 31, .3);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   2) NAVY — شبِ ناو و ماسه   (dark)
+   Supplied palette #24344D (deep navy) + #FCF3B2 (warm sand). Deep blue keeps
+   evening eye-strain low; the warm sand accent carries motivation without the
+   neon vibration a saturated cyan gets on near-black. Sand is light, so
+   anything drawn on it uses dark ink (--t-on-accent).
+   ───────────────────────────────────────────────────────────────────────────── */
+html[data-theme="navy"] {
+  color-scheme: dark;
+
+  --t-s0: #1b2740;
+  --t-s0-rgb: 27, 39, 64;
+  --t-s1: #141d33;
+  --t-s1-rgb: 20, 29, 51;
+  --t-s2: #24344d;
+  --t-s2-rgb: 36, 52, 77;
+  --t-s3: #141d33;
+  --t-s4: #2c3f5e;
+  --t-veil: rgba(10, 16, 28, .74);
+
+  --t-line: #3a4f73;
+  --t-line-rgb: 58, 79, 115;
+  --t-line2: #55719c;
+  --t-line-strong: #6a86b0;
+
+  --t-ink: #f4f1e4;
+  --t-mute: #c3cde0;
+  --t-faint: #9fadc7;
+  --t-on-accent: #1b2740;
+  --shadow-violet: #bdb2f4;
+
+  --t-glow: rgba(252, 243, 178, .32);
+  --t-grid: rgba(85, 113, 156, .28);
+  --t-grad-from: #24344d;
+  --t-grad-to: #1b2740;
+
+  --accent: #fcf3b2;
+  --primary-fill: var(--accent);
+  --primary-ink: var(--t-on-accent);
+  --primary-line: var(--accent);
+  --accent-rgb: 252, 243, 178;
+  --color-cyan: #fcf3b2;
+
+  --void: var(--t-s0);
+  --abyss: var(--t-s1);
+  --panel: var(--t-s2);
+  /* nested-panel surface: the original shell used a *lighter* surface here
+     than the card, not the darker input fill */
+  --panel2: var(--t-s4);
+  --line: var(--t-line);
+  --line2: var(--t-line2);
+  --ink: var(--t-ink);
+  --mute: var(--t-mute);
+  --faint: var(--t-faint);
+
+  --blue: #fcf3b2;
+  --blue-rgb: 252, 243, 178;
+  --cyan: #fcf3b2;
+  --system-blue: #fcf3b2;
+  --gold: #f0d38a;
+  --gold-rgb: 240, 211, 138;
+  --success: #a8d4b4;
+  --success-rgb: 168, 212, 180;
+  --warning: #f0d38a;
+  --danger: #f0a3ac;
+  --danger-rgb: 240, 163, 172;
+  --line-deep-rgb: 58, 79, 115;
+  --cyan-glow: 0 0 12px -4px rgba(252, 243, 178, .4);
+  --gold-glow: 0 0 12px -4px rgba(240, 211, 138, .35);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   3) DAWN — سپیدهٔ گرم   (light, research-backed)
+   Why this palette (see docs/appearance-themes.md for the sources):
+     • A warm cream canvas (~#F7F2E9, about 8% less luminance than pure white)
+       keeps daylight reading comfortable; pure white forces maximum screen
+       brightness for the same legibility, which is what makes a bright theme
+       "glare at noon and glare at midnight".
+     • One cool landmark (deep teal #0F5F5C, 7.4:1 on the canvas) against warm
+       neutrals stops the warm palette from turning to mud and gives primary
+       actions a colour that is not also the error colour.
+     • Amber #8A5A0B is kept for *emphasis/rewards*, never for errors, because
+       amber already means "warning" in this product.
+     • Red stays reserved for destructive/error states (Elliot & Maier's
+       avoidance-motivation finding), so it never doubles as decoration.
+   ───────────────────────────────────────────────────────────────────────────── */
+html[data-theme="dawn"] {
+  color-scheme: light;
+
+  --t-s0: #f7f2e9;
+  --t-s0-rgb: 247, 242, 233;
+  --t-s1: #f1eade;
+  --t-s1-rgb: 241, 234, 222;
+  --t-s2: #fffdf7;
+  --t-s2-rgb: 255, 253, 247;
+  --t-s3: #f4eee2;
+  --t-s4: #ece3d3;
+  --t-veil: rgba(45, 36, 24, .40);
+
+  --t-line: #e2d8c6;
+  --t-line-rgb: 226, 216, 198;
+  --t-line2: #cfbfa9;
+  --t-line-strong: #a8987f;
+
+  --t-ink: #2b211b;
+  --t-mute: #5c4e43;
+  --t-faint: #665848;
+  --t-on-accent: #fffdf7;
+
+  --t-glow: rgba(15, 95, 92, .22);
+  --t-grid: rgba(168, 152, 127, .15);
+  --t-grad-from: #fffdf7;
+  --t-grad-to: #f6f0e5;
+
+  --shadow-violet: #6b4f9e;
+  --accent: #0f5f5c;
+  --primary-fill: var(--accent);
+  --primary-ink: var(--t-on-accent);
+  --primary-line: var(--accent);
+  --accent-rgb: 15, 95, 92;
+  --color-cyan: #0f5f5c;
+
+  --void: var(--t-s0);
+  --abyss: var(--t-s1);
+  --panel: var(--t-s2);
+  /* nested-panel surface: the original shell used a *lighter* surface here
+     than the card, not the darker input fill */
+  --panel2: var(--t-s4);
+  --line: var(--t-line);
+  --line2: var(--t-line2);
+  --ink: var(--t-ink);
+  --mute: var(--t-mute);
+  --faint: var(--t-faint);
+
+  --blue: #0f5f5c;
+  --blue-rgb: 15, 95, 92;
+  --cyan: #0f5f5c;
+  --system-blue: #0f5f5c;
+  --gold: #8a5a0b;
+  --gold-rgb: 138, 90, 11;
+  --success: #2e6b3a;
+  --success-rgb: 46, 107, 58;
+  --warning: #8a5a0b;
+  --danger: #a3352b;
+  --danger-rgb: 163, 53, 43;
+  --line-deep-rgb: 226, 216, 198;
+  --cyan-glow: 0 0 12px -4px rgba(15, 95, 92, .3);
+  --gold-glow: 0 0 12px -4px rgba(127, 83, 9, .3);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   DERIVED TOKENS — depth, glass, hairlines, state washes and motion.
+
+   These are computed from the palette above, so they exist for every preset
+   *and* for «تم من» (painted inline on <html>): no theme can forget them.
+   Nothing below may be a literal colour again — a component that needs a
+   shadow, a hairline, a hover fill or an accent wash reads one of these.
+
+     --t-card / --t-card-flat   card face (a whisper of accent at the top edge)
+     --t-rim                    inner 1px highlight (light on dark, dark on light)
+     --t-hair / --t-line-soft   dividers that should read quieter than --t-line
+     --t-glass / --t-glass-2    sticky bars and dialogs (translucent surfaces)
+     --t-shadow-c + --t-elev-*  depth; the shadow colour is mixed from the canvas,
+                                so a light theme gets soft grey instead of black
+     --t-accent-wash/-line/-glow  the only sanctioned way to tint with the accent
+     --t-focus-ring             one focus ring for the whole product
+     --t-ease-*, --t-dur-*      the motion contract (springs, not linear)
+   ───────────────────────────────────────────────────────────────────────────── */
+:root,
+html[data-theme] {
+  /* ── card faces ─────────────────────────────────────────────────────────── */
+  --t-card: linear-gradient(180deg,
+      color-mix(in srgb, var(--t-s2) 94%, var(--accent) 6%) 0%,
+      var(--t-s2) 44%,
+      color-mix(in srgb, var(--t-s2) 96%, var(--t-s0) 4%) 100%);
+  --t-card-flat: color-mix(in srgb, var(--t-s2) 96%, var(--accent) 4%);
+  --t-card-hover: color-mix(in srgb, var(--t-s2) 92%, var(--t-s4) 8%);
+
+  /* ── edges ──────────────────────────────────────────────────────────────── */
+  --t-rim: color-mix(in srgb, var(--t-ink) 11%, transparent);
+  --t-hair: color-mix(in srgb, var(--t-line2) 62%, transparent);
+  --t-line-soft: color-mix(in srgb, var(--t-line) 52%, transparent);
+
+  /* ── glass (restrained: bars, sheets, dialogs only) ─────────────────────── */
+  --t-glass: color-mix(in srgb, var(--t-s1) 82%, transparent);
+  --t-glass-2: color-mix(in srgb, var(--t-s1) 94%, transparent);
+  --t-glass-blur: blur(20px) saturate(1.35);
+
+  /* ── depth ──────────────────────────────────────────────────────────────── */
+  --t-shadow-c: color-mix(in oklab, var(--t-s0) 42%, #000);
+  --t-elev-1: 0 1px 2px color-mix(in srgb, var(--t-shadow-c) 40%, transparent);
+  --t-elev-2:
+    0 10px 30px -16px color-mix(in srgb, var(--t-shadow-c) 72%, transparent),
+    0 2px 6px -3px color-mix(in srgb, var(--t-shadow-c) 46%, transparent);
+  --t-elev-3:
+    0 26px 60px -28px color-mix(in srgb, var(--t-shadow-c) 82%, transparent),
+    0 8px 20px -12px color-mix(in srgb, var(--t-shadow-c) 58%, transparent);
+
+  /* ── accent washes (state, never decoration) ────────────────────────────── */
+  --t-accent-wash: color-mix(in srgb, var(--accent) 11%, transparent);
+  --t-accent-wash-2: color-mix(in srgb, var(--accent) 18%, transparent);
+  --t-accent-line: color-mix(in srgb, var(--accent) 46%, transparent);
+  --t-accent-glow: color-mix(in srgb, var(--accent) 26%, transparent);
+
+  /* ── focus ──────────────────────────────────────────────────────────────── */
+  --t-focus-ring:
+    0 0 0 2px var(--t-s0),
+    0 0 0 4px var(--accent);
+
+  /* ── motion contract (spring-out; nothing linear) ───────────────────────── */
+  --t-ease-spring: cubic-bezier(.22, 1, .28, 1);
+  --t-ease-out: cubic-bezier(.33, .7, .3, 1);
+  --t-ease-in: cubic-bezier(.5, 0, .75, 0);
+  --t-dur-1: 110ms;
+  --t-dur-2: 180ms;
+  --t-dur-3: 280ms;
+  --t-dur-4: 420ms;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   4) SAMURAI — کاغذ واسهی، مرکب سومِ، مهر شنگرفی   (light)
+   Washi paper #F3EDE1 · sumi ink #1E1A16 · vermilion seal #A3312A.
+   Note on red: this product reserves red for destructive states, but the owner
+   asked for a vermilion seal as the accent. The conflict is resolved by
+   *lightness*, not hue: the accent is a mid vermilion (6.1:1 on the card) while
+   --danger is a much darker crimson, so an error still reads as an error. The
+   gold of the rewards keeps the seal from being the only warm note.
+   ───────────────────────────────────────────────────────────────────────────── */
+html[data-theme="samurai"] {
+  color-scheme: light;
+
+  --t-s0: #f3ede1;
+  --t-s0-rgb: 243, 237, 225;
+  --t-s1: #eae2d3;
+  --t-s1-rgb: 234, 226, 211;
+  --t-s2: #fbf7ee;
+  --t-s2-rgb: 251, 247, 238;
+  --t-s3: #e7decd;
+  --t-s4: #e2d8c5;
+  --t-veil: rgba(30, 26, 22, .52);
+
+  --t-line: #d8ccb6;
+  --t-line-rgb: 216, 204, 182;
+  --t-line2: #c4b49a;
+  --t-line-strong: #a99575;
+
+  --t-ink: #1e1a16;
+  --t-mute: #5a5148;
+  --t-faint: #64594d;
+  --t-on-accent: #ffffff;
+  /* #7b6a9c was 4.11:1 on the #f3ede1 wash — under the 4.5:1 floor the
+     palette gate enforces; deepened to keep the required margin on all five
+     surfaces of the paper theme. */
+  --shadow-violet: #655484;
+
+  --t-glow: rgba(155, 46, 39, .22);
+  --t-grid: rgba(196, 180, 154, .38);
+  --t-grad-from: #fbf7ee;
+  --t-grad-to: #f3ede1;
+
+  --accent: #9b2e27;
+  --primary-fill: var(--accent);
+  --primary-ink: var(--t-on-accent);
+  --primary-line: var(--accent);
+  --accent-rgb: 155, 46, 39;
+  --color-cyan: #9b2e27;
+
+  --void: var(--t-s0);
+  --abyss: var(--t-s1);
+  --panel: var(--t-s2);
+  --panel2: var(--t-s3);
+  --line: var(--t-line);
+  --line2: var(--t-line2);
+  --ink: var(--t-ink);
+  --mute: var(--t-mute);
+  --faint: var(--t-faint);
+
+  --blue: #9b2e27;
+  --blue-rgb: 155, 46, 39;
+  --cyan: #9b2e27;
+  --system-blue: #9b2e27;
+  /* @8a5a0b was 4.43:1 on --t-s3 (#e7decd) — below the 4.5:1 floor the
+     palette gate enforces, so both gold and warning deepen together. */
+  --gold: #7f5309;
+  --gold-rgb: 127, 83, 9;
+  --success: #3e6b4a;
+  --success-rgb: 62, 107, 74;
+  --warning: #7f5309;
+  --danger: #7a1414;
+  --danger-rgb: 122, 20, 20;
+  --line-deep-rgb: 196, 180, 154;
+  --cyan-glow: 0 0 12px -4px rgba(155, 46, 39, .3);
+  --gold-glow: 0 0 12px -4px rgba(138, 90, 11, .3);
+}
+
+/* ACHAEMENID — inspired by documented polychrome at Susa and Persepolis:
+   lapis-like blue, turquoise, ochre/gold and warm ivory. This is a modern
+   accessible interpretation, not a claim that one fixed palette was used. */
+html[data-theme="achaemenid"] {
+  color-scheme: light;
+  --t-s0: #f3ebdd;
+  --t-s0-rgb: 243, 235, 221;
+  --t-s1: #eae1d0;
+  --t-s1-rgb: 234, 225, 208;
+  --t-s2: #fffcf5;
+  --t-s2-rgb: 255, 252, 245;
+  --t-s3: #e6dcc8;
+  --t-s4: #ded2bc;
+  --t-veil: rgba(40, 35, 29, .48);
+  --t-line: #d5c9b2;
+  --t-line-rgb: 213, 201, 178;
+  --t-line2: #b9a987;
+  --t-line-strong: #978461;
+  --t-ink: #28231d;
+  --t-mute: #554b3d;
+  --t-faint: #665a49;
+  --t-on-accent: #ffffff;
+  --shadow-violet: #5f4b7c;
+  --t-glow: rgba(35, 91, 143, .18);
+  --t-grid: rgba(151, 132, 97, .22);
+  --t-grad-from: #fffcf5;
+  --t-grad-to: #f3ebdd;
+  --accent: #235b8f;
+  --primary-fill: var(--accent);
+  --primary-ink: var(--t-on-accent);
+  --primary-line: var(--accent);
+  --accent-rgb: 35, 91, 143;
+  --color-cyan: #235b8f;
+  --void: var(--t-s0);
+  --abyss: var(--t-s1);
+  --panel: var(--t-s2);
+  --panel2: var(--t-s3);
+  --line: var(--t-line);
+  --line2: var(--t-line2);
+  --ink: var(--t-ink);
+  --mute: var(--t-mute);
+  --faint: var(--t-faint);
+  --blue: #235b8f;
+  --blue-rgb: 35, 91, 143;
+  --cyan: #1b7775;
+  --system-blue: #235b8f;
+  --gold: #76500a;
+  --gold-rgb: 118, 80, 10;
+  --success: #326341;
+  --success-rgb: 50, 99, 65;
+  --warning: #76500a;
+  --danger: #8d2925;
+  --danger-rgb: 141, 41, 37;
+  --line-deep-rgb: 185, 169, 135;
+  --cyan-glow: 0 0 12px -4px rgba(35, 91, 143, .28);
+  --gold-glow: 0 0 12px -4px rgba(118, 80, 10, .28);
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   5) NINJA — شب زغالی، فولاد کاتانا   (dark)
+   Charcoal night #0B0D10 · katana steel #9FC6D8 on #08110F ink.
+   Low chroma everywhere except the steel accent, so state colours (success /
+   warning / danger) stay the only saturated notes in the interface.
+   ───────────────────────────────────────────────────────────────────────────── */
+html[data-theme="ninja"] {
+  color-scheme: dark;
+
+  --t-s0: #0b0d10;
+  --t-s0-rgb: 11, 13, 16;
+  --t-s1: #101418;
+  --t-s1-rgb: 16, 20, 24;
+  --t-s2: #151b21;
+  --t-s2-rgb: 21, 27, 33;
+  --t-s3: #101418;
+  --t-s4: #1d252d;
+  --t-veil: rgba(6, 8, 10, .78);
+
+  --t-line: #2f3a44;
+  --t-line-rgb: 47, 58, 68;
+  --t-line2: #43525e;
+  --t-line-strong: #5a6c7a;
+
+  --t-ink: #e8eef3;
+  --t-mute: #b3c0ca;
+  --t-faint: #8e9ca7;
+  --t-on-accent: #08110f;
+  --shadow-violet: #a9b7e8;
+
+  --t-glow: rgba(159, 198, 216, .26);
+  --t-grid: rgba(67, 82, 94, .3);
+  --t-grad-from: #151b21;
+  --t-grad-to: #0b0d10;
+
+  --accent: #9fc6d8;
+  --primary-fill: var(--accent);
+  --primary-ink: var(--t-on-accent);
+  --primary-line: var(--accent);
+  --accent-rgb: 159, 198, 216;
+  --color-cyan: #9fc6d8;
+
+  --void: var(--t-s0);
+  --abyss: var(--t-s1);
+  --panel: var(--t-s2);
+  --panel2: var(--t-s4);
+  --line: var(--t-line);
+  --line2: var(--t-line2);
+  --ink: var(--t-ink);
+  --mute: var(--t-mute);
+  --faint: var(--t-faint);
+
+  --blue: #9fc6d8;
+  --blue-rgb: 159, 198, 216;
+  --cyan: #9fc6d8;
+  --system-blue: #9fc6d8;
+  --gold: #c9a96a;
+  --gold-rgb: 201, 169, 106;
+  --success: #8fbf9a;
+  --success-rgb: 143, 191, 154;
+  --warning: #c9a96a;
+  --danger: #e2909a;
+  --danger-rgb: 226, 144, 154;
+  --line-deep-rgb: 47, 58, 68;
+  --cyan-glow: 0 0 12px -4px rgba(159, 198, 216, .34);
+  --gold-glow: 0 0 12px -4px rgba(201, 169, 106, .32);
+}
+
+/* ── surface character per theme (cards, not decoration) ────────────────────
+   Samurai: washi fibres — a 3px repeating weave at 2% ink, invisible unless you
+   look for it, plus a seal-red top hairline on the primary card of a page.
+   Ninja: a honed katana edge — one crisp steel line at the top of each card and
+   a slightly sharper corner, like a blade lying flat. */
+html[data-theme="samurai"] .frame {
+  background-image:
+    repeating-linear-gradient(90deg,
+      color-mix(in srgb, var(--t-ink) 2.2%, transparent) 0 1px,
+      transparent 1px 3px),
+    repeating-linear-gradient(0deg,
+      color-mix(in srgb, var(--t-ink) 1.6%, transparent) 0 1px,
+      transparent 1px 4px),
+    var(--t-card);
+}
+html[data-theme="samurai"] .frame > header {
+  border-block-start: 2px solid var(--t-accent-line);
+  border-start-end-radius: 2px;
+  padding-block-start: 12px;
+}
+html[data-theme="ninja"] .frame {
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent 1px),
+    var(--t-card);
+  border-radius: 6px;
+}
+html[data-theme="ninja"] .frame > header .tech {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+html[data-theme="ninja"] .btn-primary {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent),
+    0 0 18px -6px var(--t-accent-glow);
+}
+
+/* =============================================================================
+   The palette contract is complete above. The rest of this file is the
+   APPEARANCE panel shown in Settings → ظاهر سیستم, plus the few component
+   rules that genuinely differ per light/dark (clip-path shapes are kept).
+   ========================================================================== */
+
+/* Light themes keep the angular frames but need their own surfaces so that
+   the bundled Tailwind utility classes (bg-panel, bg-abyss, …) resolve. */
+html[data-theme="sage"],
+html[data-theme="navy"],
+html[data-theme="dawn"],
+html[data-theme="samurai"],
+html[data-theme="ninja"],
+html[data-theme="achaemenid"] {
+  --color-void: var(--t-s0);
+  --color-abyss: var(--t-s1);
+  --color-panel: var(--t-s2);
+  --color-panel2: var(--t-s3);
+  --color-line: var(--t-line);
+  --color-line2: var(--t-line2);
+  --color-ink: var(--t-ink);
+  --color-mute: var(--t-mute);
+  --color-gold: var(--gold);
+  --color-danger: var(--danger);
+  --color-cyan: var(--accent);
+  --color-blue: var(--accent);
+}
+
+html, body { background-color: var(--t-s0); color: var(--t-ink); }
+
+/* The dashboard hero photo is a dark, moody render that reads as a grey slab
+   under a light palette. Fade it on the light themes (and desaturate it a
+   little on navy so the sand accent stays the loudest thing on the card). */
+html[data-theme="sage"] .aop-hero-bg,
+html[data-theme="dawn"] .aop-hero-bg,
+html[data-theme="samurai"] .aop-hero-bg,
+html[data-theme="achaemenid"] .aop-hero-bg {
+  opacity: .07 !important;
+  filter: saturate(.55) contrast(.9) brightness(1.15);
+}
+html[data-theme="navy"] .aop-hero-bg { opacity: .34 !important; }
+html[data-theme="system"] .aop-hero-bg { opacity: .5; }
+
+/* Cards drop a heavy black drop-shadow on the light palettes; a tinted, much
+   softer shadow keeps the same depth without the grey halo. */
+html[data-theme="sage"] .frame,
+html[data-theme="dawn"] .frame,
+html[data-theme="samurai"] .frame,
+html[data-theme="achaemenid"] .frame {
+  box-shadow: 0 6px 18px rgba(44, 53, 42, .07), 0 1px 2px rgba(44, 53, 42, .06) !important;
+}
+html[data-theme="dawn"] .frame {
+  box-shadow: 0 6px 18px rgba(60, 44, 26, .08), 0 1px 2px rgba(60, 44, 26, .06) !important;
+}
+
+html[data-theme] .frame {
+  background: linear-gradient(180deg, var(--t-grad-from), var(--t-grad-to));
+  border-color: var(--t-line);
+}
+html[data-theme] .hair { border-color: var(--t-line); }
+
+/* Buttons and inputs. These rules must beat system-shadow.css and
+   calm-controls.css, which are loaded *after* this file, so they carry
+   !important plus the theme attribute for specificity. */
+html[data-theme] .btn,
+html[data-theme] .aw-btn {
+  background: var(--t-s2) !important;
+  border-color: var(--t-line-strong) !important;
+  color: var(--t-ink) !important;
+}
+html[data-theme] .btn:hover:not(:disabled),
+html[data-theme] .aw-btn:hover:not(:disabled) {
+  background: var(--t-s4) !important;
+  border-color: var(--accent) !important;
+  color: var(--t-ink) !important;
+}
+/* --primary-fill is the solid accent inside the three presets. Everything in
+   this file is scoped with :not([data-theme="system"]) because the DEFAULT
+   theme must stay byte-for-byte the original System / Shadow shell that
+   system-shadow.css paints; :not(#\#) raises these rules above that file's
+   plain `.btn-primary` again. */
+html[data-theme]:not([data-theme="system"]):not(#\#) .btn-primary,
+html[data-theme]:not([data-theme="system"]):not(#\#) .aw-btn-primary {
+  background: var(--primary-fill) !important;
+  border-color: var(--primary-line) !important;
+  color: var(--primary-ink) !important;
+}
+html[data-theme]:not([data-theme="system"]):not(#\#) .btn-primary:hover:not(:disabled),
+html[data-theme]:not([data-theme="system"]):not(#\#) .aw-btn-primary:hover:not(:disabled) {
+  background: var(--primary-fill) !important;
+  color: var(--primary-ink) !important;
+  filter: brightness(1.12);
+}
+html[data-theme]:not([data-theme="system"]):not(#\#) :is(.aop-meal-submit, .aop-activity-submit, .aop-fs-submit, .aop-site-tour-actions [data-action="next"]) {
+  background: var(--primary-fill) !important;
+  border-color: var(--primary-line) !important;
+  color: var(--primary-ink) !important;
+}
+html[data-theme]:not([data-theme="system"]):not(#\#) .btn-ghost { background: transparent !important; color: var(--t-mute) !important; border-color: var(--t-line) !important; }
+html[data-theme]:not([data-theme="system"]):not(#\#) .btn-ghost:hover:not(:disabled) { background: var(--t-s4) !important; color: var(--t-ink) !important; }
+html[data-theme]:not([data-theme="system"]):not(#\#) .btn-danger { background: transparent !important; border-color: var(--danger) !important; color: var(--danger) !important; }
+
+html[data-theme] :is(.inp, .aop-meal-input, .aop-fs-prompt) {
+  background: var(--t-s3) !important;
+  border-color: var(--t-line2) !important;
+  color: var(--t-ink) !important;
+}
+html[data-theme] :is(input, textarea)::placeholder { color: var(--t-faint) !important; }
+html[data-theme] :is(.inp, .aop-meal-input, .aop-fs-prompt):focus-visible {
+  border-color: var(--accent) !important;
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+}
+html[data-theme] select.inp option { background: var(--t-s2); color: var(--t-ink); }
+
+/* The console grid was drawn with the dark shell's line colour; on paper it
+   must be a tint of the theme's own line, not a grey wash. */
+html[data-theme] .console-bg {
+  background-image:
+    radial-gradient(120% 60% at 80% -10%, var(--t-glow) 0%, transparent 60%),
+    radial-gradient(90% 50% at 0% 0%, var(--t-glow) 0%, transparent 55%),
+    linear-gradient(var(--t-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--t-grid) 1px, transparent 1px);
+}
+
+html[data-theme] :is(button, [role="button"], .btn, .aw-btn, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+html[data-theme] ::-webkit-scrollbar-track { background: var(--t-s1); }
+html[data-theme] ::-webkit-scrollbar-thumb { background: var(--t-line2); border-color: var(--t-s1); }
+html[data-theme] * { scrollbar-color: var(--t-line2) var(--t-s1); }
+html[data-theme] ::selection { background: var(--t-glow); color: var(--t-ink); }
+
+/* Text drawn with the Tailwind opacity modifiers (text-gold/80, text-cyan/75,
+   …) is a colour-mix against transparent, so it stays at the *dark theme's*
+   contrast on a light canvas. Recompose those translucent labels against the
+   surface instead; the result keeps the intended emphasis step and is legible
+   in every theme. */
+html[data-theme] :is(.text-gold\/80, .text-gold\/75, .text-gold\/70) {
+  color: color-mix(in srgb, var(--gold) 78%, var(--t-ink)) !important;
+}
+html[data-theme] :is(.text-cyan\/75, .text-cyan\/70, .text-cyan\/60, .text-cyan\/50) {
+  color: color-mix(in srgb, var(--accent) 96%, var(--t-ink)) !important;
+}
+html[data-theme] :is(.text-mute\/70, .text-mute\/60, .text-mute\/50, .text-mute\/40) {
+  color: var(--t-mute) !important;
+}
+html[data-theme] :is(.text-danger\/80, .text-danger\/70) {
+  color: color-mix(in srgb, var(--danger) 96%, var(--t-ink)) !important;
+}
+
+/* Muted chip labels («فروشگاه», «۷ روز», «حالت انتخاب») sit on a faint accent
+   tint; the muted step drops them to ~3.5:1 there, so they take the ink step. */
+html[data-theme] .num.inline-flex { color: var(--t-ink) !important; }
+
+/* Text inside the (accent-tinted) magic-box cells: the hint and the caption
+   below the board must never drop under the text ratio on that tint. */
+html[data-theme] .aop-magic-cell small,
+html[data-theme] .aop-magic-cell .aop-magic-cell-hint { color: var(--t-ink) !important; opacity: .86; }
+html[data-theme] .aop-magicbox small { color: var(--t-ink) !important; opacity: .86; }
+
+/* Ghost figures: `text-ink` on a translucent shell is the *soft* reading, and
+   the token mapping had turned the ghost statistic "۰٪" into full ink. Ghost
+   numbers belong at the muted step; real numbers keep --t-ink. */
+html[data-theme] .num.text-ink { color: var(--t-mute) !important; }
+/* An empty-state gauge ("۰٪") is not a headline figure: keep it at the muted
+   step so it stops shouting in the accent colour on paper themes. */
+html[data-theme] :is(.num.text-2xl, .num.text-xl, .num.text-3xl).text-gold[class] { color: var(--t-mute) !important; }
+
+/* A translucent hair-cell ("hair bg-[#070b14]/60") sits on the card. On a
+   light theme the dark veil turned it into a grey slab that no longer matched
+   the palette; use the theme's own nested surface instead. */
+html[data-theme] .hair:is([class*="bg-[#"], [class*="bg-[rgb"]) {
+  background-color: var(--t-s4) !important;
+}
+
+/* =============================================================================
+   APPEARANCE panel (rendered into the real Settings page)
+   Self-contained: no Tailwind JIT utilities, so it cannot break if the
+   compiled stylesheet changes.
+   ========================================================================== */
+.aop-appearance {
+  --ap-radius: 12px;
+}
+/* nested inside the Settings APPEARANCE card: no card chrome of its own */
+.frame > .aop-appearance { margin-top: 2px; }
+.aop-appearance-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.aop-appearance-titles { display: flex; flex-direction: column; gap: 3px; }
+.aop-appearance-eyebrow {
+  font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-size: 12px;
+  color: var(--accent);
+  direction: ltr;
+  text-align: start;
+}
+.aop-appearance-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--t-ink);
+  line-height: 1.3;
+}
+.aop-appearance-desc {
+  margin: 8px 0 12px;
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--t-mute);
+}
+
+.aop-appearance-grid {
+  display: grid;
+  /* the Settings page is a 2-column grid, so the presets must fit in a narrow
+     column: two per row. Only an ODD count needs a card to span the last row;
+     with an even catalogue a mid-grid full-width card would leave a hole. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+.aop-appearance-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (max-width: 520px) {
+  .aop-appearance-grid { grid-template-columns: 1fr; }
+  .aop-appearance-card:last-child:nth-child(odd) { grid-column: auto; }
+}
+
+.aop-appearance-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  text-align: start;
+  padding: 10px;
+  border-radius: var(--ap-radius);
+  cursor: pointer;
+  background: var(--t-s3);
+  border: 1px solid var(--t-line2);
+  color: var(--t-ink);
+  font: inherit;
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease;
+}
+.aop-appearance-card:hover { border-color: var(--accent); }
+.aop-appearance-card:active { transform: translateY(1px); }
+.aop-appearance-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.aop-appearance-card.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* miniature live preview of the theme, drawn from that theme's own swatches */
+.aop-appearance-preview {
+  position: relative;
+  display: block;
+  /* the card is `display:flex; align-items:flex-start`, so a block child
+     shrinks to its (absolutely positioned) content width — 2px wide previews.
+     Stretch it to the card width explicitly. */
+  width: 100%;
+  align-self: stretch;
+  flex: 0 0 auto;
+  height: 46px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, .32);
+}
+.aop-appearance-preview i {
+  position: absolute;
+  display: block;
+  border-radius: 3px;
+}
+/* the miniature is a 46px-tall mock; when the box is taller (the horizontal
+   third card) the mock is centred instead of stuck to the top edge */
+.aop-appearance-preview.is-tall .ap-bar  { inset-block-start: calc(50% - 18px); }
+.aop-appearance-preview.is-tall .ap-card { inset-block-start: calc(50% - 7px); }
+.aop-appearance-preview.is-tall .ap-dot,
+.aop-appearance-preview.is-tall .ap-dot2 { inset-block-start: calc(50% + 11px); }
+.aop-appearance-preview .ap-bar   { inset-block-start: 5px; inset-inline: 5px; height: 7px; }
+.aop-appearance-preview .ap-card  { inset-block-start: 16px; inset-inline: 5px; height: 14px; }
+.aop-appearance-preview .ap-dot   { inset-block-start: 34px; inset-inline-start: 5px; width: 18px; height: 7px; }
+.aop-appearance-preview .ap-dot2  { inset-block-start: 34px; inset-inline-start: 27px; width: 10px; height: 7px; }
+
+.aop-appearance-check {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--accent);
+  color: var(--t-on-accent);
+}
+.aop-appearance-card.is-selected .aop-appearance-check { display: flex; }
+
+.aop-appearance-swatches { display: flex; gap: 4px; }
+.aop-appearance-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, .35);
+}
+
+.aop-appearance-card-name { font-size: 12.5px; font-weight: 700; color: var(--t-ink); }
+.aop-appearance-card-desc { font-size: 12px; line-height: 1.7; color: var(--t-mute); }
+
+/* A trailing card that is alone on its row (an odd catalogue: three presets,
+   or five) spans the row when the column is wide — but a half-empty
+   full-width card reads like a layout bug, so its anatomy turns horizontal:
+   preview on one side, the swatches + name + description on the other. */
+.aop-appearance-card:last-child:nth-child(odd) {
+  display: grid;
+  grid-template-columns: minmax(0, 210px) minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  column-gap: 14px;
+}
+.aop-appearance-card:last-child:nth-child(odd) .aop-appearance-preview {
+  grid-row: 1 / -1;
+  align-self: stretch;
+  height: auto;
+  min-height: 62px;
+}
+.aop-appearance-card:last-child:nth-child(odd) .aop-appearance-swatches { align-self: end; }
+/* only when there is genuinely room for the two-column anatomy */
+@media (max-width: 560px) {
+  .aop-appearance-card:last-child:nth-child(odd) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .aop-appearance-card:last-child:nth-child(odd) .aop-appearance-preview { height: 62px; min-height: 0; }
+}
+
+.aop-appearance-reset {
+  margin-top: 10px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  color: var(--t-mute);
+  text-decoration: underline;
+  padding: 4px 0;
+}
+.aop-appearance-reset:hover { color: var(--t-ink); }
+.aop-appearance-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* =============================================================================
+   «تم من» — the free-form colour builder (appearance-custom.js)
+   Sits under the three preset cards inside the Settings APPEARANCE panel:
+   a live miniature page, the editable palette rows, a contrast table and the
+   four quick starters. All colours used here come from the ACTIVE theme's
+   tokens, except the miniature, which is painted from the draft palette.
+   ========================================================================== */
+.aop-custom {
+  position: relative;
+  /* it is the FIRST thing in the section now, so no top margin: the heading
+     above already provides the gap */
+  margin: 0 0 18px;
+  padding: 14px;
+  border: 1px solid var(--t-line);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--t-s2) 92%, var(--accent) 8%), var(--t-s2));
+  overflow: hidden;
+}
+
+/* ── the two-column body ────────────────────────────────────────────────────
+   editor (controls) | live preview + contrast report.
+   Container query, not a viewport query: the Settings card is only ~460px wide
+   even on a 1280px desktop, so a `@media` rule would happily produce a cramped
+   two-column layout there. */
+/* NB: `container-type: inline-size` on this element would make IT the query
+   container for its own descendants' @container rules, so the rule has to look
+   at a PARENT container (.aop-appearance), not at this node. */
+.aop-custom-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.aop-custom-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.aop-appearance { container-type: inline-size; }
+@container (min-width: 600px) {
+  .aop-custom-shell { grid-template-columns: minmax(0, 1fr) minmax(268px, .95fr); }
+  .aop-custom-col-view { position: sticky; top: 10px; align-self: start; }
+  /* the table is the compact half: tighter cells so it fits a 268px column */
+  .aop-custom-table th, .aop-custom-table td { padding-inline: 6px; }
+  .aop-custom-td-sw { width: 26px; }
+}
+/* On a narrow card the miniature would stretch into a very tall mock page
+   (phone-shaped) and push the palette table far below the fold. It is a
+   thumbnail, so it drops its least informative band and tightens its padding
+   instead of growing. */
+@container (max-width: 599px) {
+  .aop-custom-stage .acv-input { display: none; }
+  .aop-custom-stage .acv-body { padding: 8px; gap: 6px; }
+  .aop-custom-stage .acv-card { padding: 7px 9px; }
+}
+
+/* the accent hairline that marks the builder as the "free" mode */
+.aop-custom::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: .7;
+}
+.aop-custom.is-active-custom {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.aop-custom-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.aop-custom-titles { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.aop-custom-eyebrow {
+  font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
+  font-size: 12px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  direction: ltr;
+  text-align: start;
+}
+.aop-custom-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--t-ink);
+}
+.aop-custom-sub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--t-mute);
+}
+.aop-custom-badge {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--t-on-accent);
+  background: var(--accent);
+}
+
+/* ── live miniature page ───────────────────────────────────────────────── */
+.aop-custom-stage {
+  --p-canvas: #fafaf7;
+  --p-card: #ffffff;
+  --p-input: #f2f5ef;
+  --p-line: #dde5d8;
+  --p-ink: #2c352a;
+  --p-mute: #53614c;
+  --p-accent: #43603f;
+  --p-on-accent: #ffffff;
+  border-radius: 10px;
+  border: 1px solid var(--p-line);
+  background: var(--p-canvas);
+  overflow: hidden;
+  transition: border-color .2s ease;
+}
+.aop-custom-stage.is-flash .acv-page { animation: acv-pop .42s cubic-bezier(.2, .8, .3, 1) both; }
+.aop-custom-stage.is-flash .acv-cta { animation: acv-pulse .5s ease-out both; }
+@keyframes acv-pop {
+  0% { transform: scale(.985); filter: saturate(.75); }
+  55% { transform: scale(1.006); filter: saturate(1.08); }
+  100% { transform: scale(1); filter: none; }
+}
+@keyframes acv-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--p-accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+.acv-page { background: var(--p-canvas); }
+.acv-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 9px;
+  background: var(--p-card);
+  border-bottom: 1px solid var(--p-line);
+}
+.acv-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--p-line);
+}
+.acv-pill {
+  margin-inline-start: auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--p-accent);
+  border: 1px solid var(--p-accent);
+  background: color-mix(in srgb, var(--p-accent) 10%, transparent);
+}
+.acv-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.acv-card {
+  background: var(--p-card);
+  border: 1px solid var(--p-line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--p-ink);
+}
+.acv-card b { font-size: 12.5px; font-weight: 800; }
+.acv-card small { font-size: 11.5px; color: var(--p-mute); }
+.acv-brand {
+  font-family: var(--font-tech, "Chakra Petch", ui-monospace, monospace);
+  font-size: 10.5px;
+  letter-spacing: .12em;
+  color: var(--p-ink);
+  opacity: .8;
+  direction: ltr;
+}
+.acv-hero {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.acv-hero-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* a real dashboard element in the miniature: the accent drawn as a ring */
+.acv-ring {
+  position: relative;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--p-accent) 0 68%, color-mix(in srgb, var(--p-line) 80%, transparent) 68% 100%);
+}
+.acv-ring i {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--p-card);
+}
+.acv-ring em {
+  position: relative;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--p-accent);
+}
+.acv-stat { gap: 1px; }
+.acv-stat small { font-size: 10.5px; }
+.acv-stat b { font-size: 13px; }
+.acv-meter {
+  display: block;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--p-line) 85%, transparent);
+  overflow: hidden;
+}
+.acv-meter i { display: block; height: 100%; border-radius: 999px; background: var(--p-accent); }
+.acv-key {
+  align-self: flex-end;
+  font-size: 10px;
+  font-family: ui-monospace, monospace;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--p-line);
+  color: var(--p-mute);
+}
+.acv-cta {
+  align-self: flex-start;
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: var(--p-on-accent);
+  background: var(--p-accent);
+}
+.acv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acv-input {
+  color: var(--p-mute);
+  background: var(--p-input);
+  border-style: dashed;
+  font-size: 11.5px;
+}
+
+/* ── palette table ─────────────────────────────────────────────────────── */
+.aop-custom-tablewrap {
+  margin: 12px 0 10px;
+  border: 1px solid var(--t-line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.aop-custom-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: var(--t-ink);
+}
+.aop-custom-table th {
+  text-align: start;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: .02em;
+  padding: 7px 9px;
+  color: var(--t-mute);
+  background: var(--t-s3);
+  border-bottom: 1px solid var(--t-line);
+}
+.aop-custom-table td {
+  padding: 6px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--t-line) 60%, transparent);
+  vertical-align: middle;
+}
+.aop-custom-table tr:last-child td { border-bottom: 0; }
+.aop-custom-table tr.is-warn td { background: color-mix(in srgb, var(--danger) 9%, transparent); }
+.aop-custom-td-role { font-weight: 700; }
+.aop-custom-td-hex {
+  font-family: ui-monospace, "Chakra Petch", monospace;
+  direction: ltr;
+  text-align: start;
+  color: var(--t-mute);
+  /* 12px floor: below that Persian/Latin mixed text stops being readable */
+  font-size: 12px;
+}
+.aop-custom-sw {
+  display: block;
+  width: 34px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(128, 128, 128, .45);
+}
+.aop-custom-ratio {
+  display: inline-block;
+  font-family: ui-monospace, "Chakra Petch", monospace;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  direction: ltr;
+}
+.aop-custom-ratio.is-ok {
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--success) 45%, transparent);
+}
+.aop-custom-ratio.is-warn {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+/* ── editor rows ───────────────────────────────────────────────────────── */
+.aop-custom-form { display: flex; flex-direction: column; gap: 8px; }
+.aop-custom-row {
+  display: grid;
+  /* label | hex value | colour wheel | mirror dot — the value comes first
+     because it is the thing people read, type and paste */
+  grid-template-columns: minmax(0, 1fr) 88px 44px 20px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 5px 9px;
+  border: 1px solid var(--t-line);
+  border-radius: 9px;
+  background: var(--t-s3);
+  transition: border-color .16s ease, background-color .16s ease;
+}
+.aop-custom-row:focus-within { border-color: var(--accent); }
+.aop-custom-label { font-size: 12px; font-weight: 700; color: var(--t-ink); }
+.aop-custom-chipwrap { display: contents; }
+.aop-custom-chip {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--t-line2);
+  border-radius: 7px;
+  background: transparent;
+  cursor: pointer;
+}
+.aop-custom-chip::-webkit-color-swatch-wrapper { padding: 2px; }
+.aop-custom-chip::-webkit-color-swatch { border: 0; border-radius: 5px; }
+.aop-custom-chip::-moz-color-swatch { border: 0; border-radius: 5px; }
+.aop-custom-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* NB: app.css styles `input[type="text"]` at (0,1,1) — a bare class selector
+   loses to it and the field inherited 44px height / 25px line-height, which
+   is what made every row a fat 60px block. The compound selector below wins
+   on specificity, not on source order. */
+.aop-custom-row input.aop-custom-hex {
+  font-family: ui-monospace, "Chakra Petch", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  direction: ltr;
+  text-align: left;
+  letter-spacing: .02em;
+  height: 38px;
+  padding: 0 7px;
+  line-height: 1;
+  border-radius: 7px;
+  border: 1px solid var(--t-line2);
+  background: var(--t-s0);
+  color: var(--t-ink);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.aop-custom-hex:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* phone: the role label must win the row, so the hex column gets a fixed,
+   just-wide-enough width and the type shrinks to fit «#2C352A».
+   app.css forces 16px on every input under `pointer: coarse` (to stop iOS
+   zoom-on-focus); that rule is `!important`, so this one has to be too. */
+@media (max-width: 430px) {
+  .aop-custom-row input.aop-custom-hex {
+    font-size: 12px !important;
+    padding: 0 4px !important;
+    letter-spacing: -.02em;
+  }
+}
+.aop-custom-mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  justify-self: center;
+  border: 1px solid rgba(128, 128, 128, .5);
+  background: var(--t-s3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--t-s2) 70%, transparent);
+}
+
+/* ── starters ──────────────────────────────────────────────────────────── */
+.aop-custom-starts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.aop-custom-starts-label { font-size: 12px; color: var(--t-mute); }
+.aop-custom-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12px;
+  min-height: 36px;
+  font-weight: 700;
+  padding: 4px 9px 4px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--t-ink);
+  border: 1px solid var(--t-line2);
+  background: var(--t-s2);
+  transition: border-color .16s ease, transform .16s ease;
+}
+.aop-custom-start::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--sw-canvas, #fff) 48%, var(--sw-accent, #000) 52%);
+  border: 1px solid rgba(128, 128, 128, .5);
+}
+.aop-custom-start:hover { border-color: var(--accent); transform: translateY(-1px); }
+.aop-custom-start:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── actions ───────────────────────────────────────────────────────────── */
+.aop-custom-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+.aop-custom-actions .aop-custom-apply { order: 1; }
+.aop-custom-actions .aop-custom-reset { order: 2; }
+.aop-custom-apply {
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 9px 18px;
+  border-radius: 8px;
+  /* the one action that matters: full width in the narrow column */
+  flex: 1 1 auto;
+  min-height: 40px;
+  cursor: pointer;
+  color: var(--primary-ink, var(--t-on-accent));
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  transition: filter .16s ease, transform .16s ease;
+}
+.aop-custom-apply:hover { filter: brightness(1.08); }
+.aop-custom-apply:active { transform: translateY(1px); }
+.aop-custom-apply:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.aop-custom-reset {
+  font: inherit;
+  font-size: 12px;
+  padding: 7px 12px;
+  min-height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--t-mute);
+  background: transparent;
+  border: 1px solid var(--t-line);
+}
+.aop-custom-reset:hover { color: var(--t-ink); border-color: var(--t-line2); }
+.aop-custom-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.aop-custom-note {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.85;
+  color: var(--t-mute);
+}
+.aop-custom-live {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--t-mute);
+  min-height: 1.4em;
+}
+
+@media (max-width: 420px) {
+  .aop-custom { padding: 11px; }
+  /* on a phone the label must still win the row: hex gets a fixed, just-wide
+     column, then the wheel and the mirror dot */
+  /* ۴۴px برای قلمِ رنگ: Chromium آن را ۴۰×۴۴ اندازه گرفت — یک واحد کوتاه‌تر از
+     آستانهٔ لمسی، در حالی که فیلد hex کنارش ۴۴px بود. ستون‌ها را عوض کردیم نه
+     خودِ قلم را (min-height روی input[type=color] در همهٔ موتورکاها اثر ندارد). */
+  .aop-custom-row { grid-template-columns: minmax(0, 1fr) 74px 44px 14px; gap: 6px; padding: 5px 8px; }
+  /* the row label must never be clipped: it wraps to a second line instead */
+  .aop-custom-label { font-size: 12px; line-height: 1.55; white-space: normal; }
+  /* «اعمال» + «پاک‌کردن» stay on ONE line: the primary action keeps the whole
+     row and the quiet action shrinks to its text, so nothing wraps awkwardly. */
+  .aop-custom-actions { flex-wrap: nowrap; gap: 6px; margin-top: 6px; }
+  .aop-custom-actions .aop-custom-reset { flex: 0 0 auto; padding: 7px 10px; }
+  .aop-custom-actions .aop-custom-apply { flex: 1 1 auto; padding: 9px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aop-custom-stage.is-flash .acv-page,
+  .aop-custom-stage.is-flash .acv-cta { animation: none; }
+  .aop-custom-start:hover { transform: none; }
+}
+
+/* the custom theme has no static palette block: it is painted inline on <html>,
+   so it only needs the shared light/dark surface + shadow rules that the three
+   presets get above. */
+html[data-theme="custom"] .aop-hero-bg { opacity: .26 !important; }
+html[data-theme="custom"] .frame {
+  background: var(--t-s2) !important;
+  border-color: var(--t-line);
+}
+
+/* ── post-onboarding entry animation (assets/js/appearance-gate.js) ─────────
+   Plays once, right after «ظاهر سیستم» hands over to the dashboard. Nothing
+   here is visible on a normal load: the rules only bite while body carries
+   .aop-enter / .aop-enter-play, which the script removes again. */
+
+/* a slim accent sweep along the top edge: unmistakably "we are entering",
+   without covering the dashboard that is already painting behind it */
+.aop-enter-sweep {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 2px;
+  z-index: 300;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    var(--accent, #7cc7ee) 35%,
+    var(--accent, #7cc7ee) 65%,
+    transparent 100%);
+  transform-origin: 0 50%;
+  animation: aop-enter-sweep .9s cubic-bezier(.35,.7,.3,1) both;
+  box-shadow: 0 0 14px -2px var(--accent, #7cc7ee);
+}
+@keyframes aop-enter-sweep {
+  0% { transform: scaleX(0); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+/* the dashboard itself eases up out of the veil */
+body.aop-enter-play main,
+body.aop-enter-play header.sticky {
+  animation: aop-enter-rise .7s cubic-bezier(.22,.8,.28,1) .16s both;
+}
+@keyframes aop-enter-rise {
+  0% { opacity: 0; transform: translateY(12px) scale(.992); filter: blur(5px); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+/* the very quiet variant for prefers-reduced-motion */
+body.aop-enter-quiet main { opacity: .01; transition: opacity .22s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aop-enter-sweep { animation: none; opacity: 0; }
+  body.aop-enter-play main,
+  body.aop-enter-play header.sticky { animation: none; }
+}
+
+/* A pointer-transparent visual veil changes the displayed page brightness
+   without changing palette tokens, hit testing, fixed positioning or data. */
+html[data-aop-brightness="adjusted"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  background: var(--aop-brightness-veil, #000);
+  opacity: var(--aop-brightness-opacity, 0);
+}
+.aop-brightness { margin: 18px 0 8px; padding: 14px; border: 1px solid var(--t-line); background: var(--t-s2); }
+.aop-brightness-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.aop-brightness-label { color: var(--t-ink); font-size: 14px; font-weight: 800; }
+.aop-brightness-value { color: var(--t-ink); font-size: 14px; font-weight: 700; direction: rtl; }
+.aop-brightness-range { display: block; width: 100%; min-height: 44px; margin: 4px 0; accent-color: var(--accent); cursor: pointer; }
+.aop-brightness-range:focus-visible, .aop-brightness-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.aop-brightness-foot { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; }
+.aop-brightness-hint { flex: 1 1 240px; margin: 0; font-size: 12px; line-height: 1.8; color: var(--t-mute); }
+.aop-brightness-reset { min-height: 44px; padding: 8px 12px; color: var(--t-ink); background: var(--t-s3); border: 1px solid var(--t-line); cursor: pointer; font: inherit; font-size: 13px; }
+@media (forced-colors: active) {
+  html[data-aop-brightness="adjusted"]::after { display: none; }
+}
+
+/* ── shell interactions follow each palette (2026-12-18) ─────────────────
+   The --shell-* layer (system-shadow.css) was born with the default shell and
+   its values live in :root, so every other theme kept painting the ninja
+   buttons/pills. Each non-default palette now derives them from its own
+   accent; the ink vars let system-shadow keep its rule while picking the
+   readable ink per fill. The default shell keeps its hand-tuned literals. */
+html[data-theme="sage"],
+html[data-theme="navy"],
+html[data-theme="dawn"],
+html[data-theme="samurai"],
+html[data-theme="achaemenid"],
+html[data-theme="custom"] {
+  --shell-btn-bg: var(--t-s3);
+  --shell-btn-primary: color-mix(in srgb, var(--accent) 84%, var(--t-s2));
+  --shell-btn-primary-hover: color-mix(in srgb, var(--accent) 94%, var(--t-s2));
+  --shell-btn-primary-line: color-mix(in srgb, var(--accent) 75%, var(--t-line-strong));
+  --shell-btn-primary-line-hover: var(--accent);
+  --shell-btn-ghost-hover: var(--t-s4);
+  --shell-btn-danger-bg: color-mix(in srgb, var(--danger) 84%, var(--t-s2));
+  --shell-btn-danger-line: color-mix(in srgb, var(--danger) 75%, var(--t-line-strong));
+  --shell-btn-gold-bg: color-mix(in srgb, var(--gold) 84%, var(--t-s2));
+  --shell-btn-gold-line: color-mix(in srgb, var(--gold) 75%, var(--t-line-strong));
+  --shell-violet-line: var(--t-line-strong);
+  --shell-level-line: var(--t-line-strong);
+  --shell-active-bg: color-mix(in srgb, var(--accent) 84%, var(--t-s2));
+  --shell-btn-ink: var(--t-on-accent);
+  --shell-active-ink: var(--t-on-accent);
+  --t-header-rgb: var(--t-s0-rgb);
+}
+
+/* Old-palette surface literals baked into the app bundle as Tailwind
+   arbitrary utilities. They painted navy glass on every palette; point them
+   at the theme surfaces (appearance.css loads after app.css). */
+html[data-theme] .bg-\[\#070b14\] { background: var(--t-s2); }
+html[data-theme] .bg-\[\#070b14\]\/60 { background: rgba(var(--t-s2-rgb), .6); }
+html[data-theme] .bg-\[\#070b14\]\/70 { background: rgba(var(--t-s2-rgb), .7); }
+html[data-theme] .bg-\[\#070b14\]\/30 { background: rgba(var(--t-s2-rgb), .3); }
+html[data-theme] .bg-\[\#060a12\] { background: var(--t-s3); }
+html[data-theme] .bg-\[\#05080f\] { background: var(--t-s0); }

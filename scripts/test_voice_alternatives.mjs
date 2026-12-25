@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const data=code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64');
 const parser=data(await readFile(new URL('../assets/js/voice-commands.js',import.meta.url),'utf8'));
-const source=(await readFile(new URL('../assets/js/voice-alternatives.js',import.meta.url),'utf8')).replace("'./voice-commands.js?v=11'",JSON.stringify(parser));
+const source=(await readFile(new URL('../assets/js/voice-alternatives.js',import.meta.url),'utf8')).replace("'./voice-commands.js?v=13'",JSON.stringify(parser));
 const {safeSpeechAlternative}=await import(data(source));
 const alt=(transcript,confidence=.9)=>({transcript,confidence});
 assert.deepEqual(safeSpeechAlternative([alt('برو به سلامتی'),alt('برو به سلامت')])?.command,{type:'route',route:'health'});

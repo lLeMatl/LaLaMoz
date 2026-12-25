@@ -17,7 +17,7 @@ let puppeteer = null;
 const tryImport = async (spec) => { try { const m = await import(spec); return m.default || m; } catch { return null; } };
 puppeteer = await tryImport('puppeteer');
 if (!puppeteer) { try { const { createRequire } = await import('node:module'); puppeteer = createRequire('/tmp/package.json')('puppeteer'); } catch { puppeteer = null; } }
-if (!puppeteer) { console.log('magicbox route: SKIPPED (puppeteer not installed)'); process.exit(0); }
+if (!puppeteer) { console.log('workout animation: SKIPPED (puppeteer not installed)'); process.exit(0); }
 
 const server = createServer(async (req, res) => {
   try {
@@ -38,19 +38,22 @@ const launchOpts = { headless: 'shell', args: ['--no-sandbox', '--disable-dev-sh
 if (process.env.CHROME_PATH) launchOpts.executablePath = process.env.CHROME_PATH;
 let browser;
 try { browser = await puppeteer.launch(launchOpts); }
-catch (err) { console.log('magicbox route: SKIPPED (browser could not launch)'); server.close(); process.exit(0); }
+catch (err) { console.log('workout animation: SKIPPED (browser could not launch)'); server.close(); process.exit(0); }
 
 
 const page=await browser.newPage();
+// تزریق مودول تستی با addScriptTag است؛ متا-CSP صفحه آن را بلاک می‌کند → فقط برای تست دور زده می‌شود.
+await page.setBypassCSP(true);
 try{
  await page.goto(base+'/index.html?skip-entry=1',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.React&&window.ReactDOM,{timeout:20000});
  const mod=await readFile(join(ROOT,'assets/js/aop-workout.js'),'utf8');
  // Expose the existing component only in this test, not in the production API.
  await page.addScriptTag({content:mod.replace('views: { FocusWizard','ExerciseAnimation, views: { FocusWizard')});
- const lottieSrc=await readFile(join(ROOT,'assets/data/workout-lottie.js'),'utf8');
- const map=JSON.parse(lottieSrc.slice(lottieSrc.indexOf('{')).replace(/;\s*$/,''));
- const id=Object.keys(map)[0];
+ /* The animations ship as balanced shards; this test only needs one of them. */
+ const shardSrc=await readFile(join(ROOT,'assets/data/workout-lottie/shard-1.js'),'utf8');
+ const shard=JSON.parse(shardSrc.slice(shardSrc.indexOf('{')).replace(/;\s*$/,''));
+ const id=Object.keys(shard)[0];
  await page.evaluate(({id,animation})=>{
   window.AopSiteTour?.close();
   window.AopWorkoutLottie={[id]:animation};
@@ -58,7 +61,7 @@ try{
   const host=document.createElement('div');host.id='animation-regression';host.style.cssText='position:fixed;inset:0;background:white;z-index:2147483647';document.body.append(host);
   window.__root=ReactDOM.createRoot(host);
   __root.render(React.createElement(AopWorkout.ExerciseAnimation,{exercise:__exercise,autoPlay:true}));
- },{id,animation:map[id]});
+ },{id,animation:shard[id]});
  await page.waitForSelector('#animation-regression .aw-lottie svg',{timeout:25000});
  const hasPaths=await page.$eval('#animation-regression svg',e=>e.querySelectorAll('path').length>0);
  if(!hasPaths)throw new Error('Animation SVG has no paths');

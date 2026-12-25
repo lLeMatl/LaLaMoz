@@ -66,7 +66,7 @@
     } catch (e) {
       if (timer) clearTimeout(timer);
       var err = new ApiError(
-        online ? 'اتصال به سرور برقرار نشد.' : 'اینترنت قطع است؛ تغییرات بعداً همگام می‌شوند.',
+        online ? 'اتصال به سرور برقرار نشد.' : 'آفلاینی؛ تغییرات بعداً همگام می‌شن.',
         0, 'network'
       );
       err.network = true;
@@ -77,12 +77,20 @@
     if (res.status === 204) return null;
     var text = await res.text();
     var data = null;
-    try { data = text ? JSON.parse(text) : null; } catch (_) { /* پاسخ غیر JSON */ }
+    var parsed = false;
+    try { data = text ? JSON.parse(text) : null; parsed = true; } catch (_) { /* پاسخ غیر JSON */ }
     if (!res.ok) {
       var detail = data && data.detail ? String(data.detail) : 'خطای سرور (' + res.status + ')';
       var apiErr = new ApiError(detail, res.status, data && data.code, data);
       if (res.status >= 500) emit('server:error', { status: res.status, path: path });
       throw apiErr;
+    }
+    if (text && !parsed) {
+      // 2xx با بدنهٔ غیر JSON (صفحهٔ HTML خطا/پورتال اسیرشده) — سکوت نکن؛
+      // بازگشت null باعث می‌شد caller وضعیت خالی/«ذخیره‌شد» جعلی ببیند. (یافتهٔ qa)
+      var bad = new ApiError('پاسخ نامعتبر سرور (' + res.status + ')', res.status, 'bad_json');
+      emit('server:error', { status: res.status, path: path });
+      throw bad;
     }
     return data;
   }
@@ -153,8 +161,12 @@
     emit: emit,
     isOnline: function () { return online; },
     ApiError: ApiError,
+    /* بررسی سلامت باید بخشنده باشد: یک بستهٔ گم‌شده در مسیر فیلترشکن نباید
+     * کل نشست را «بک‌اند در دسترس نیست» علامت بزند و AI/همگام‌سازی را تا
+     * رفرش بعدی خاموش کند. یک تلاش مجدد + مهلت ۵ ثانیه، بدترین حالت را
+     * حدود ۱۰ ثانیه نگه می‌دارد (قبلاً ۴ ثانیه و بدون تلاش مجدد بود). */
     health: function (timeout) {
-      return request('health/', { timeout: timeout || 4000, retries: 0, skipAuthEvents: true, noDedupe: true });
+      return request('health/', { timeout: timeout || 5000, retries: 1, skipAuthEvents: true, noDedupe: true });
     },
     register: function (payload) {
       return request('auth/register/', { method: 'POST', body: payload, skipAuthEvents: true })
@@ -162,6 +174,11 @@
     },
     login: function (payload) {
       return request('auth/login/', { method: 'POST', body: payload, skipAuthEvents: true })
+        .then(function (res) { csrfToken = null; return res; });
+    },
+    /* ورود/ساخت حساب با نام + شماره + رمز (بدون کد یک‌بارمصرف). */
+    loginByPhone: function (payload) {
+      return request('auth/login-phone/', { method: 'POST', body: payload, skipAuthEvents: true })
         .then(function (res) { csrfToken = null; return res; });
     },
     logout: function () { return request('auth/logout/', { method: 'POST' }); },

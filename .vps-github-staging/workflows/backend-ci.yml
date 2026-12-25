@@ -1,0 +1,90 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+  workflow_call:
+
+jobs:
+  test:
+    name: Django tests on real PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: aop
+          POSTGRES_USER: aop
+          POSTGRES_PASSWORD: aop_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DJANGO_ENV: test
+      DJANGO_SECRET_KEY: ci-only-secret-not-for-production
+      DATABASE_URL: postgres://aop:aop_ci_password@127.0.0.1:5432/aop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Migration consistency + system check
+        working-directory: backend
+        run: |
+          python manage.py makemigrations --check --dry-run
+          python manage.py check
+
+      - name: Run Django test suite (accounts, state, projections, isolation, AI proxy, CSRF, throttling)
+        working-directory: backend
+        run: python manage.py test apps -v 2
+
+      - name: ARMAN Persian STT installer and fallback checks
+        run: |
+          bash -n backend/arman_speech/install_vps.sh
+          python3 -m py_compile backend/arman_speech/service.py
+          python3 scripts/test_arman_speech_fallback.py
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Frontend API/sync unit tests
+        run: |
+          printf '{"name":"aop-tests","private":true,"type":"module"}' > package.json
+          node --test scripts/test_api_client.mjs scripts/test_backend_sync.mjs scripts/test_account_sync.mjs
+          node scripts/test_voice_commands.mjs
+          node scripts/test_voice_local.mjs
+          rm -f package.json
+
+      - name: VPS restart helper regression check
+        run: |
+          bash -n deploy/restart-vps.sh
+          node scripts/test_vps_restart.mjs
+
+      - name: Skillbox contracts + anonymous-AI E2E (mock upstream, no real keys)
+        run: |
+          printf '{"name":"aop-tests","private":true,"type":"module"}' > package.json
+          node scripts/test_skillbox.mjs
+          npm install --no-save --no-audit --no-fund puppeteer@23
+          npx puppeteer browsers install chrome-headless-shell
+          CHROME_PATH="$(node -p "require('puppeteer').executablePath()")" node scripts/test_voice_browser.mjs
+          CHROME_PATH="$(node -p "require('puppeteer').executablePath()")" node scripts/test_arman_ui.mjs
+          CHROME_PATH="$(node -p "require('puppeteer').executablePath()")" \
+            node scripts/skillbox/run.mjs run site-e2e --repo .
+          rm -f package.json
+
+      - name: Security audit (CSP hashes, navigation policy)
+        run: python3 scripts/audit_security.py

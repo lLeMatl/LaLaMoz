@@ -190,7 +190,7 @@ html.aop-kb .aop-menu-panel.is-shell { max-height: calc(var(--aop-vh, 100dvh) - 
   overflow-wrap: anywhere;
 }
 .btn:focus-visible, button:focus-visible, [role="button"]:focus-visible {
-  outline: 2px solid var(--color-cyan, #3be8ff);
+  outline: 2px solid var(--color-cyan, var(--accent));
   outline-offset: 3px;
 }
 @media (max-width: 420px) {
@@ -291,8 +291,14 @@ html.aop-kb .aop-menu-panel.is-shell { max-height: calc(var(--aop-vh, 100dvh) - 
 @media (pointer: coarse) {
   #root :is(input, textarea, select), .aop-chat :is(input, textarea, select) { font-size: max(16px, 1em); }
   html.aop-kb { scroll-padding-block: 80px 16px; }
-  html.aop-kb #aop-main { padding-bottom: 16px; }
-  html.aop-kb #aop-main.aop-main-fs-active { padding-bottom: 0; }
+  /* #aop-main (wrapper div) و #aop-main-content (خودِ <main>) هر دو باید این
+     قاعده را بگیرند: پیش از تفکیک id در PR #58 هر دو با `#aop-main` match
+     می‌شدند؛ حالا که id درونی جدا شده، سلکتورها باید صریح هر دو را پوشش دهند
+     تا رفتار قبل (فضای زیر کیبورد + حذف padding هنگام fullscreen) حفظ شود. */
+  html.aop-kb #aop-main,
+  html.aop-kb #aop-main-content { padding-bottom: 16px; }
+  html.aop-kb #aop-main.aop-main-fs-active,
+  html.aop-kb #aop-main-content.aop-main-fs-active { padding-bottom: 0; }
   html.aop-kb #root .fixed.inset-0.z-\[80\] {
     top: var(--aop-vt, 0px); bottom: auto; height: var(--aop-vh, 100dvh);
     align-items: flex-start; overflow-y: auto; padding-top: 8px;

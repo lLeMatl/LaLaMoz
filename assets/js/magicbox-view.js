@@ -5,7 +5,7 @@
    حسابی که با AI ساخته می‌شود پیش از اعمال اعتبارسنجی می‌شود و اجرای
    هیچ متنی به‌عنوان کد ممکن نیست.
 
-   آینده‌نگری یک شبکهٔ ستون × سطر است: ستون‌ها کنار هم (با اسکرول افقی،
+   مینی اکسل یک شبکهٔ ستون × سطر است: ستون‌ها کنار هم (با اسکرول افقی،
    بدون دکمهٔ انتخاب تعداد ستون)، سطرها زیر هم با فلش ، و خط‌های نقشهٔ
    ذهنی برای اتصال بین خانه‌ها. */
 
@@ -526,7 +526,7 @@ export function AopMagicBoxView({
       }
     };
     const rootEl = typeof document !== "undefined" ? document.documentElement : null;
-    const mainEl = pageRef.current && pageRef.current.closest("main#aop-main");
+    const mainEl = pageRef.current && pageRef.current.closest("main#aop-main-content");
     if (mainEl) mainEl.classList.add("aop-main-fs-active");
     const clearVars = () => {
       if (rootEl && rootEl.style && rootEl.style.removeProperty) {
@@ -638,14 +638,14 @@ export function AopMagicBoxView({
             className: "aop-magic-cell" + (isOpen ? " is-open" : " is-locked"),
             disabled: !isOpen,
             "aria-disabled": !isOpen,
-            "aria-label": isOpen ? "آینده‌نگری — برنامه‌ریزی کلی" : "خانهٔ قفل‌شده: " + LOCKED_HINTS[i - 1] + " — به‌زودی",
-            title: isOpen ? "آینده‌نگری" : "قفل است",
+            "aria-label": isOpen ? "مینی اکسل — برنامه‌ریزی کلی" : "خانهٔ قفل‌شده: " + LOCKED_HINTS[i - 1] + " — به‌زودی",
+            title: isOpen ? "مینی اکسل" : "قفل است",
             onClick: isOpen ? () => setView("region") : undefined,
           },
           AopH("span", { className: "aop-magic-cell-icon", "aria-hidden": "true" },
             isOpen ? "◈" : AopH("svg", {width:24,height:24,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.7,strokeLinecap:"round",strokeLinejoin:"round"},
               AopH("rect",{x:5,y:10,width:14,height:11,rx:2}),AopH("path",{d:"M8 10V7a4 4 0 0 1 8 0v3"}),AopH("path",{d:"M12 14v3"}))),
-          isOpen && AopH("span", { className: "aop-magic-cell-title" }, "آینده‌نگری"),
+          isOpen && AopH("span", { className: "aop-magic-cell-title" }, "مینی اکسل"),
           isOpen && AopH("span", { className: "aop-magic-cell-hint" }, "برنامه‌ریزی کلی")
         )
       );
@@ -662,7 +662,7 @@ export function AopMagicBoxView({
           AopH("div", { className: "tech text-[12px] text-cyan" }, "MAGIC BOX · PLANNING GRID"),
           AopH("h1", { className: "text-xl font-extrabold text-ink" }, "جعبهٔ جادویی"),
           AopH("p", { className: "mt-1 max-w-[62ch] text-[12.5px] leading-7 text-mute" },
-            "خانه‌های برنامه‌ریزی در یک شبکهٔ ۲×۱۰. فعلاً فقط «آینده‌نگری» باز است؛ بقیه با آمدنشان باز می‌شوند.")
+            "خانه‌های برنامه‌ریزی در یک شبکهٔ ۲×۱۰. فعلاً فقط «مینی اکسل» باز است؛ بقیه با آمدنشان باز می‌شوند.")
         ),
         AopH(A, { variant: "ghost", onClick: () => setView("guide") }, "آموزش کامل")
       ),
@@ -671,13 +671,13 @@ export function AopMagicBoxView({
     );
   }
 
-  /* ---------- ۲) آینده‌نگری: شبکهٔ ستون × سطر با نقشهٔ ذهنی ---------- */
+  /* ---------- ۲) مینی اکسل: شبکهٔ ستون × سطر با نقشهٔ ذهنی ---------- */
   function regionPage() {
     const lanes = region.lanes;
     const linkFrom = linking ? idIndex.get(linking) : "";
     return AopH(
       "div",
-      { className: "aop-fs-page", ref: pageRef, "aria-label": "آینده‌نگری", style:{"--aop-lane-w":layout.width+"px","--aop-cell-min-h":layout.height+"px"} },
+      { className: "aop-fs-page", ref: pageRef, "aria-label": "مینی اکسل", style:{"--aop-lane-w":layout.width+"px","--aop-cell-min-h":layout.height+"px"} },
       composer(),
       notice && AopH("p",{className:"aop-fs-notice",role:"status"},notice),
 
@@ -687,7 +687,7 @@ export function AopMagicBoxView({
         AopH("button", { type: "button", className: "aop-fs-tool", onClick: () => setLinking("") }, "لغو")),
 
       /* بوم شبکه: اسکرول افقی و عمودی در همین کادر */
-      AopH("div", { className: "aop-fs-scroll", ref: boardRef, tabIndex: 0, role: "region", "aria-label": "شبکهٔ آینده‌نگری؛ پیمایش افقی و عمودی",
+      AopH("div", { className: "aop-fs-scroll", ref: boardRef, tabIndex: 0, role: "region", "aria-label": "شبکهٔ مینی اکسل؛ پیمایش افقی و عمودی",
         onKeyDown: (ev) => {
           if (ev.target !== ev.currentTarget || ev.altKey || ev.ctrlKey || ev.metaKey) return;
           const grid = ev.currentTarget;
@@ -698,14 +698,14 @@ export function AopMagicBoxView({
           grid.scrollBy({ left: delta[0], top: delta[1], behavior: "auto" });
         } },
         AopH("div", { className: "aop-fs-canvas" },
-          AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ آینده‌نگری" },
+          AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ مینی اکسل" },
             lanes.map((lane, li) => laneView(lane, li)),
             AopH("button", { type: "button", className: "aop-fs-lane-new", onClick: actions.addLane, title: "افزودن ستون تازه" }, "+ ستون تازه"))))
     );
   }
 
   function composer(){
-    return AopH("section",{className:"aop-fs-composer","aria-label":"دستیار آینده‌نگری"},
+    return AopH("section",{className:"aop-fs-composer","aria-label":"دستیار مینی اکسل"},
       AopH("form",{className:"aop-fs-request","aria-busy":busy==="grid",onSubmit:ev=>{ev.preventDefault();fillCells();}},
         AopH("label",{htmlFor:"aop-fs-instruction"},"چه چیزی می‌خواهید بسازید؟"),
         AopH("textarea",{id:"aop-fs-instruction",ref:instructionRef,rows:1,maxLength:6000,value:instruction,onChange:ev=>{setInstruction(ev.target.value);const el=ev.target;el.style.height="44px";el.style.height=(el.value?Math.min(80,Math.max(44,el.scrollHeight+2)):44)+"px";},placeholder:"آنچه می‌خواهید در سلول‌ها بنویسیم، شرح دهید…"}),
@@ -768,17 +768,17 @@ export function AopMagicBoxView({
       "div",
       { className: "space-y-4 aop-magicbox" },
       AopH("div", { className: "flex flex-wrap items-center gap-2" },
-        AopH(A, { variant: "ghost", onClick: () => setView("region") }, " بازگشت به آینده‌نگری"),
+        AopH(A, { variant: "ghost", onClick: () => setView("region") }, " بازگشت به مینی اکسل"),
         AopH("div", { className: "flex-1" },
           AopH("div", { className: "tech text-[12px] text-cyan" }, "MAGIC BOX · GUIDE"),
           AopH("h1", { className: "text-xl font-extrabold text-ink" }, "آموزش جعبهٔ جادویی"))),
 
       AopH("section", { className: "aop-magic-guide" },
         AopH("h2", null, "۱) جعبه چیست؟"),
-        AopH("p", null, "جعبهٔ جادویی از «انبار» باز می‌شود. بیست خانه دارد در دو ستون و ده سطر. خانه‌های قفل‌شده فعلاً بسته‌اند. تنها خانهٔ باز، «آینده‌نگری» است که برای برنامه‌ریزی کلی است."),
+        AopH("p", null, "جعبهٔ جادویی از «انبار» باز می‌شود. بیست خانه دارد در دو ستون و ده سطر. خانه‌های قفل‌شده فعلاً بسته‌اند. تنها خانهٔ باز، «مینی اکسل» است که برای برنامه‌ریزی کلی است."),
 
-        AopH("h2", null, "۲) آینده‌نگری: ستون و سطر"),
-        AopH("p", null, "آینده‌نگری یک صفحهٔ کامل است، نه یک پنجرهٔ کوچک. صفحه یک شبکه است: هر ستون یک نام دارد (فقط اسم؛ رویش بزن و عوضش کن) و سطرهای خودش را دارد که با ستون‌های دیگر هم‌ردیف می‌مانند. تعداد ستون و سطر محدودیتی ندارد. ستون‌ها کنار هم‌اند و با اسکرول افقی (یا کشیدن انگشت روی گوشی) دیده می‌شوند؛ هیچ دکمه‌ای برای عوض کردن تعداد ستون لازم نیست."),
+        AopH("h2", null, "۲) مینی اکسل: ستون و سطر"),
+        AopH("p", null, "مینی اکسل یک صفحهٔ کامل است، نه یک پنجرهٔ کوچک. صفحه یک شبکه است: هر ستون یک نام دارد (فقط اسم؛ رویش بزن و عوضش کن) و سطرهای خودش را دارد که با ستون‌های دیگر هم‌ردیف می‌مانند. تعداد ستون و سطر محدودیتی ندارد. ستون‌ها کنار هم‌اند و با اسکرول افقی (یا کشیدن انگشت روی گوشی) دیده می‌شوند؛ هیچ دکمه‌ای برای عوض کردن تعداد ستون لازم نیست."),
         AopH("ul", { className: "aop-magic-cases" },
           AopH("li", null, AopH("b", null, "ستون تازه: "), "دکمهٔ «+ ستون تازه» در انتهای ستون‌ها."),
           AopH("li", null, AopH("b", null, "خانهٔ تازه: "), "از دکمهٔ «+ خانه» یا شرح پرامپت برای ساخت سطرهای تازه استفاده کنید."),

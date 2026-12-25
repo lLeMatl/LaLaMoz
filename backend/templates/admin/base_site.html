@@ -1,0 +1,30 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}{% if title %}{{ title }} | {% endif %}{{ site_title }}{% endblock %}
+
+{# ?v= را با هر تغییر panel.css بالا ببرید؛ Nginx این مسیر را ۳۰ روز کش می‌کند. #}
+{% block extrahead %}{{ block.super }}
+<meta name="theme-color" content="#f3f6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0f1b" media="(prefers-color-scheme: dark)">
+{% endblock %}
+{% block responsive %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin_panel/panel.css' %}?v=1">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}"><span lang="en" dir="ltr">LaLaMoz</span> <small>پنل مدیریت</small></a></div>
+{% endblock %}
+
+{# کل usertools بازنویسی شده تا قالب‌های داخلی جنگو (userlinks) جداکننده‌های «/» را برنگردانند. #}
+{% block usertools %}{% if has_permission %}
+<div id="user-tools">
+  <a href="{{ site_url|default:'/' }}">سایت</a>
+  {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">تغییر گذرواژه</a>{% endif %}
+  <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+    {% csrf_token %}
+    <button type="submit">خروج</button>
+  </form>
+  {% include "admin/color_theme_toggle.html" %}
+</div>
+{% endif %}{% endblock %}
