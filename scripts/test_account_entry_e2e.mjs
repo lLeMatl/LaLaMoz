@@ -67,8 +67,17 @@ try {
   await page.click('#activityGrid .opt[data-v="light"]'); await sleep(200);
   await next('#nextActivity');
   await page.click('#goalList .goal-card[data-goal="lose"]'); await sleep(200);
-  await next('#nextGoal');   // → required/optional choice
-  ok(await screenNow() === 'optional-gate', 'required/optional choice appears', await screenNow());
+  await next('#nextGoal');   // → the real mandatory mini-game sequence
+  /* The product inserts four skippable assessments after the required
+     questions. Exercise their real skip path instead of assuming the old
+     goal → optional-gate route; skipping a game is a user action, not a skipped
+     test assertion. */
+  for (const game of ['game-math', 'game-memory', 'game-reaction', 'game-focus']) {
+    ok(await screenNow() === game, `reached ${game}`, await screenNow());
+    await page.click('#btnSkip');
+    await sleep(350);
+  }
+  ok(await screenNow() === 'optional-gate', 'required/optional choice appears after the assessments', await screenNow());
   await page.click('#btnContinueOptional'); await sleep(350); // → pace
   await page.click('#paceList .pace-card'); await sleep(250);   // pick the pace (enables "next")
   await next('#nextPace');
@@ -97,7 +106,8 @@ try {
   console.log('── 4) real signup with Persian digits ──');
   await page.$eval('#fPhone', el => { el.value = ''; });
   await page.type('#fPhone', phoneFa);
-  await page.fill('#fPassword', accountPassword);
+  await page.$eval('#fPassword', el => { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.type('#fPassword', accountPassword);
   await page.click('#btnFinishOnboarding');
   const created = await page.waitForFunction(() => {
     return fetch('/api/v1/auth/me/', { credentials: 'same-origin' })
@@ -106,8 +116,16 @@ try {
   ok(!!created, 'server session exists after finishing the account step', JSON.stringify(created));
   ok(created && created.phone_number === phoneE164, 'phone stored normalised', created && created.phone_number);
   ok(created && created.display_name === 'آرمان', 'display name stored', created && created.display_name);
-  await page.waitForFunction(() => /index\.html$|^\/$/.test(location.pathname), { timeout: 20000 }).catch(() => {});
-  ok(!page.url().includes('aop-entry'), 'enters the app after the account step', page.url());
+  await page.waitForFunction(() => /aop-appearance\.html$/.test(location.pathname) || /index\.html$|^\/$/.test(location.pathname), { timeout: 20000 }).catch(() => {});
+  /* A fresh account deliberately passes through the appearance gate before
+     the dashboard. Confirm the current theme (a real product step), then wait
+     for the actual index rather than treating the gate as the dashboard. */
+  if (page.url().includes('aop-appearance.html')) {
+    await page.waitForSelector('#apgGo', { visible: true, timeout: 10000 });
+    await page.click('#apgGo');
+    await page.waitForFunction(() => /index\.html$|^\/$/.test(location.pathname), { timeout: 20000 }).catch(() => {});
+  }
+  ok(!page.url().includes('aop-entry') && !page.url().includes('aop-appearance'), 'enters the app after the account step', page.url());
 
   console.log('── 5) refresh keeps the user inside (the reported bug) ──');
   for (let i = 1; i <= 3; i++) {

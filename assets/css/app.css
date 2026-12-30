@@ -3756,8 +3756,155 @@ main.aop-main-fs-active{min-height:0;padding-bottom:var(--aop-fs-bottom,0px)}
 .aop-fs-lane .aop-magic-slot{height:20px;min-width:28px;padding:0 4px}
 .aop-fs-lane-new{min-height:44px;flex-basis:var(--aop-lane-w,240px)}
 @media(max-width:900px){
- .aop-fs-lane,.aop-fs-lane-new{flex-basis:min(var(--aop-lane-w,240px),calc((100vw - 50px)/2))}
+ .aop-fs-lane,.aop-fs-lane-new{flex-basis:min(var(--aop-lane-w,240px),calc((100vw - 88px)/2))}
+ .aop-mb-rowrail{flex-basis:24px}
  .aop-fs-lane .aop-magic-input{min-height:44px}
+}
+
+/* ---------- مینی اکسل حرفه‌ای: ابزار، نوار فرمول، شماره ردیف، انتخاب، وضعیت ---------- */
+.aop-fs-page{position:relative}
+.aop-mb-toolbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;
+  padding:6px 10px;overflow-x:auto;overscroll-behavior-inline:contain;
+  border-bottom:1px solid var(--t-line);background:var(--t-s2);
+  scrollbar-width:none;
+}
+.aop-mb-toolbar::-webkit-scrollbar{display:none}
+.aop-mb-btn{
+  flex:0 0 auto;min-width:44px;min-height:44px;padding:0 9px;
+  border:1px solid var(--t-line);border-radius:8px;background:var(--t-s1);
+  color:var(--t-ink);font:inherit;font-size:12.5px;font-weight:700;line-height:1;cursor:pointer;
+  white-space:nowrap;
+}
+.aop-mb-btn:hover:not(:disabled),.aop-mb-btn:focus-visible:not(:disabled){border-color:var(--accent);color:var(--accent)}
+.aop-mb-btn:focus-visible,.aop-mb-select:focus-visible,.aop-fs-namebox:focus-visible,.aop-fs-formulainput:focus-visible,.aop-mb-findbar input:focus-visible{
+  outline:2px solid var(--accent);outline-offset:1px;
+}
+.aop-mb-btn:disabled{opacity:.4;cursor:not-allowed}
+.aop-mb-select{
+  flex:0 0 auto;min-height:44px;min-width:76px;padding:0 8px;
+  border:1px solid var(--t-line);border-radius:8px;background:var(--t-s1);
+  color:var(--t-ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;
+}
+.aop-mb-sep{flex:0 0 1px;height:24px;background:var(--t-line)}
+
+.aop-mb-formbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:8px;
+  padding:6px 10px;border-bottom:1px solid var(--t-line);background:var(--t-s1);min-width:0;
+}
+.aop-fs-namebox{
+  flex:0 0 92px;width:92px;min-height:44px;padding:0 8px;
+  border:1px solid rgba(var(--accent-rgb),.5);border-radius:8px;
+  background:var(--t-s2);color:var(--accent);
+  font-family:var(--font-tech);font-size:13px;font-weight:800;text-align:center;
+}
+.aop-mb-fx{flex:0 0 auto;font-family:var(--font-tech);font-size:14px;font-weight:800;color:var(--accent);padding:0 2px}
+.aop-fs-formulainput{
+  flex:1 1 auto;min-width:0;min-height:44px;padding:0 12px;
+  border:1px solid var(--t-line);border-radius:8px;background:var(--t-s0);
+  color:var(--t-ink);font:inherit;font-size:14px;line-height:1.6;
+}
+.aop-fs-formulainput::placeholder{color:var(--t-faint)}
+.aop-mb-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+
+.aop-mb-findbar{
+  flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  padding:8px 10px;border-bottom:1px solid rgba(var(--accent-rgb),.35);
+  background:rgba(var(--accent-rgb),.07);font-size:12.5px;color:var(--t-ink);
+}
+.aop-mb-findbar label{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.aop-mb-findbar input{
+  min-height:44px;min-width:120px;padding:0 10px;
+  border:1px solid var(--t-line);border-radius:8px;background:var(--t-s1);
+  color:var(--t-ink);font:inherit;font-size:13px;
+}
+.aop-mb-findcount{color:var(--t-mute)}
+
+/* شمارهٔ ردیف در کنار شبکه، چسبان به چپ هنگام پیمایش افقی */
+.aop-mb-rowrail{
+  position:sticky;inset-inline-start:0;z-index:4;flex:0 0 44px;align-self:stretch;
+  display:block;
+  background:var(--t-s2);border:1px solid var(--t-line);border-radius:8px;
+}
+.aop-mb-railhead{
+  display:flex;align-items:center;justify-content:center;
+  height:44px;min-height:44px;border-bottom:1px solid var(--t-line);
+  border-top:2px solid rgba(var(--accent-rgb),.55);
+  color:var(--t-mute);font-family:var(--font-tech);font-size:12px;font-weight:800;
+}
+.aop-fs-rowhead{
+  position:absolute;inset-inline:0;width:100%;min-height:44px;padding:0;
+  border:0;border-bottom:1px solid var(--t-line);background:transparent;
+  color:var(--t-mute);font:inherit;font-size:12px;font-weight:700;cursor:pointer;
+}
+.aop-fs-rowhead:hover,.aop-fs-rowhead:focus-visible{
+  background:rgba(var(--accent-rgb),.12);color:var(--accent);
+  outline:2px solid var(--accent);outline-offset:-2px;
+}
+.aop-fs-colhead{
+  flex:0 0 34px;min-height:34px;padding:0 4px;margin-inline-end:6px;
+  border:1px solid rgba(var(--accent-rgb),.45);border-radius:6px;
+  background:rgba(var(--accent-rgb),.1);color:var(--accent);
+  font-family:var(--font-tech);font-size:12px;font-weight:800;line-height:1;cursor:pointer;
+}
+.aop-fs-colhead:hover,.aop-fs-colhead:focus-visible{
+  background:rgba(var(--accent-rgb),.22);outline:2px solid var(--accent);outline-offset:1px;
+}
+
+/* نشانهٔ انتخاب و دستگیرهٔ پر کردن */
+.aop-magic-card.is-selected{
+  border-color:var(--accent);
+  box-shadow:inset 0 0 0 1px var(--accent),0 0 0 2px rgba(var(--accent-rgb),.22);
+  background:rgba(var(--accent-rgb),.11);
+}
+.aop-magic-card.is-in-range{background:rgba(var(--accent-rgb),.09)}
+.aop-magic-card.is-busy{opacity:.75}
+.aop-mb-fillhandle{
+  position:absolute;inset-inline-end:-14px;bottom:-14px;
+  width:44px;height:44px;cursor:crosshair;touch-action:none;z-index:3;
+}
+.aop-mb-fillhandle::after{
+  content:"";position:absolute;inset-inline-end:14px;bottom:14px;
+  width:12px;height:12px;border:2px solid var(--accent);
+  border-radius:3px;background:var(--t-s1);
+}
+.aop-mb-cell-del{
+  position:absolute;inset-inline-start:2px;top:2px;
+  width:44px;height:44px;display:none;align-items:center;justify-content:center;
+  border:0;border-radius:8px;background:transparent;
+  color:var(--t-mute);font:inherit;font-size:18px;line-height:1;cursor:pointer;
+}
+.aop-fs-lane .aop-magic-card{position:relative}
+.aop-fs-lane .aop-magic-card:hover .aop-mb-cell-del,
+.aop-fs-lane .aop-magic-card.is-selected .aop-mb-cell-del,
+.aop-mb-cell-del:focus-visible{display:inline-flex}
+.aop-mb-cell-del:hover,.aop-mb-cell-del:focus-visible{color:var(--danger);background:rgba(var(--danger-rgb,226,144,154),.12);outline:2px solid var(--danger);outline-offset:-2px}
+.aop-mb-cell-del:focus{display:inline-flex}
+.aop-mb-rel{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--t-mute);line-height:1.6}
+.aop-mb-rel-deps{color:var(--accent)}
+.aop-mb-rel-out{color:var(--t-mute)}
+
+/* نوار وضعیت بالای لبهٔ اسکرول، بدون تغییر ارتفاع .aop-fs-scroll */
+.aop-fs-scroll{padding-bottom:46px}
+.aop-fs-status{
+  position:absolute;inset-inline:0;bottom:0;z-index:6;
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+  min-height:44px;padding:4px 12px;
+  border-top:1px solid var(--t-line);background:var(--t-s2);
+  color:var(--t-mute);font-size:12px;font-weight:600;line-height:1.6;
+}
+.aop-mb-stat-sel{font-family:var(--font-tech);color:var(--accent);font-weight:800}
+.aop-mb-stat-save{margin-inline-start:auto;color:var(--success)}
+
+@media(max-width:540px){
+  .aop-mb-toolbar,.aop-mb-formbar{padding:5px 8px;gap:5px}
+  .aop-fs-namebox{flex-basis:84px;width:84px}
+  .aop-fs-status{gap:8px;font-size:12px}
+  .aop-mb-rowrail{flex-basis:24px}
+.aop-fs-rowhead{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .aop-mb-toolbar{scroll-behavior:auto}
 }
 
 /* Optional global softness: default leaves the original design untouched.
@@ -5142,6 +5289,47 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
   #root .aop-chat button.aop-link { min-height: 34px; }
   #root .aop-chat button.aop-banner-close { width: 32px; height: 32px; }
   #root .aop-chat button.aop-scroll-down { width: 36px; height: 36px; }
+}
+
+/* Short landscape phones have less vertical room than the composer needs.
+   Keep the message history flexible, compact only the secondary composer
+   controls, and let the composer scroll if an even smaller screen cannot fit
+   every row. The input remains a real, scrollable control rather than being
+   clipped underneath the bottom navigation. */
+@media (orientation: landscape) and (max-height: 480px) {
+  #root .aop-chat-scroll {
+    flex: 1 1 0;
+    padding: 8px 0;
+  }
+  #root .aop-chat-composer {
+    flex: 0 1 auto;
+    min-height: 0;
+    padding: 4px 0 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  #root .aop-chat .aop-banner {
+    margin-bottom: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  #root .aop-chat button.aop-link {
+    min-height: 36px;
+    padding: 0 10px;
+  }
+  #root .aop-chat button.aop-banner-close {
+    width: 36px;
+    height: 36px;
+  }
+  #root .aop-chat .aop-fastchat-bar { padding-bottom: 4px; }
+  #root .aop-chat .aop-fastchat-options { padding: 2px; }
+  #root .aop-chat button.aop-fastchat-btn {
+    min-height: 36px;
+    padding: 0 8px;
+  }
+  #root .aop-chat .aop-composer { padding: 4px 16px 4px 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

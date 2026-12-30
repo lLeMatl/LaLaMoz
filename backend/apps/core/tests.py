@@ -71,6 +71,7 @@ class FrontendServeTests(TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)
         (root / "index.html").write_text("<html>ok</html>", encoding="utf-8")
+        (root / "aop-appearance.html").write_text("<html>appearance</html>", encoding="utf-8")
         (root / "assets" / "js").mkdir(parents=True)
         (root / "assets" / "js" / "app.js").write_text("console.log(1)", encoding="utf-8")
         (root / "secret.md").write_text("private", encoding="utf-8")
@@ -87,6 +88,12 @@ class FrontendServeTests(TestCase):
         resp = self.client.get("/")
         self.assertEqual(resp.status_code, 200)
         self.assertIn(b"ok", resp.content)
+        self.assertEqual(resp["Cache-Control"], "no-cache")
+
+    def test_appearance_gate_served(self):
+        resp = self.client.get("/aop-appearance.html")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"appearance", resp.content)
         self.assertEqual(resp["Cache-Control"], "no-cache")
 
     def test_asset_served(self):

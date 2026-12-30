@@ -60,6 +60,14 @@ assert.equal(h.replacements.length,1);
 assert.equal(new URL(h.replacements[0]).hash,'#/magicbox');
 assert.equal(new URL(h.replacements[0]).searchParams.get('_aop_release'),latest);
 
+/* A cached record from another document must not send a fresh, newer document
+   backwards before the endpoint has been asked. Release hashes are not ordered. */
+const staleRecordKey='aop.release.check.v1:/project/assets/data/release.json';
+h=await harness({version:old,local:{[staleRecordKey]:JSON.stringify({at:1700000000000,version:latest})}});
+await new Promise(r=>setImmediate(r));
+assert.equal(h.replacements.length,0,'a stale shared record must not trigger a backward reload');
+assert.equal(h.win.AOPRelease.pending,'','the endpoint answer, not the stale cache, owns pending state');
+
 /* ── keyboard focus in an editor defers, then applies after blur ──────────── */
 const typed=field({value:'پیش نویس'});
 h=await harness({activeField:typed});

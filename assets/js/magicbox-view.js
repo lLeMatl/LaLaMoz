@@ -1,17 +1,17 @@
-/* AOP — جعبهٔ جادویی (نمای صفحه)
+/* LaLaMoz — مینی اکسل / جعبهٔ جادویی (نمای صفحه)
    ------------------------------------------------------------------
    فقط UI است: هیچ کلید ذخیره‌سازی مشترکی با aop.state.v1 ندارد و از
    AopH/xe/G/Z/A/bt میزبانی می‌گیرد. منطق در magicbox-engine.js است.
-   حسابی که با AI ساخته می‌شود پیش از اعمال اعتبارسنجی می‌شود و اجرای
-   هیچ متنی به‌عنوان کد ممکن نیست.
+   حسابی که با AI یا فرمول ساخته می‌شود پیش از اعمال اعتبارسنجی می‌شود و
+   اجرای هیچ متنی به‌عنوان کد ممکن نیست.
 
-   مینی اکسل یک شبکهٔ ستون × سطر است: ستون‌ها کنار هم (با اسکرول افقی،
-   بدون دکمهٔ انتخاب تعداد ستون)، سطرها زیر هم با فلش ، و خط‌های نقشهٔ
-   ذهنی برای اتصال بین خانه‌ها. */
+   امکانات حرفه‌ای: نوارابزار، نوار فرمول و جعبهٔ نشانی، شمارهٔ ردیف،
+   انتخاب تک/بازه، پیمایش و ویرایش با صفحه‌کلید، کپی/برش/چسبندگی با
+   جابه‌جایی نسبی ارجاع‌ها، دستگیرهٔ پر کردن، تاریخچهٔ undo/redo،
+   جستجو/جایگزینی، قالب‌بندی، مرتب‌سازی، درج/حذف، واردات/صادرات CSV. */
 
 export const AOP_MAGICBOX_CSS = "__AOP_MAGICBOX_CSS__";
 
-/* برچسب‌های فارسی خانه‌های قفل‌شده (فقط برای نمایش هاله/راهنمای آینده) */
 const LOCKED_HINTS = [
   "برنامهٔ سالانه", "بودجه", "سفر", "مهارت", "کتاب", "پروژهٔ شخصی",
   "سلامت بلندمدت", " خانواده", "مالی", "تحصیل", "شغل", "عادت‌ها",
@@ -20,13 +20,60 @@ const LOCKED_HINTS = [
 ];
 
 const EMPTY = [];
+const NUM_LABELS = { general: "عمومی", number: "عدد", percent: "درصد", currency: "ارز", date: "تاریخ" };
+const ALIGN_LABELS = { start: "راست", center: "وسط", end: "چپ" };
+const ALIGN_ORDER = ["start", "center", "end"];
+
+function SafeStore() {
+  try { if (typeof localStorage !== "undefined") return localStorage; } catch (e) {}
+  return { getItem: () => null, setItem: () => {} };
+}
+
+const parseSelection = (text, E) => {
+  const s = String(text || "").trim().toUpperCase().replace(/^\$/, "");
+  if (!s) return null;
+  if (/^[A-Z]+$/.test(s)) {
+    const c = E.laneIndex(s);
+    return c < 0 ? null : { c1: c, r1: 1, c2: c, r2: Infinity };
+  }
+  if (/^\d+$/.test(s)) {
+    const r = Number(s);
+    return r < 1 ? null : { c1: 0, r1: r, c2: Infinity, r2: r };
+  }
+  const parts = s.split(":");
+  if (parts.length > 2) return null;
+  const a = E.parseRef(parts[0]), b = E.parseRef(parts[1] || parts[0]);
+  if (!a || !b) return null;
+  return {
+    c1: Math.min(a.col, b.col), r1: Math.min(a.row, b.row),
+    c2: Math.max(a.col, b.col), r2: Math.max(a.row, b.row),
+  };
+};
+const selectionToText = (sel, lanes, E) => {
+  if (!sel) return "";
+  const c2 = Math.min(sel.c2, lanes.length - 1);
+  const r2 = Math.min(sel.r2, Math.max(1, ...lanes.map((l) => l.blocks.length)));
+  const c1 = Math.min(sel.c1, c2), r1 = Math.min(sel.r1, r2);
+  const a = E.cellRef(c1, r1 - 1), b = E.cellRef(c2, r2 - 1);
+  return a === b ? a : a + ":" + b;
+};
+const clampSel = (sel, lanes) => {
+  if (!sel || !lanes.length) return null;
+  const maxC = lanes.length - 1;
+  const maxR = Math.max(1, ...lanes.map((l) => l.blocks.length));
+  const c1 = Math.max(0, Math.min(sel.c1, maxC)), c2 = Math.max(0, Math.min(sel.c2, maxC));
+  const r1 = Math.max(1, Math.min(sel.r1, maxR)), r2 = Math.max(1, Math.min(sel.r2, maxR));
+  return { c1, r1, c2, r2 };
+};
+const isSameSel = (a, b) => !!a && !!b && a.c1 === b.c1 && a.r1 === b.r1 && a.c2 === b.c2 && a.r2 === b.r2;
+const inSel = (sel, col, row) => !!sel && col >= Math.min(sel.c1, sel.c2) && col <= Math.max(sel.c1, sel.c2) && row + 1 >= Math.min(sel.r1, sel.r2) && row + 1 <= Math.max(sel.r1, sel.r2);
+
 /* ---------- یک خانه (کارت کامل) ---------- */
-function MagicCard({ React, AopH, engine, a, laneId, block, cellRef, label, resultText, resultOk, busy, editing, linking, pickable, first, last, canRemove, outKey, depKey, flash, col, row, minHeight }) {
+function MagicCard({ React, AopH, engine, a, laneId, block, cellRef: ref, label, resultText, resultOk, busy, editing, linking, pickable, canRemove, outKey, depKey, flash, col, row, minHeight, selected, inRange, active, fmt, canTabNext, canTabPrev, onPickCell, onStartFill }) {
   const out = outKey ? JSON.parse(outKey) : EMPTY;
   const deps = depKey ? depKey.split(",") : EMPTY;
   const raw = block.raw || "";
   const inputRef = React.useRef(null);
-  // Grow and shrink with the content, including after loading saved text.
   const fitInput = React.useCallback(() => {
     const el = inputRef.current;
     if (!el) return;
@@ -44,21 +91,25 @@ function MagicCard({ React, AopH, engine, a, laneId, block, cellRef, label, resu
     const observer = typeof g.ResizeObserver === "function" ? new g.ResizeObserver(resize) : null;
     if (observer) observer.observe(el);
     if (typeof g.addEventListener === "function") g.addEventListener("resize", resize);
-    let active = true;
-    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (active) fitInput(); });
-    return () => { active = false; if (observer) observer.disconnect(); if (typeof g.removeEventListener === "function") g.removeEventListener("resize", resize); };
+    let alive = true;
+    if (typeof document !== "undefined" && document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (alive) fitInput(); });
+    return () => { alive = false; if (observer) observer.disconnect(); if (typeof g.removeEventListener === "function") g.removeEventListener("resize", resize); };
   }, [fitInput, block.type]);
+
   const command = engine.isCommand(raw);
-  const cls =
-    "aop-magic-card" +
+  const cls = "aop-magic-card" +
     (block.type === "formula" ? " is-formula" : "") +
     (block.type === "live" ? " is-live" : "") +
     (editing ? " is-editing" : "") +
     (linking ? " is-linking" : "") +
     (pickable ? " is-pickable" : "") +
-    (flash ? " is-flash" : "");
+    (flash ? " is-flash" : "") +
+    (selected ? " is-selected" : "") +
+    (inRange ? " is-in-range" : "") +
+    (busy ? " is-busy" : "");
   const stop = (fn) => (ev) => { ev.stopPropagation(); fn(); };
   const pick = () => a.pick(block.id);
+  const align = fmt && fmt.align ? fmt.align : "start";
   return AopH(
     "li",
     { className: "aop-magic-step" },
@@ -67,19 +118,28 @@ function MagicCard({ React, AopH, engine, a, laneId, block, cellRef, label, resu
       {
         className: cls,
         "data-cell": block.id,
-        "data-ref": cellRef,
+        "data-ref": ref,
         "data-col": col,
         "data-row": row,
         tabIndex: pickable ? 0 : undefined,
-        role: pickable ? "button" : undefined,
-        "aria-label": pickable ? "وصل کردن به " + cellRef : "سلول " + cellRef,
-        onClick: pickable ? pick : undefined,
-        onKeyDown: (ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); if (pickable) pick();  } },
+        role: pickable ? "button" : "group",
+        "aria-label": pickable ? "وصل کردن به " + ref : "سلول " + ref,
+        onClick: (ev) => {
+          if (pickable) { ev.stopPropagation(); pick(); return; }
+          if (linking) return;
+          onPickCell(col, row, ev);
+        },
+        onPointerDown: (ev) => {
+          if (pickable || linking) return;
+          if (ev.target && ev.target.tagName === "TEXTAREA") return;
+          onPickCell(col, row, ev);
+        },
+        onKeyDown: (ev) => { if (ev.target === ev.currentTarget && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); if (pickable) pick(); else onPickCell(col, row, ev); } },
       },
       AopH(
         "div",
         { className: "aop-magic-card-head" },
-        AopH("span", { className: "aop-magic-slot", title: "نشانی این خانه در شبکه" }, cellRef),
+        AopH("span", { className: "aop-magic-slot", title: "نشانی این خانه در شبکه" }, ref),
         label && AopH("span", { className: "aop-magic-label" }, label)
       ),
 
@@ -90,21 +150,48 @@ function MagicCard({ React, AopH, engine, a, laneId, block, cellRef, label, resu
         value: raw,
         rows: 1,
         placeholder: "",
-        "aria-label": cellRef + " — متن سلول",
-        onFocus: () => a.focus(block.id),
+        "aria-label": ref + " — متن سلول",
+        style: { textAlign: align, fontWeight: fmt && fmt.bold ? 700 : undefined },
+        onFocus: () => a.focus(block.id, col, row),
         onBlur: () => a.blur(),
-        onChange: (ev) => {
-          const next = ev.target.value;
-          if (block.type === "formula") a.patch(block.id, { raw: next });
-          else a.patch(block.id, { raw: next, value: engine.isCommand(next) ? "" : next });
+        onChange: (ev) => a.input(block.id, ev.target.value),
+        onKeyDown: (ev) => {
+          if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Enter" || ev.key === "Tab" || ev.key === "Escape") {
+            ev.stopPropagation();
+            if (ev.key === "Enter") { ev.preventDefault(); a.moveSelection(0, ev.shiftKey ? -1 : 1, true); }
+            else if (ev.key === "Tab") {
+              if (ev.shiftKey ? canTabPrev : canTabNext) { ev.preventDefault(); a.moveSelection(ev.shiftKey ? -1 : 1, 0, true); }
+              else return;
+            }
+            else if (ev.key === "Escape") { ev.currentTarget.blur(); }
+            else return;
+          }
         },
       }),
 
-      block.type === "formula" && AopH("p", { className: "aop-magic-result" + (resultOk ? "" : " is-error"), role: "status", title:block.formula }, resultText),
+      block.type === "formula" && AopH("p", {
+        className: "aop-magic-result" + (resultOk ? "" : " is-error"), role: "status", title: block.formula,
+      }, resultText),
 
-    ),
+      (command || (out.length > 0 && out.some((x) => !x[2])) || deps.length > 0) && AopH("div", { className: "aop-mb-rel", "aria-hidden": "true" },
+        deps.map((d) => AopH("span", { key: "d" + d, className: "aop-mb-rel-deps" }, "← " + d)),
+        out.filter((x) => !x[2]).map((x) => AopH("span", { key: "o" + x[0], className: "aop-mb-rel-out" }, "→ " + x[1]))
+      ),
 
-
+      active && !pickable && AopH("span", {
+        className: "aop-mb-fillhandle",
+        title: "کشیدن برای پر کردن سلول‌های هم‌ردیف یا هم‌ستون",
+        "aria-hidden": "true",
+        onPointerDown: stop(() => onStartFill(col, row)),
+      }),
+      canRemove && AopH("button", {
+        type: "button",
+        className: "aop-mb-cell-del",
+        title: "حذف این خانه",
+        "aria-label": "حذف خانهٔ " + ref,
+        onClick: stop(() => a.remove(laneId, block.id)),
+      }, "×")
+    )
   );
 }
 
@@ -123,89 +210,6 @@ function revealInGrid(board, target, smooth) {
   board.scrollBy({ left: dx, top: dy, behavior: smooth && !reduce ? "smooth" : "auto" });
 }
 
-/* ---------- لایهٔ خط‌های نقشهٔ ذهنی ---------- */
-function route(a, b) {
-  const n = (v) => Math.round(v * 10) / 10;
-  const y1 = n(a.y + a.h / 2), y2 = n(b.y + b.h / 2);
-  if (b.col === a.col) {
-    /* همان ستون: کمانی در سمت چپ ستون، بیرون از کارت‌ها */
-    const x = n(a.x);
-    const bulge = n(Math.min(30, 16 + Math.abs(y2 - y1) * 0.06));
-    return "M" + x + " " + y1 + " C" + n(x - bulge) + " " + y1 + " " + n(x - bulge) + " " + y2 + " " + x + " " + y2;
-  }
-  /* ستون دیگر: از لبهٔ کناری کارتِ مبدأ به لبهٔ کارتِ مقصد (ستون‌های بعدی سمت چپ‌اند) */
-  const left = b.col > a.col;
-  const x1 = n(left ? a.x : a.x + a.w);
-  const x2 = n(left ? b.x + b.w : b.x);
-  const dx = n(Math.max(24, Math.abs(x2 - x1) * 0.45));
-  const c1 = n(left ? x1 - dx : x1 + dx), c2 = n(left ? x2 + dx : x2 - dx);
-  return "M" + x1 + " " + y1 + " C" + c1 + " " + y1 + " " + c2 + " " + y2 + " " + x2 + " " + y2;
-}
-
-function LinksLayer({ React, AopH, links, version, onRemove }) {
-  const svgRef = React.useRef(null);
-  const sigRef = React.useRef("");
-  const [paths, setPaths] = React.useState(EMPTY);
-
-  const measure = React.useCallback(() => {
-    const svg = svgRef.current;
-    const canvas = svg && svg.parentElement;
-    if (!canvas || typeof canvas.getBoundingClientRect !== "function") return;
-    const base = canvas.getBoundingClientRect();
-    if (!base.width && !base.height) return; // محیط بدون چیدمان (jsdom)
-    const box = (id) => {
-      const el = canvas.querySelector('[data-cell="' + id + '"]');
-      if (!el || typeof el.getBoundingClientRect !== "function") return null;
-      const r = el.getBoundingClientRect();
-      if (!r.width) return null;
-      return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height, col: Number(el.getAttribute("data-col") || 0) };
-    };
-    const next = [];
-    for (const k of links) {
-      const a = box(k.from), b = box(k.to);
-      if (!a || !b) continue;
-      next.push({ key: k.key, id: k.id, auto: k.auto, title: k.title, d: route(a, b) });
-    }
-    const sig = next.map((p) => p.key + "|" + p.d).join(";");
-    if (sig === sigRef.current) return;
-    sigRef.current = sig;
-    setPaths(next);
-  }, [links]);
-
-  React.useLayoutEffect(() => { measure(); }, [measure, version]);
-  React.useEffect(() => {
-    const g = typeof globalThis !== "undefined" ? globalThis : {};
-    if (typeof g.addEventListener !== "function") return undefined;
-    const onResize = () => measure();
-    g.addEventListener("resize", onResize);
-    let ro = null;
-    if (typeof g.ResizeObserver === "function" && svgRef.current && svgRef.current.parentElement) {
-      ro = new g.ResizeObserver(onResize);
-      ro.observe(svgRef.current.parentElement);
-      svgRef.current.parentElement.querySelectorAll(".aop-fs-lane").forEach((lane) => ro.observe(lane));
-    }
-    return () => { g.removeEventListener("resize", onResize); if (ro) ro.disconnect(); };
-  }, [measure]);
-
-  const marker = (id, cls) => AopH(
-    "marker",
-    { id, viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "6", markerHeight: "6", orient: "auto" },
-    AopH("path", { d: "M0 0L10 5L0 10z", className: cls })
-  );
-  return AopH(
-    "svg",
-    { ref: svgRef, className: "aop-fs-links", "aria-hidden": "true", focusable: "false" },
-    AopH("defs", null, marker("aop-fs-arrow", "aop-fs-arrowhead"), marker("aop-fs-arrow-auto", "aop-fs-arrowhead is-auto")),
-    paths.map((p) => AopH(
-      "g",
-      { key: p.key, className: "aop-fs-linkgroup" + (p.auto ? " is-auto" : "") },
-      AopH("title", null, p.title),
-      AopH("path", { className: "aop-fs-link" + (p.auto ? " is-auto" : ""), d: p.d, markerEnd: p.auto ? "url(#aop-fs-arrow-auto)" : "url(#aop-fs-arrow)" }),
-      !p.auto && AopH("path", { className: "aop-fs-link is-hit", d: p.d, onClick: () => onRemove(p.id) })
-    ))
-  );
-}
-
 export function AopMagicBoxView({
   AopH, React, G, Z, A, bt, toast,
   engine, aiCall, aiReady, E, X,
@@ -213,40 +217,73 @@ export function AopMagicBoxView({
   const [instruction, setInstruction] = React.useState("");
   const [notice, setNotice] = React.useState("");
   const [layout, setLayout] = React.useState(() => {
-    try { const p=JSON.parse(SafeStore().getItem("aop.foresight.layout.v2")||"{}");return {width:Math.min(800,Math.max(120,Number(p.width)||240)),height:Math.min(800,Math.max(44,Number(p.height)||44))}; } catch (_) {return {width:240,height:44};}
+    try { const p = JSON.parse(SafeStore().getItem("aop.foresight.layout.v2") || "{}"); return { width: Math.min(800, Math.max(120, Number(p.width) || 240)), height: Math.min(800, Math.max(44, Number(p.height) || 44)) }; } catch (_) { return { width: 240, height: 44 }; }
   });
   const requestRef = React.useRef(0);
   const [region, setRegion] = React.useState(() => engine.loadRegion(SafeStore()));
-  const [view, setView] = React.useState("board"); // board | region | guide
+  const [view, setView] = React.useState("board");
   const [busy, setBusy] = React.useState("");
   const [error, setError] = React.useState("");
   const [editing, setEditing] = React.useState("");
   const [linking, setLinking] = React.useState("");
   const [flash, setFlash] = React.useState("");
   const [tick, setTick] = React.useState(0);
-  const [armed, setArmed] = React.useState(""); // شناسهٔ ستونی که منتظر تأیید حذف است
+  const [armed, setArmed] = React.useState("");
+  const [sel, setSel] = React.useState(null);
+  const [findOpen, setFindOpen] = React.useState(false);
+  const [findQuery, setFindQuery] = React.useState("");
+  const [replaceText, setReplaceText] = React.useState("");
+  const [findCursor, setFindCursor] = React.useState(0);
+  const [nameDraft, setNameDraft] = React.useState("");
+  const [formulaDraft, setFormulaDraft] = React.useState("");
+  const [saveState, setSaveState] = React.useState("saved");
 
   const instructionRef = React.useRef(null);
   const pageRef = React.useRef(null);
   const boardRef = React.useRef(null);
-  React.useLayoutEffect(()=>{
-    if(view!=="region"||!boardRef.current)return;
-    const board=boardRef.current;let frame,alive=true;
-    const align=()=>{
-      const cards=[...board.querySelectorAll('.aop-magic-card')];
-      cards.forEach(el=>{el.style.height='auto';});
-      const heights=new Map();
-      cards.forEach(el=>{const row=el.dataset.row;heights.set(row,Math.max(heights.get(row)||0,el.getBoundingClientRect().height));});
-      cards.forEach(el=>{el.style.height=Math.ceil(heights.get(el.dataset.row))+'px';});
+  const fileRef = React.useRef(null);
+  const historyRef = React.useRef(null);
+  if (!historyRef.current) historyRef.current = engine.createHistory(region);
+  const clipboardRef = React.useRef(null);
+  const dragRef = React.useRef(null);
+
+  React.useLayoutEffect(() => {
+    if (view !== "region" || !boardRef.current) return;
+    const board = boardRef.current;
+    let frame, alive = true;
+    const align = () => {
+      const cards = [...board.querySelectorAll(".aop-magic-card")];
+      cards.forEach((el) => { el.style.height = "auto"; });
+      const heights = new Map();
+      cards.forEach((el) => {
+        const row = el.dataset.row;
+        heights.set(row, Math.max(heights.get(row) || 0, el.getBoundingClientRect().height));
+      });
+      cards.forEach((el) => { el.style.height = Math.ceil(heights.get(el.dataset.row)) + "px"; });
+      const railHeads = [...board.querySelectorAll(".aop-fs-rowhead")];
+      const rail = board.querySelector(".aop-mb-rowrail");
+      if (rail) {
+        const railTop = rail.getBoundingClientRect().top;
+        railHeads.forEach((el, i) => {
+          const first = board.querySelector('.aop-fs-lane .aop-magic-card[data-row="' + i + '"]');
+          if (!first) return;
+          const r = first.getBoundingClientRect();
+          el.style.top = Math.round(r.top - railTop) + "px";
+          el.style.height = Math.ceil(r.height) + "px";
+        });
+      }
     };
-    const schedule=()=>{if(!alive)return;cancelAnimationFrame(frame);frame=requestAnimationFrame(align);};
+    const raf = (f) => (globalThis.requestAnimationFrame || ((fn) => setTimeout(fn, 16)))(f);
+    const caf = (id) => (globalThis.cancelAnimationFrame || clearTimeout)(id);
+    const schedule = () => { if (!alive) return; caf(frame); frame = raf(align); };
     align();
-    let width=board.clientWidth;
-    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(()=>{if(board.clientWidth!==width){width=board.clientWidth;schedule();}}):null;
-    observer?.observe(board);globalThis.addEventListener?.('resize',schedule);
-    document.fonts?.ready.then(schedule);
-    return()=>{alive=false;cancelAnimationFrame(frame);observer?.disconnect();globalThis.removeEventListener?.('resize',schedule);};
-  },[region,view,layout]);
+    let width = board.clientWidth;
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => { if (board.clientWidth !== width) { width = board.clientWidth; schedule(); } }) : null;
+    observer?.observe(board);
+    globalThis.addEventListener?.("resize", schedule);
+    globalThis.document?.fonts?.ready?.then?.(schedule);
+    return () => { alive = false; caf(frame); observer?.disconnect(); globalThis.removeEventListener?.("resize", schedule); };
+  }, [region, view, layout]);
 
   const saved = React.useRef(false);
   const timers = React.useRef({});
@@ -254,45 +291,43 @@ export function AopMagicBoxView({
   host.current = { engine, aiCall, aiReady, E, toast };
   const regionRef = React.useRef(region);
   regionRef.current = region;
+  const selRef = React.useRef(sel);
+  selRef.current = sel;
   const armedRef = React.useRef("");
   armedRef.current = armed;
   const runRef = React.useRef(null);
   const pickRef = React.useRef(null);
   const gotoRef = React.useRef(null);
-
   const Card = React.useMemo(() => (React.memo ? React.memo(MagicCard) : MagicCard), [React]);
 
-  React.useEffect(()=>{
-    if(typeof globalThis.addEventListener!=="function")return undefined;
-    const go=()=>setView("board");
-    globalThis.addEventListener("aop:magicbox-board",go);
-    return ()=>globalThis.removeEventListener("aop:magicbox-board",go);
-  },[]);
+  React.useEffect(() => {
+    if (typeof globalThis.addEventListener !== "function") return undefined;
+    const go = () => setView("board");
+    globalThis.addEventListener("aop:magicbox-board", go);
+    return () => globalThis.removeEventListener("aop:magicbox-board", go);
+  }, []);
 
-  React.useEffect(()=>{
-    const fit=()=>{const el=instructionRef.current;if(!el)return;el.style.height="44px";el.style.height=(el.value?Math.min(80,Math.max(44,el.scrollHeight+2)):44)+"px";};
+  React.useEffect(() => {
+    const fit = () => { const el = instructionRef.current; if (!el) return; el.style.height = "44px"; el.style.height = (el.value ? Math.min(80, Math.max(44, el.scrollHeight + 2)) : 44) + "px"; };
     fit();
-    if(typeof globalThis.addEventListener!=="function")return undefined;
-    globalThis.addEventListener("resize",fit);
-    return ()=>globalThis.removeEventListener("resize",fit);
-  },[view]);
+    if (typeof globalThis.addEventListener !== "function") return undefined;
+    globalThis.addEventListener("resize", fit);
+    return () => globalThis.removeEventListener("resize", fit);
+  }, [view]);
 
-  /* ساعت لحظه‌ای: هر ۳۰ ثانیه یک‌بار، و فقط وقتی چنین خانه‌ای وجود دارد */
   const hasLive = React.useMemo(() => region.lanes.some((l) => l.blocks.some((b) => b.type === "live")), [region.lanes]);
   React.useEffect(() => {
     if (!hasLive) return undefined;
-    /* از globalThis استفاده می‌کنیم، نه window: اگر این ماژول در محیطی بدون
-       window اجرا شود (تست، SSR) نباید کل صفحه از کار بیفتد. */
     const g = typeof globalThis !== "undefined" ? globalThis : {};
     if (typeof g.setInterval !== "function") return undefined;
     const id = g.setInterval(() => setTick((n) => n + 1), 30000);
     return () => g.clearInterval(id);
   }, [hasLive]);
 
-  /* ذخیره: هر تغییرِ شبکه در کلید جداگانهٔ خودش نوشته می‌شود */
   React.useEffect(() => {
     if (!saved.current) { saved.current = true; return; }
     const ok = host.current.engine.saveRegion(SafeStore(), region);
+    setSaveState(ok ? "saved" : "error");
     if (!ok) setError("ذخیره نشد؛ حافظهٔ مرورگر در دسترس نیست. تغییر در این نشست می‌ماند.");
   }, [region]);
 
@@ -339,7 +374,7 @@ export function AopMagicBoxView({
     for (const k of region.links) {
       if (!idIndex.has(k.from) || !idIndex.has(k.to)) continue;
       seen.add(k.from + ">" + k.to);
-      out.push({ key: "m" + k.id, id: k.id, from: k.from, to: k.to, auto: false, title: "اتصال " + idIndex.get(k.from) + " به " + idIndex.get(k.to) + " — کلیک = حذف" });
+      out.push({ key: "m" + k.id, id: k.id, from: k.from, to: k.to, auto: false });
     }
     region.lanes.forEach((lane, li) => lane.blocks.forEach((b, ri) => {
       const deps = depMap.get(b.id);
@@ -350,54 +385,256 @@ export function AopMagicBoxView({
         const pair = from + ">" + b.id;
         if (seen.has(pair)) continue;
         const at = posIndex.get(from);
-        if (at && at[0] === li) continue; // درون یک ستون، فلش  و برچسب «از A1» همین را نشان می‌دهند
+        if (at && at[0] === li) continue;
         seen.add(pair);
-        out.push({ key: "a" + b.id + "<" + ref, id: "", from, to: b.id, auto: true, title: idIndex.get(b.id) + " از " + ref + " مقدار می‌گیرد" });
+        out.push({ key: "a" + b.id + "<" + ref, id: "", from, to: b.id, auto: true });
       }
     }));
     return out;
   }, [region.lanes, region.links, depMap, idIndex, refIndex, posIndex]);
 
-  const mutate = React.useCallback((fn) => { setRegion((prev) => fn(prev) || prev); }, []);
+  /* Commit any structural/content change to React + history atomically. */
+  const commit = React.useCallback((fn, coalesceKey = "") => {
+    let result = null;
+    setRegion((prev) => {
+      const next = fn(prev) || prev;
+      if (next !== prev) {
+        result = next;
+        historyRef.current.push(next, coalesceKey);
+      }
+      return next;
+    });
+    return result;
+  }, []);
+
+  const mutate = React.useCallback((fn) => { commit(fn); }, [commit]);
+
+  React.useEffect(() => {
+    if (!sel) return;
+    const clamped = clampSel(sel, region.lanes);
+    if (!isSameSel(clamped, sel)) setSel(clamped);
+  }, [region.lanes, sel]);
+
+  const activeRef = sel ? sel.c1 + ":" + sel.r1 : "";
+  const activeBlock = React.useMemo(() => {
+    if (!sel) return null;
+    const ref = engine.cellRef(Math.min(sel.c1, sel.c2), Math.min(sel.r1, sel.r2) - 1);
+    const id = refIndex.get(ref);
+    return id ? engine.findBlock(region, id)?.block : null;
+  }, [sel, refIndex, region]);
+
+  React.useEffect(() => { setNameDraft(sel ? selectionToText(sel, region.lanes, engine) : ""); }, [sel, region.lanes]);
+  React.useEffect(() => { setFormulaDraft(activeBlock ? (activeBlock.raw || "") : ""); }, [activeBlock]);
+
+  const stats = React.useMemo(() => engine.selectionStats(region, sel), [region, sel]);
+  const clampedSel = React.useMemo(() => clampSel(sel, region.lanes), [sel, region.lanes]);
+
+  const later = React.useCallback((key, fn, ms) => {
+    const g = typeof globalThis !== "undefined" ? globalThis : {};
+    if (typeof g.setTimeout !== "function") return;
+    if (timers.current[key]) g.clearTimeout(timers.current[key]);
+    timers.current[key] = g.setTimeout(fn, ms);
+  }, []);
+
+  const revealCell = React.useCallback((c, r) => {
+    const board = boardRef.current;
+    const ref = engine.cellRef(c, r - 1);
+    const id = refIndex.get(ref);
+    const el = board && id ? board.querySelector('[data-cell="' + id + '"]') : null;
+    if (el) revealInGrid(board, el, true);
+  }, [refIndex]);
+
+  const moveSelection = React.useCallback((dc, dr, focusEditor = false) => {
+    const base = clampSel(selRef.current || { c1: 0, r1: 1, c2: 0, r2: 1 }, regionRef.current.lanes);
+    const c = Math.max(0, Math.min(regionRef.current.lanes.length - 1, base.c1 + dc));
+    const maxR = Math.max(1, ...regionRef.current.lanes.map((l) => l.blocks.length));
+    const r = Math.max(1, Math.min(maxR, base.r1 + dr));
+    const next = { c1: c, r1: r, c2: c, r2: r };
+    setSel(next);
+    setTimeout(() => revealCell(c, r), 0);
+    if (focusEditor) {
+      const id = engine.indexRefs(regionRef.current.lanes).get(engine.cellRef(c, r - 1));
+      if (id) {
+        const el = boardRef.current?.querySelector('[data-cell="' + id + '"] textarea');
+        if (el) el.focus({ preventScroll: true });
+      }
+    }
+  }, [engine, revealCell]);
 
   const actions = React.useMemo(() => {
-    const g = typeof globalThis !== "undefined" ? globalThis : {};
-    const later = (key, fn, ms) => {
-      if (typeof g.setTimeout !== "function") return;
-      if (timers.current[key]) g.clearTimeout(timers.current[key]);
-      timers.current[key] = g.setTimeout(fn, ms);
-    };
     const cap = () => {
       const e = host.current.engine;
       if (e.countCells(regionRef.current.lanes) >= e.MAGICBOX_MAX_CELLS) {
-        setError("سقف ایمنی " + e.faDigits(e.MAGICBOX_MAX_CELLS) + " خانه پر شده است؛ برای افزودن، اول خانه‌ای را حذف کن.");
+        setError("سقف ایمنی خانه پر شده است؛ برای افزودن، اول خانه‌ای را حذف کن.");
         return true;
       }
       return false;
     };
+    const setCellByRef = (ref, raw, coalesce = "") => {
+      try {
+        commit((prev) => host.current.engine.setCellInput(prev, ref, raw), coalesce);
+        setError("");
+        return true;
+      } catch (ex) { setError(ex.message || "ویرایش ممکن نشد."); return false; }
+    };
+    const currentSel = () => clampSel(selRef.current || { c1: 0, r1: 1, c2: 0, r2: 1 }, regionRef.current.lanes);
     return {
       patch: (id, patch) => mutate((prev) => host.current.engine.patchBlock(prev, id, patch)),
+      input: (id, raw) => {
+        const hit = host.current.engine.findBlock(regionRef.current, id);
+        if (!hit) return;
+        const ref = engine.cellRef(hit.li, hit.ri);
+        setCellByRef(ref, raw, "input:" + id);
+      },
       move: (laneId, id, dir) => mutate((prev) => host.current.engine.moveBlock(prev, id, dir)),
-      remove: (laneId, id) => mutate((prev) => host.current.engine.removeBlock(prev, id)),
+      remove: (laneId, id) => {
+        mutate((prev) => host.current.engine.removeBlock(prev, id));
+        setSel(null);
+      },
       insertAfter: (laneId, id) => { if (cap()) return; setError(""); mutate((prev) => host.current.engine.addBlock(prev, laneId, id)); },
       addBlock: (laneId) => { if (cap()) return; setError(""); mutate((prev) => host.current.engine.addBlock(prev, laneId)); },
       addLane: () => { if (cap()) return; setError(""); mutate((prev) => host.current.engine.addLane(prev)); },
-      rename: (laneId, name) => mutate((prev) => host.current.engine.renameLane(prev, laneId, name)),
+      rename: (laneId, name) => mutate((prev) => host.current.engine.renameLane(prev, laneId, name), "lane:" + laneId),
       removeLane: (laneId) => {
-        if (armedRef.current === laneId) { setArmed(""); mutate((prev) => host.current.engine.removeLane(prev, laneId)); return; }
+        if (armedRef.current === laneId) {
+          setArmed(""); mutate((prev) => host.current.engine.removeLane(prev, laneId)); setSel(null); return;
+        }
         setArmed(laneId);
         later("armed", () => setArmed(""), 3500);
       },
       clear: (id) => mutate((prev) => host.current.engine.clearBlock(prev, id)),
       run: (laneId, id) => { if (runRef.current) runRef.current(laneId, id); },
-      focus: (id) => setEditing(id),
+      focus: (id, col, row) => { setEditing(id); setSel({ c1: col, r1: row + 1, c2: col, r2: row + 1 }); },
       blur: () => setEditing(""),
       link: (id) => { setError(""); setLinking((prev) => (prev === id ? "" : id)); },
       pick: (id) => { if (pickRef.current) pickRef.current(id); },
       unlink: (linkId) => mutate((prev) => host.current.engine.removeLink(prev, linkId)),
       goto: (ref) => { if (gotoRef.current) gotoRef.current(ref); },
+      moveSelection,
+      undo: () => { const p = historyRef.current.undo(); if (p !== regionRef.current) { setRegion(p); setError(""); } },
+      redo: () => { const p = historyRef.current.redo(); if (p !== regionRef.current) { setRegion(p); setError(""); } },
+      format: (patch) => {
+        const s = currentSel();
+        const e = host.current.engine;
+        const refs = e.selectionCells(regionRef.current, s);
+        if (!refs.length) return;
+        const ids = new Set(refs.map((r) => e.indexRefs(regionRef.current.lanes).get(r)));
+        mutate((prev) => {
+          let next = prev;
+          for (const id of ids) {
+            const hit = e.findBlock(next, id);
+            if (!hit) continue;
+            next = e.patchBlock(next, id, { fmt: { ...(hit.block.fmt || {}), ...patch } });
+          }
+          return next;
+        });
+      },
+      clearFormat: () => actions.format({ fmt: undefined }),
+      rowOp: (kind) => {
+        const s = currentSel(), e = host.current.engine;
+        const row = Math.min(s.r1, s.r2);
+        const fn = kind === "insert" ? e.insertRow : e.deleteRow;
+        try { mutate((prev) => fn(prev, row)); setError(""); } catch (ex) { setError(ex.message); }
+      },
+      colOp: (kind) => {
+        const s = currentSel(), e = host.current.engine;
+        const col = Math.min(s.c1, s.c2);
+        mutate((prev) => (kind === "insert" ? e.insertColumn(prev, col) : e.deleteColumn(prev, col)));
+      },
+      sort: (desc) => {
+        const s = currentSel(), e = host.current.engine;
+        mutate((prev) => e.sortRange(prev, s, s.c1, desc));
+      },
+      deleteSelection: () => {
+        const s = currentSel(), e = host.current.engine;
+        const ids = new Set(e.selectionCells(regionRef.current, s).map((r) => e.indexRefs(regionRef.current.lanes).get(r)));
+        mutate((prev) => {
+          let next = prev;
+          for (const id of ids) if (id && e.findBlock(next, id)) next = e.clearBlock(next, id);
+          return next;
+        });
+      },
+      copySelection: async (cut) => {
+        const s = currentSel(), e = host.current.engine;
+        const cols = Math.max(s.c1, s.c2) - Math.min(s.c1, s.c2) + 1;
+        const rows = Math.max(s.r1, s.r2) - Math.min(s.r1, s.r2) + 1;
+        if (cols * rows > e.MAGICBOX_MAX_SELECTION_CELLS) return;
+        const matrix = [];
+        for (let r = Math.min(s.r1, s.r2); r <= Math.max(s.r1, s.r2); r++) {
+          const line = [];
+          for (let c = Math.min(s.c1, s.c2); c <= Math.max(s.c1, s.c2); c++) {
+            const ref = engine.cellRef(c, r - 1);
+            const id = e.indexRefs(regionRef.current.lanes).get(ref);
+            const b = id && e.findBlock(regionRef.current, id)?.block;
+            line.push(b ? (b.type === "formula" ? "=" + b.formula : (b.raw || "")) : "");
+          }
+          matrix.push(line);
+        }
+        clipboardRef.current = { anchor: { c1: s.c1, r1: s.r1, c2: s.c1, r2: s.r1 }, matrix };
+        const text = e.regionToDelimited(e.matrixToRegion(matrix), "\t", { computed: false });
+        try {
+          if (typeof globalThis.navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          }
+        } catch (_) {}
+        if (cut) actions.deleteSelection();
+        if (host.current.toast) host.current.toast(cut ? "بریده شد." : "کپی شد.", "ok");
+      },
+      paste: async (clipText) => {
+        const s = currentSel(), e = host.current.engine;
+        const anchor = engine.cellRef(Math.min(s.c1, s.c2), Math.min(s.r1, s.r2) - 1);
+        try {
+          if (clipboardRef.current) {
+            const next = e.pasteMatrix(regionRef.current, anchor, clipboardRef.current.matrix);
+            commit(() => next);
+            setError("");
+            return;
+          }
+          if (typeof clipText !== "string" || !clipText.trim()) return;
+          const matrix = e.parseDelimited(clipText);
+          const next = e.pasteMatrix(regionRef.current, anchor, matrix);
+          commit(() => next);
+          setError("");
+        } catch (ex) { setError(ex.message || "چسباندن ممکن نشد."); }
+      },
+      fill: (source, bounds) => {
+        try {
+          const next = host.current.engine.fillRange(regionRef.current, source, bounds);
+          commit(() => next);
+          setSel(bounds);
+          setError("");
+        } catch (ex) { setError(ex.message || "پر کردن ممکن نشد."); }
+      },
+      importFile: async (file) => {
+        if (!file) return;
+        const e = host.current.engine;
+        if (file.size > e.MAGICBOX_MAX_IMPORT_BYTES) { setError("فایل بزرگ‌تر از ۲ مگابایت است."); return; }
+        try {
+          const text = await file.text();
+          let next;
+          if (/\.json$/i.test(file.name) || text.trim().startsWith("{")) next = e.normalizeRegion(JSON.parse(text));
+          else next = e.matrixToRegion(e.parseDelimited(text));
+          if (!globalThis.confirm("واردات، شبکهٔ فعلی را جایگزین می‌کند. ادامه می‌دهید؟")) return;
+          historyRef.current.reset(next);
+          setRegion(next);
+          setSel(null);
+          setError("");
+          if (host.current.toast) host.current.toast("فایل با موفقیت وارد شد.", "ok");
+        } catch (ex) { setError("فایل قابل خواندن نبود؛ هیچ تغییری اعمال نشد."); }
+      },
+      download: (delimiter, ext) => {
+        const e = host.current.engine;
+        const text = e.regionToDelimited(regionRef.current, delimiter);
+        const blob = new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "lalamoz-mini-excel." + ext;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
     };
-  }, [mutate]);
+  }, [commit, mutate, later, moveSelection, revealCell]);
 
   /* ---------- اجرای متن کاربر ---------- */
   function interpret(laneId, blockId) {
@@ -407,7 +644,7 @@ export function AopMagicBoxView({
     if (!hit) return;
     const raw = hit.block.raw || "";
     if (!e.isCommand(raw)) {
-      setError("این متن دستی است، نه دستور. برای دستور، متن را با «دستور» شروع کن.");
+      setError("این متن دستی است، نه دستور. برای دستور، متن را با «دستور» شروع کن یا با «=» فرمول بنویس.");
       return;
     }
     setError("");
@@ -417,12 +654,9 @@ export function AopMagicBoxView({
 
     Promise.resolve()
       .then(async () => {
-        // ۱) مسیر محلی اول: برای دستورهای شناخته‌شده فوری و دقیق است و
-        //    هیچ تأخیری از شبکه ندارد. اگر جواب داد، منتظر AI نمی‌مانیم.
         if (e.wantsLiveClock(instruction)) return { source: "LOCAL", plan: [{ name: "", blocks: [{ type: "live" }] }] };
         const quick = e.spokenToFormula(instruction, ctx);
         if (quick) return { source: "LOCAL", plan: [{ name: "", blocks: [{ type: "formula", formula: quick }] }] };
-        // ۲) دستورهای پیچیده‌تر: از AI بخواه به ساختار تبدیل کند.
         if (h.aiReady && typeof h.aiCall === "function") {
           try {
             const res = await h.aiCall(e.planPrompt(instruction, regionRef.current.lanes), {
@@ -432,27 +666,20 @@ export function AopMagicBoxView({
             const text = String((res && res.content) || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
             const parsed = e.validateAiPlan(h.E(JSON.parse, text));
             if (parsed && parsed.lanes) return { source: "AI", plan: parsed.lanes };
-          } catch (err) {
-            /* شبکه بسته یا پاسخ نامعتبر: پایین‌تر پیام می‌دهیم */
-          }
+          } catch (err) { /* شبکه بسته یا پاسخ نامعتبر */ }
         }
         return { error: "formula" };
       })
       .then((out) => {
         setBusy("");
         if (!out || out.error) {
-          setError(
-            "از این دستور فرمول یا ساعت درنیامد. دستورهای پشتیبانی‌شده: «دستور ساعت»، محاسبه با ارجاع خانه‌ها مثل «دستور ضرب محتوای شماره یک در محتوای شماره دو» یا «دستور جمع محتوای یک تا پنج»، و ارجاع بین ستون‌ها مثل «دستور جمع A1 با B2». برای دستورهای آزادتر، هوش مصنوعی را در تنظیمات وصل کن."
-          );
+          setError("از این دستور فرمول یا ساعت درنیامد. دستورهای پشتیبانی‌شده: «دستور ساعت»، محاسبه با ارجاع خانه‌ها مثل «دستور ضرب محتوای شماره یک در محتوای شماره دو» یا «دستور جمع محتوای یک تا پنج»، و ارجاع بین ستون‌ها مثل «دستور جمع A1 با B2». برای دستورهای آزادتر، هوش مصنوعی را در تنظیمات وصل کن.");
           return;
         }
-        mutate((prev) => e.applyPlan(prev, blockId, out.plan));
+        commit((prev) => e.applyPlan(prev, blockId, out.plan));
         if (h.toast) h.toast(out.source === "AI" ? "دستور با هوش مصنوعی به فرمول تبدیل شد." : "دستور به‌صورت محلی تبدیل شد.", "ok");
       })
-      .catch(() => {
-        setBusy("");
-        setError("اجرای دستور ممکن نشد؛ دوباره تلاش کن.");
-      });
+      .catch(() => { setBusy(""); setError("اجرای دستور ممکن نشد؛ دوباره تلاش کن."); });
   }
   runRef.current = interpret;
 
@@ -461,8 +688,7 @@ export function AopMagicBoxView({
     if (!from) return;
     setLinking("");
     if (from === targetId) return;
-    const h = host.current;
-    const e = h.engine;
+    const h = host.current, e = h.engine;
     if (regionRef.current.links.some((k) => k.from === from && k.to === targetId)) {
       if (h.toast) h.toast("این اتصال از قبل هست.", "err");
       return;
@@ -479,15 +705,10 @@ export function AopMagicBoxView({
     const el = board && typeof board.querySelector === "function" ? board.querySelector('[data-cell="' + id + '"]') : null;
     if (el) revealInGrid(board, el, true);
     setFlash(id);
-    const g = typeof globalThis !== "undefined" ? globalThis : {};
-    if (typeof g.setTimeout === "function") {
-      if (timers.current.flash) g.clearTimeout(timers.current.flash);
-      timers.current.flash = g.setTimeout(() => setFlash(""), 1400);
-    }
+    later("flash", () => setFlash(""), 1400);
   }
   gotoRef.current = gotoCell;
 
-  /* Esc از حالت اتصال بیرون می‌آید */
   React.useEffect(() => {
     if (!linking) return undefined;
     const g = typeof globalThis !== "undefined" ? globalThis : {};
@@ -497,7 +718,18 @@ export function AopMagicBoxView({
     return () => g.removeEventListener("keydown", onKey);
   }, [linking]);
 
-  /* ارتفاع صفحه: کل ویوپورت منهای هدر چسبان و نوار پایینِ موبایل */
+  /* Global pointerup ends drag-select / fill-handle drag. */
+  React.useEffect(() => {
+    const endDrag = () => {
+      const d = dragRef.current;
+      if (!d) return;
+      dragRef.current = null;
+      if (d.kind === "fill" && d.source && d.bounds) actions.fill(d.source, d.bounds);
+    };
+    globalThis.addEventListener?.("pointerup", endDrag);
+    return () => globalThis.removeEventListener?.("pointerup", endDrag);
+  }, [actions]);
+
   React.useEffect(() => {
     if (view !== "region") return undefined;
     const g = typeof globalThis !== "undefined" ? globalThis : {};
@@ -536,7 +768,7 @@ export function AopMagicBoxView({
       }
       if (mainEl) mainEl.classList.remove("aop-main-fs-active");
     };
-    if ((g.scrollY || 0) > 0 && typeof g.scrollTo === "function") { try { g.scrollTo(0, 0); } catch (e) { /* محیط تست */ } }
+    if ((g.scrollY || 0) > 0 && typeof g.scrollTo === "function") { try { g.scrollTo(0, 0); } catch (e) {} }
     measure();
     if (typeof g.addEventListener !== "function") return clearVars;
     g.addEventListener("resize", measure);
@@ -548,7 +780,6 @@ export function AopMagicBoxView({
     };
   }, [view]);
 
-  /* ستون تازه باید در دید بیاید */
   const laneCount = region.lanes.length;
   const prevLanes = React.useRef(laneCount);
   React.useEffect(() => {
@@ -569,59 +800,60 @@ export function AopMagicBoxView({
       const res = grid.results[ref];
       if (!res) return { ok: false, text: "فرمول نامعتبر" };
       if (res.error === "empty") return { ok: false, text: "منتظر مقدار " + (res.ref || "خانه‌های ارجاع‌شده") };
-      if (res.error === "div0") return { ok: false, text: "تقسیم بر صفر" };
-      if (res.error === "cycle") return { ok: false, text: "ارجاع حلقوی" };
-      if (res.error === "ref") return { ok: false, text: "ارجاع حذف‌شده" };
-      if (res.error) return { ok: false, text: "فرمول نامعتبر" };
-      return { ok: true, text: engine.faDigits(String(Math.round(res.value * 1000) / 1000)) };
+      if (res.error) return { ok: false, text: engine.formatErrorFa(res.error) + (res.ref ? " " + res.ref : "") };
+      const formatted = engine.formatCellValue(res.value, b.fmt, now);
+      return { ok: true, text: formatted || engine.faDigits(String(Math.round(res.value * 1e9) / 1e9)) };
     }
-    return { ok: true, text: "" };
+    const fmt = engine.formatCellValue(grid.typed[ref], b.fmt, now);
+    return { ok: true, text: fmt || "" };
   }
 
   const outKeyOf = (id) => { const arr = linksByFrom.get(id); return arr ? JSON.stringify(arr) : ""; };
   const depKeyOf = (id) => { const arr = depMap.get(id); return arr ? arr.join(",") : ""; };
 
   React.useEffect(() => {
-    try {SafeStore().setItem("aop.foresight.layout.v2",JSON.stringify(layout));}catch(_){}
-  },[layout]);
-  React.useEffect(() => () => {requestRef.current++;},[]);
+    try { SafeStore().setItem("aop.foresight.layout.v2", JSON.stringify(layout)); } catch (_) {}
+  }, [layout]);
+  React.useEffect(() => () => { requestRef.current++; }, []);
 
   async function fillCells() {
-    if(busy || !instruction.trim())return;
-    setError("");setNotice("");
-    const h=host.current, snapshot=regionRef.current, token=++requestRef.current;
+    if (busy || !instruction.trim()) return;
+    setError(""); setNotice("");
+    const h = host.current, snapshot = regionRef.current, token = ++requestRef.current;
     try {
-      if(!h.aiReady || typeof h.aiCall!=="function")throw new Error("هوش مصنوعی در دسترس نیست؛ تنظیمات اتصال را بررسی کنید.");
-
+      if (!h.aiReady || typeof h.aiCall !== "function") throw new Error("هوش مصنوعی در دسترس نیست؛ تنظیمات اتصال را بررسی کنید.");
       setBusy("grid");
-      const result=await h.aiCall(h.engine.promptRequest(instruction,snapshot),{
-        maxTokens:4000,signal:typeof AbortSignal!=="undefined"&&AbortSignal.timeout?AbortSignal.timeout(60000):undefined
+      const result = await h.aiCall(h.engine.promptRequest(instruction, snapshot), {
+        maxTokens: 4000, signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined,
       });
-      if(token!==requestRef.current)return;
-      if(regionRef.current!==snapshot)throw new Error("هنگام دریافت پاسخ، شبکه ویرایش شد؛ برای حفظ تغییرات شما پاسخ اعمال نشد.");
-      const text=String(result?.content||"").trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
-      const response=JSON.parse(text);
-      if(response.delete&&!globalThis.confirm("سلول‌ها یا ستون‌های مشخص‌شده واقعاً حذف می‌شوند؛ ادامه می‌دهید؟"))return;
-      if(response.grid){
-        const {columns,rows}=response.grid;
-        if(!Number.isSafeInteger(columns)||!Number.isSafeInteger(rows)||columns<0||rows<0||!Number.isSafeInteger(columns*rows))throw new Error("ابعاد پیشنهادی معتبر نیست.");
-        if(columns*rows>10000&&!globalThis.confirm("ابعاد پیشنهادی بیش از ده هزار سلول دارد و ممکن است مرورگر کند شود. ادامه می‌دهید؟"))return;
-        if((columns<snapshot.lanes.length||snapshot.lanes.some(l=>l.blocks.length>rows))&&!globalThis.confirm("این درخواست سلول‌های بیرون از ابعاد جدید را حذف می‌کند. ادامه می‌دهید؟"))return;
+      if (token !== requestRef.current) return;
+      if (regionRef.current !== snapshot) throw new Error("هنگام دریافت پاسخ، شبکه ویرایش شد؛ برای حفظ تغییرات شما پاسخ اعمال نشد.");
+      const text = String(result?.content || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+      const response = JSON.parse(text);
+      if (response.delete && !globalThis.confirm("سلول‌ها یا ستون‌های مشخص‌شده واقعاً حذف می‌شوند؛ ادامه می‌دهید؟")) return;
+      if (response.grid) {
+        const { columns, rows } = response.grid;
+        if (!Number.isSafeInteger(columns) || !Number.isSafeInteger(rows) || columns < 0 || rows < 0 || !Number.isSafeInteger(columns * rows)) throw new Error("ابعاد پیشنهادی معتبر نیست.");
+        if (columns * rows > 10000 && !globalThis.confirm("ابعاد پیشنهادی بیش از ده هزار سلول دارد و ممکن است مرورگر کند شود. ادامه می‌دهید؟")) return;
+        if ((columns < snapshot.lanes.length || snapshot.lanes.some((l) => l.blocks.length > rows)) && !globalThis.confirm("این درخواست سلول‌های بیرون از ابعاد جدید را حذف می‌کند. ادامه می‌دهید؟")) return;
       }
-      if(!response.grid){
-        const extent=h.engine.promptExtent(instruction,snapshot);
-        if(extent.columns*extent.rows>10000&&!globalThis.confirm("این محدوده بسیار بزرگ است و ممکن است مرورگر کند شود. ادامه می‌دهید؟"))return;
+      if (!response.grid) {
+        const extent = h.engine.promptExtent(instruction, snapshot);
+        if (extent.columns * extent.rows > 10000 && !globalThis.confirm("این محدوده بسیار بزرگ است و ممکن است مرورگر کند شود. ادامه می‌دهید؟")) return;
       }
-      const plan=h.engine.applyPromptPlan(snapshot,response,instruction);
-      setRegion(plan.region);if(plan.layout)setLayout(plan.layout);
+      const plan = h.engine.applyPromptPlan(snapshot, response, instruction);
+      historyRef.current.push(plan.region);
+      setRegion(plan.region);
+      if (plan.layout) setLayout(plan.layout);
       setNotice("درخواست روی شبکه اعمال شد؛ نتیجه را بررسی کنید.");
-    }catch(err){if(token===requestRef.current)setError(err instanceof SyntaxError?"پاسخ AI قابل خواندن نبود؛ هیچ تغییری اعمال نشد.":err.message||"دریافت پاسخ ناموفق بود.");}
-    finally{if(token===requestRef.current)setBusy("");}
+    } catch (err) {
+      if (token === requestRef.current) setError(err instanceof SyntaxError ? "پاسخ AI قابل خواندن نبود؛ هیچ تغییری اعمال نشد." : err.message || "دریافت پاسخ ناموفق بود.");
+    } finally { if (token === requestRef.current) setBusy(""); }
   }
+
   /* ---------- صفحه‌ها ---------- */
   if (view === "guide") return guidePage();
   if (view === "region") return regionPage();
-
   return boardPage();
 
   /* ---------- ۱) جعبه: ۲ ستون × ۱۰ سطر ---------- */
@@ -629,106 +861,344 @@ export function AopMagicBoxView({
     const cells = [];
     for (let i = 0; i < 20; i++) {
       const isOpen = i === 0;
-      cells.push(
-        AopH(
-          "button",
-          {
-            key: "cell" + i,
-            type: "button",
-            className: "aop-magic-cell" + (isOpen ? " is-open" : " is-locked"),
-            disabled: !isOpen,
-            "aria-disabled": !isOpen,
-            "aria-label": isOpen ? "مینی اکسل — برنامه‌ریزی کلی" : "خانهٔ قفل‌شده: " + LOCKED_HINTS[i - 1] + " — به‌زودی",
-            title: isOpen ? "مینی اکسل" : "قفل است",
-            onClick: isOpen ? () => setView("region") : undefined,
-          },
-          AopH("span", { className: "aop-magic-cell-icon", "aria-hidden": "true" },
-            isOpen ? "◈" : AopH("svg", {width:24,height:24,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.7,strokeLinecap:"round",strokeLinejoin:"round"},
-              AopH("rect",{x:5,y:10,width:14,height:11,rx:2}),AopH("path",{d:"M8 10V7a4 4 0 0 1 8 0v3"}),AopH("path",{d:"M12 14v3"}))),
-          isOpen && AopH("span", { className: "aop-magic-cell-title" }, "مینی اکسل"),
-          isOpen && AopH("span", { className: "aop-magic-cell-hint" }, "برنامه‌ریزی کلی")
-        )
-      );
+      cells.push(AopH("button", {
+        key: "cell" + i, type: "button",
+        className: "aop-magic-cell" + (isOpen ? " is-open" : " is-locked"),
+        disabled: !isOpen, "aria-disabled": !isOpen,
+        "aria-label": isOpen ? "مینی اکسل — برنامه‌ریزی کلی" : "خانهٔ قفل‌شده: " + LOCKED_HINTS[i - 1] + " — به‌زودی",
+        title: isOpen ? "مینی اکسل" : "قفل است",
+        onClick: isOpen ? () => setView("region") : undefined,
+      },
+      AopH("span", { className: "aop-magic-cell-icon", "aria-hidden": "true" },
+        isOpen ? "◈" : AopH("svg", { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round" },
+          AopH("rect", { x: 5, y: 10, width: 14, height: 11, rx: 2 }), AopH("path", { d: "M8 10V7a4 4 0 0 1 8 0v3" }), AopH("path", { d: "M12 14v3" }))),
+      isOpen && AopH("span", { className: "aop-magic-cell-title" }, "مینی اکسل"),
+      isOpen && AopH("span", { className: "aop-magic-cell-hint" }, "برنامه‌ریزی کلی")
+      ));
     }
-    return AopH(
-      "div",
-      { className: "space-y-4 aop-magicbox" },
-      AopH(
-        "div",
-        { className: "flex flex-wrap items-end justify-between gap-3" },
-        AopH(
-          "div",
-          null,
+    return AopH("div", { className: "space-y-4 aop-magicbox aop-magic-panel" },
+      AopH("div", { className: "flex flex-wrap items-end justify-between gap-3" },
+        AopH("div", null,
           AopH("div", { className: "tech text-[12px] text-cyan" }, "MAGIC BOX · PLANNING GRID"),
-          AopH("h1", { className: "text-xl font-extrabold text-ink" }, "جعبهٔ جادویی"),
-          AopH("p", { className: "mt-1 max-w-[62ch] text-[12.5px] leading-7 text-mute" },
-            "خانه‌های برنامه‌ریزی در یک شبکهٔ ۲×۱۰. فعلاً فقط «مینی اکسل» باز است؛ بقیه با آمدنشان باز می‌شوند.")
-        ),
-        AopH(A, { variant: "ghost", onClick: () => setView("guide") }, "آموزش کامل")
-      ),
+          AopH("h2", { className: "text-xl font-extrabold text-ink" }, "جعبهٔ جادویی"),
+          AopH("p", { className: "mt-1 max-w-[62ch] text-[12.5px] leading-7 text-mute" }, "خانه‌های برنامه‌ریزی در یک شبکهٔ ۲×۱۰. فعلاً فقط «مینی اکسل» باز است؛ بقیه با آمدنشان باز می‌شوند.")),
+        AopH(A, { variant: "ghost", onClick: () => setView("guide") }, "آموزش کامل")),
       error && AopH("p", { className: "aop-magic-error", role: "alert" }, error),
       AopH("div", { className: "aop-magic-board", role: "group", "aria-label": "خانه‌های جعبهٔ جادویی" }, cells)
     );
   }
 
-  /* ---------- ۲) مینی اکسل: شبکهٔ ستون × سطر با نقشهٔ ذهنی ---------- */
-  function regionPage() {
-    const lanes = region.lanes;
-    const linkFrom = linking ? idIndex.get(linking) : "";
-    return AopH(
-      "div",
-      { className: "aop-fs-page", ref: pageRef, "aria-label": "مینی اکسل", style:{"--aop-lane-w":layout.width+"px","--aop-cell-min-h":layout.height+"px"} },
-      composer(),
-      notice && AopH("p",{className:"aop-fs-notice",role:"status"},notice),
-
-      error && AopH("p", { className: "aop-magic-error aop-fs-error", role: "alert" }, error),
-      linking && AopH("div", { className: "aop-fs-linkbar", role: "status" },
-        AopH("span", null, "اتصال از " + linkFrom + " — خانهٔ مقصد را انتخاب کن."),
-        AopH("button", { type: "button", className: "aop-fs-tool", onClick: () => setLinking("") }, "لغو")),
-
-      /* بوم شبکه: اسکرول افقی و عمودی در همین کادر */
-      AopH("div", { className: "aop-fs-scroll", ref: boardRef, tabIndex: 0, role: "region", "aria-label": "شبکهٔ مینی اکسل؛ پیمایش افقی و عمودی",
-        onKeyDown: (ev) => {
-          if (ev.target !== ev.currentTarget || ev.altKey || ev.ctrlKey || ev.metaKey) return;
-          const grid = ev.currentTarget;
-          const keys = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80], PageUp: [0, -grid.clientHeight * .8], PageDown: [0, grid.clientHeight * .8] };
-          const delta = keys[ev.key];
-          if (!delta || (delta[0] && grid.scrollWidth <= grid.clientWidth) || (delta[1] && grid.scrollHeight <= grid.clientHeight)) return;
-          ev.preventDefault();
-          grid.scrollBy({ left: delta[0], top: delta[1], behavior: "auto" });
-        } },
-        AopH("div", { className: "aop-fs-canvas" },
-          AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ مینی اکسل" },
-            lanes.map((lane, li) => laneView(lane, li)),
-            AopH("button", { type: "button", className: "aop-fs-lane-new", onClick: actions.addLane, title: "افزودن ستون تازه" }, "+ ستون تازه"))))
+  /* ---------- نوارابزار حرفه‌ای ---------- */
+  function toolbar() {
+    const btn = (key, label, title, fn, disabled) => AopH("button", {
+      key, type: "button", className: "aop-mb-btn", "data-aop-action": key,
+      title, "aria-label": title, disabled: !!disabled, onClick: fn,
+    }, label);
+    const activeFmt = activeBlock?.fmt || {};
+    return AopH("div", { className: "aop-mb-toolbar", role: "toolbar", "aria-label": "ابزارهای مینی اکسل" },
+      btn("undo", "↶ واگرد", "واگرد (Ctrl+Z)", actions.undo, !historyRef.current.canUndo),
+      btn("redo", "↷ بازگرد", "بازگرد (Ctrl+Y)", actions.redo, !historyRef.current.canRedo),
+      AopH("span", { className: "aop-mb-sep", key: "s1", "aria-hidden": "true" }),
+      btn("bold", "B", "پررنگ کردن سلول‌های انتخاب‌شده", () => actions.format({ bold: !activeFmt.bold })),
+      AopH("select", {
+        key: "align", className: "aop-mb-select", "aria-label": "تراز متن",
+        value: activeFmt.align || "start",
+        onChange: (ev) => actions.format({ align: ev.target.value }),
+      }, ALIGN_ORDER.map((k) => AopH("option", { key: k, value: k }, ALIGN_LABELS[k]))),
+      AopH("select", {
+        key: "numfmt", className: "aop-mb-select", "aria-label": "قالب عددی",
+        value: activeFmt.num || "general",
+        onChange: (ev) => actions.format({ num: ev.target.value }),
+      }, Object.entries(NUM_LABELS).map(([k, v]) => AopH("option", { key: k, value: k }, v))),
+      AopH("span", { className: "aop-mb-sep", key: "s2", "aria-hidden": "true" }),
+      btn("row-insert", "+ سطر", "درج سطر بالا", () => actions.rowOp("insert")),
+      btn("row-delete", "− سطر", "حذف سطر", () => actions.rowOp("delete")),
+      btn("col-insert", "+ ستون", "درج ستون چپ", () => actions.colOp("insert")),
+      btn("col-delete", "− ستون", "حذف ستون", () => actions.colOp("delete")),
+      AopH("span", { className: "aop-mb-sep", key: "s3", "aria-hidden": "true" }),
+      btn("sort-asc", "↑ مرتب", "مرتب‌سازی صعودی ستون انتخاب‌شده", () => actions.sort(false)),
+      btn("sort-desc", "↓ مرتب", "مرتب‌سازی نزولی ستون انتخاب‌شده", () => actions.sort(true)),
+      btn("find", "⌕ جستجو", "جستجو و جایگزینی", () => setFindOpen((v) => !v)),
+      AopH("span", { className: "aop-mb-sep", key: "s4", "aria-hidden": "true" }),
+      btn("import", "واردات", "واردات فایل CSV/TSV/JSON", () => fileRef.current?.click()),
+      btn("export-csv", "CSV", "صادرات به CSV (مقادیر محاسبه‌شده)", () => actions.download(",", "csv")),
+      btn("export-tsv", "TSV", "صادرات به TSV برای اکسل", () => actions.download("\t", "tsv")),
+      btn("guide", "؟ راهنما", "آموزش و میان‌برها", () => setView("guide"))
     );
   }
 
-  function composer(){
-    return AopH("section",{className:"aop-fs-composer","aria-label":"دستیار مینی اکسل"},
-      AopH("form",{className:"aop-fs-request","aria-busy":busy==="grid",onSubmit:ev=>{ev.preventDefault();fillCells();}},
-        AopH("label",{htmlFor:"aop-fs-instruction"},"چه چیزی می‌خواهید بسازید؟"),
-        AopH("textarea",{id:"aop-fs-instruction",ref:instructionRef,rows:1,maxLength:6000,value:instruction,onChange:ev=>{setInstruction(ev.target.value);const el=ev.target;el.style.height="44px";el.style.height=(el.value?Math.min(80,Math.max(44,el.scrollHeight+2)):44)+"px";},placeholder:"آنچه می‌خواهید در سلول‌ها بنویسیم، شرح دهید…"}),
-        AopH("div",{className:"aop-fs-request-actions"},
-          AopH("button",{type:"submit",className:"aop-fs-submit",disabled:!!busy||!instruction.trim(),title:"شرح و محتوای شبکه برای AI ارسال می‌شود"},busy==="grid"?"در حال انجام…":"پر کردن با AI"),
-          busy==="grid"&&AopH("button",{type:"button",className:"aop-fs-tool",onClick:()=>{requestRef.current++;setBusy("");setNotice("درخواست لغو شد؛ پاسخ احتمالی اعمال نمی‌شود.");}},"لغو درخواست"))));
+  /* ---------- نوار فرمول و جعبهٔ نشانی ---------- */
+  function formulaBar() {
+    return AopH("div", { className: "aop-mb-formbar" },
+      AopH("input", {
+        className: "aop-fs-namebox", value: nameDraft,
+        "aria-label": "نشانی سلول یا بازه (مثل A1 یا A1:B5)",
+        placeholder: "A1", dir: "ltr",
+        onChange: (ev) => setNameDraft(ev.target.value),
+        onKeyDown: (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            const parsed = parseSelection(nameDraft, engine);
+            if (parsed) {
+              const c = clampSel(parsed, region.lanes);
+              setSel(c);
+              revealCell(c.c1, c.r1);
+              setError("");
+            } else setError("نشانی معتبر نیست؛ نمونه: A1 یا A1:B5");
+          } else if (ev.key === "Escape") { setNameDraft(clampedSel ? selectionToText(clampedSel, region.lanes, engine) : ""); ev.currentTarget.blur(); }
+        },
+      }),
+      AopH("span", { className: "aop-mb-fx", "aria-hidden": "true" }, "fx"),
+      AopH("input", {
+        className: "aop-fs-formulainput", value: formulaDraft,
+        "aria-label": "محتوا یا فرمول سلول (با = شروع شود)",
+        placeholder: "محتوا بنویسید یا فرمولی مثل =SUM(A1:A5)",
+        onChange: (ev) => {
+          const v = ev.target.value;
+          setFormulaDraft(v);
+          if (activeBlock && (!v.startsWith("=") || engine.isValidFormula(v.slice(1)))) {
+            setError("");
+            actions.input(activeBlock.id, v);
+          }
+        },
+        onKeyDown: (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            if (formulaDraft.startsWith("=") && !engine.isValidFormula(formulaDraft.slice(1))) { setError("فرمول نامعتبر است."); return; }
+            actions.moveSelection(0, 1, false);
+          } else if (ev.key === "Escape") { setFormulaDraft(activeBlock ? activeBlock.raw || "" : ""); setError(""); ev.currentTarget.blur(); }
+        },
+      }),
+      AopH("input", {
+        ref: fileRef, type: "file", className: "aop-mb-file",
+        accept: ".csv,.tsv,.txt,.json,text/csv,text/plain,application/json",
+        "aria-label": "انتخاب فایل برای واردات",
+        onChange: (ev) => { const f = ev.target.files?.[0]; if (f) actions.importFile(f); ev.target.value = ""; },
+      })
+    );
+  }
+
+  /* ---------- جستجو و جایگزینی ---------- */
+  function findBar() {
+    if (!findOpen) return null;
+    const matches = engine.findInRegion(region, findQuery);
+    return AopH("div", { className: "aop-mb-findbar", role: "search" },
+      AopH("label", null, "جستجو", AopH("input", {
+        value: findQuery, placeholder: "عبارت مورد نظر…",
+        onChange: (ev) => { setFindQuery(ev.target.value); setFindCursor(0); },
+        onKeyDown: (ev) => {
+          if (ev.key === "Enter" && matches.length) {
+            const ref = matches[findCursor % matches.length];
+            const p = engine.parseRef(ref);
+            setSel({ c1: p.col, r1: p.row, c2: p.col, r2: p.row });
+            revealCell(p.col, p.row);
+            setFindCursor((n) => n + 1);
+          }
+        },
+      })),
+      AopH("label", null, "جایگزین", AopH("input", {
+        value: replaceText, placeholder: "متن جدید…",
+        onChange: (ev) => setReplaceText(ev.target.value),
+      })),
+      AopH("button", {
+        type: "button", className: "aop-mb-btn", onClick: () => {
+          const ref = matches[findCursor % matches.length];
+          if (!ref) return;
+          const p = engine.parseRef(ref);
+          const id = refIndex.get(ref);
+          if (id) commit((prev) => {
+            let parsed;
+            try { parsed = engine.parseCellInput(replaceText); } catch (_) { return prev; }
+            return engine.patchBlock(prev, id, {
+              type: parsed.type, raw: parsed.raw,
+              value: parsed.type === "text" ? parsed.value : "",
+              formula: parsed.type === "formula" ? parsed.formula : "",
+            });
+          });
+          setFindCursor((n) => n + 1);
+        },
+      }, "جایگزین"),
+      AopH("button", {
+        type: "button", className: "aop-mb-btn", onClick: () => {
+          if (!matches.length) return;
+          commit((prev) => {
+            let next = prev;
+            let parsed;
+            try { parsed = engine.parseCellInput(replaceText); } catch (_) { return prev; }
+            const patch = {
+              type: parsed.type, raw: parsed.raw,
+              value: parsed.type === "text" ? parsed.value : "",
+              formula: parsed.type === "formula" ? parsed.formula : "",
+            };
+            for (const ref of matches) {
+              const id = refIndex.get(ref);
+              if (id) next = engine.patchBlock(next, id, patch);
+            }
+            return next;
+          });
+        },
+      }, "همه"),
+      AopH("span", { className: "aop-mb-findcount" }, engine.faDigits(matches.length) + " نتیجه"),
+      AopH("button", { type: "button", className: "aop-mb-btn", "aria-label": "بستن جستجو", onClick: () => setFindOpen(false) }, "×")
+    );
+  }
+
+  /* ---------- ۲) مینی اکسل: شبکهٔ ستون × سطر ---------- */
+  function regionPage() {
+    const lanes = region.lanes;
+    const linkFrom = linking ? idIndex.get(linking) : "";
+    const maxRows = Math.max(0, ...lanes.map((l) => l.blocks.length));
+    return AopH("div", {
+      className: "aop-fs-page", ref: pageRef, "aria-label": "مینی اکسل",
+      style: { "--aop-lane-w": layout.width + "px", "--aop-cell-min-h": layout.height + "px" },
+    },
+    toolbar(),
+    formulaBar(),
+    composer(),
+    findBar(),
+    notice && AopH("p", { className: "aop-fs-notice", role: "status" }, notice),
+    error && AopH("p", { className: "aop-magic-error aop-fs-error", role: "alert" }, error),
+    linking && AopH("div", { className: "aop-fs-linkbar", role: "status" },
+      AopH("span", null, "اتصال از " + linkFrom + " — خانهٔ مقصد را انتخاب کن."),
+      AopH("button", { type: "button", className: "aop-fs-tool", onClick: () => setLinking("") }, "لغو")),
+
+    AopH("div", {
+      className: "aop-fs-scroll", ref: boardRef, tabIndex: 0, role: "region",
+      "aria-label": "شبکهٔ مینی اکسل؛ پیمایش افقی و عمودی",
+      onKeyDown: onGridKeyDown,
+      onPaste: (ev) => {
+        const text = ev.clipboardData?.getData?.("text/plain");
+        if (text) { ev.preventDefault(); actions.paste(text); }
+      },
+    },
+    AopH("div", { className: "aop-fs-canvas" },
+      AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ مینی اکسل" },
+        AopH("div", { className: "aop-mb-rowrail", role: "group", "aria-label": "شمارهٔ ردیف‌ها" },
+          AopH("div", { className: "aop-mb-railhead", "aria-hidden": "true" }, "#"),
+          Array.from({ length: maxRows }, (_, i) => AopH("button", {
+            key: "r" + i, type: "button", className: "aop-fs-rowhead",
+            "aria-label": "انتخاب سطر " + (i + 1),
+            onClick: () => setSel({ c1: 0, r1: i + 1, c2: lanes.length - 1, r2: i + 1 }),
+          }, engine.faDigits(i + 1)))
+        ),
+        lanes.map((lane, li) => laneView(lane, li)),
+        AopH("button", { type: "button", className: "aop-fs-lane-new", onClick: actions.addLane, title: "افزودن ستون تازه" }, "+ ستون تازه")))),
+
+    AopH("div", { className: "aop-fs-status", role: "status", "aria-live": "polite" },
+      AopH("span", { className: "aop-mb-stat-sel" }, clampedSel ? selectionToText(clampedSel, lanes, engine) : "بدون انتخاب"),
+      AopH("span", null, "سلول: " + engine.faDigits(stats.count)),
+      stats.numeric > 0 && AopH("span", null,
+        "جمع: " + engine.faDigits(String(Math.round(stats.sum * 1e6) / 1e6)) +
+        " · میانگین: " + engine.faDigits(String(Math.round(stats.avg * 1e6) / 1e6)) +
+        " · کمینه: " + engine.faDigits(String(Math.round(stats.min * 1e6) / 1e6)) +
+        " · بیشینه: " + engine.faDigits(String(Math.round(stats.max * 1e6) / 1e6))),
+      AopH("span", { className: "aop-mb-stat-save" }, saveState === "saved" ? "ذخیره‌شده" : "ذخیره نشد"))
+    );
+  }
+
+  function onGridKeyDown(ev) {
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) {
+      const k = ev.key.toLowerCase();
+      if (k === "c" || k === "x") { ev.preventDefault(); actions.copySelection(k === "x"); return; }
+      if (k === "v") { ev.preventDefault(); return; } // محتوا از رویداد paste خوانده می‌شود
+      if (k === "z") { ev.preventDefault(); if (ev.shiftKey) actions.redo(); else actions.undo(); return; }
+      if (k === "y") { ev.preventDefault(); actions.redo(); return; }
+      if (k === "a") { ev.preventDefault(); setSel({ c1: 0, r1: 1, c2: region.lanes.length - 1, r2: Math.max(1, ...region.lanes.map((l) => l.blocks.length)) }); return; }
+      return;
+    }
+    if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); actions.deleteSelection(); return; }
+    if (ev.key === "F2") { ev.preventDefault(); actions.moveSelection(0, 0, true); return; }
+    if (ev.target === ev.currentTarget && (ev.key === "Tab" || ev.key === "Enter")) return; // اجازهٔ خروج از شبکه با Tab
+    const s = clampSel(selRef.current || { c1: 0, r1: 1, c2: 0, r2: 1 }, regionRef.current.lanes);
+    const extend = ev.shiftKey;
+    const map = {
+      ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+      Tab: [1, 0], Enter: [0, 1],
+    };
+    const d = map[ev.key];
+    if (d) {
+      ev.preventDefault();
+      if (extend) {
+        const maxC = region.lanes.length - 1;
+        const maxR = Math.max(1, ...region.lanes.map((l) => l.blocks.length));
+        setSel({
+          c1: s.c1, r1: s.r1,
+          c2: Math.max(0, Math.min(maxC, s.c2 + d[0])),
+          r2: Math.max(1, Math.min(maxR, s.r2 + d[1])),
+        });
+      } else {
+        actions.moveSelection(d[0], d[1], ev.key === "Enter" || ev.key === "Tab");
+      }
+      return;
+    }
+    if (ev.target !== ev.currentTarget) return;
+    const grid = ev.currentTarget;
+    const keys = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80], PageUp: [0, -grid.clientHeight * .8], PageDown: [0, grid.clientHeight * .8] };
+    const delta = keys[ev.key];
+    if (!delta || (delta[0] && grid.scrollWidth <= grid.clientWidth) || (delta[1] && grid.scrollHeight <= grid.clientHeight)) return;
+    ev.preventDefault();
+    grid.scrollBy({ left: delta[0], top: delta[1], behavior: "auto" });
+  }
+
+  function onPickCell(col, row, ev) {
+    const d = dragRef.current;
+    if (d && d.kind === "select") {
+      setSel({ c1: d.anchor.c, r1: d.anchor.r, c2: col, r2: row + 1 });
+      return;
+    }
+    if (d && d.kind === "fill") {
+      const source = engine.parseRef(d.source);
+      d.bounds = {
+        c1: Math.min(source.col, col), r1: Math.min(source.row, row + 1),
+        c2: Math.max(source.col, col), r2: Math.max(source.row, row + 1),
+      };
+      setSel(d.bounds);
+      return;
+    }
+    if (ev && ev.shiftKey && selRef.current) {
+      const s = selRef.current;
+      setSel({ c1: Math.min(s.c1, col), r1: Math.min(s.r1, row + 1), c2: Math.max(s.c2, col), r2: Math.max(s.r2, row + 1) });
+      return;
+    }
+    setSel({ c1: col, r1: row + 1, c2: col, r2: row + 1 });
+    if (ev && ev.pointerType !== "touch" && ev.target?.tagName !== "TEXTAREA") {
+      dragRef.current = { kind: "select", anchor: { c: col, r: row + 1 } };
+    }
+  }
+
+  function onStartFill(col, row) {
+    const ref = engine.cellRef(col, row);
+    dragRef.current = { kind: "fill", source: ref, bounds: null };
+    setSel({ c1: col, r1: row + 1, c2: col, r2: row + 1 });
+  }
+
+  function composer() {
+    return AopH("section", { className: "aop-fs-composer", "aria-label": "دستیار مینی اکسل" },
+      AopH("form", { className: "aop-fs-request", "aria-busy": busy === "grid", onSubmit: (ev) => { ev.preventDefault(); fillCells(); } },
+        AopH("label", { htmlFor: "aop-fs-instruction" }, "چه چیزی می‌خواهید بسازید؟"),
+        AopH("textarea", {
+          id: "aop-fs-instruction", ref: instructionRef, rows: 1, maxLength: 6000, value: instruction,
+          onChange: (ev) => { setInstruction(ev.target.value); const el = ev.target; el.style.height = "44px"; el.style.height = (el.value ? Math.min(80, Math.max(44, el.scrollHeight + 2)) : 44) + "px"; },
+          placeholder: "آنچه می‌خواهید در سلول‌ها بنویسیم، شرح دهید…",
+        }),
+        AopH("div", { className: "aop-fs-request-actions" },
+          AopH("button", { type: "submit", className: "aop-fs-submit", disabled: !!busy || !instruction.trim(), title: "شرح و محتوای شبکه برای AI ارسال می‌شود" }, busy === "grid" ? "در حال انجام…" : "پر کردن با AI"),
+          busy === "grid" && AopH("button", { type: "button", className: "aop-fs-tool", onClick: () => { requestRef.current++; setBusy(""); setNotice("درخواست لغو شد؛ پاسخ احتمالی اعمال نمی‌شود."); } }, "لغو درخواست"))));
   }
 
   function laneView(lane, li) {
     const key = engine.laneKey(li);
     const n = lane.blocks.length;
-    return AopH(
-      "section",
-      { key: lane.id, className: "aop-fs-lane", "aria-label": "ستون " + key + (lane.name ? " — " + lane.name : "") },
-      /* سرستون: فقط نام ستون */
+    return AopH("section", { key: lane.id, className: "aop-fs-lane", "aria-label": "ستون " + key + (lane.name ? " — " + lane.name : "") },
       AopH("header", { className: "aop-fs-lane-head" },
+        AopH("button", {
+          type: "button", className: "aop-fs-colhead", title: "انتخاب ستون " + key,
+          "aria-label": "انتخاب ستون " + key,
+          onClick: () => setSel({ c1: li, r1: 1, c2: li, r2: Math.max(1, ...region.lanes.map((l) => l.blocks.length)) }),
+        }, key),
         AopH("input", {
-          className: "aop-fs-lane-name",
-          value: lane.name,
-          maxLength: 60,
-          placeholder: "ستون " + key,
-          "aria-label": "نام ستون " + key,
-          title: "نام ستون " + key,
+          className: "aop-fs-lane-name", value: lane.name, maxLength: 60,
+          placeholder: "ستون " + key, "aria-label": "نام ستون " + key, title: "نام ستون " + key,
           onChange: (ev) => actions.rename(lane.id, ev.target.value),
           onKeyDown: (ev) => { if (ev.key === "Enter" && ev.currentTarget && ev.currentTarget.blur) ev.currentTarget.blur(); },
         })),
@@ -736,16 +1206,20 @@ export function AopMagicBoxView({
         lane.blocks.map((b, i) => {
           const ref = key + (i + 1);
           const res = resultOf(b, ref);
+          const active = clampedSel && clampedSel.c1 === li && clampedSel.r1 === i + 1 && clampedSel.c2 === li && clampedSel.r2 === i + 1;
           return AopH(Card, {
             key: b.id,
-            React, AopH, engine, a: actions, laneId: lane.id, minHeight:layout.height,
+            React, AopH, engine, a: actions, laneId: lane.id, minHeight: layout.height,
             block: b, cellRef: ref, col: li, row: i,
             label: b.label && !/^زمینهٔ /.test(b.label) ? b.label : "",
             resultText: res.text, resultOk: res.ok,
             busy: busy === b.id, editing: editing === b.id,
             linking: linking === b.id, pickable: !!linking && linking !== b.id,
-            first: i === 0, last: i === n - 1, canRemove: n > 1,
+            canRemove: n > 1,
             outKey: outKeyOf(b.id), depKey: depKeyOf(b.id), flash: flash === b.id,
+            selected: active, inRange: inSel(clampedSel, li, i), active,
+            fmt: b.fmt, canTabNext: !(li === region.lanes.length - 1 && i === n - 1),
+            canTabPrev: !(li === 0 && i === 0), onPickCell, onStartFill,
           });
         })),
       AopH("div", { className: "aop-fs-lane-foot" },
@@ -758,68 +1232,59 @@ export function AopMagicBoxView({
   function guidePage() {
     const demo = [
       "دستور ضرب محتوای شمارهٔ یک در محتوای شمارهٔ دو",
-      "دستور جمع محتوای یک تا محتوای پنج",
+      "دستور جمع محتوای یک تا محتوای چهار",
       "دستور میانگین محتوای یک و محتوای دو و محتوای سه",
       "دستور جمع A1 با B2",
       "دستور جمع ستون ۲ شمارهٔ ۳ با محتوای یک",
       "دستور ساعت لحظه‌ای",
     ];
-    return AopH(
-      "div",
-      { className: "space-y-4 aop-magicbox" },
+    const shortcuts = [
+      ["=SUM(A1:A5)", "نوشتن مستقیم فرمول در سلول یا نوار فرمول"],
+      ["فلش‌های جهت", "جابه‌جایی سلول؛ Shift+فلش برای گسترش انتخاب"],
+      ["Tab / Enter", "سلول بعدی در همان سطر / سطر بعدی"],
+      ["Ctrl+C / X / V", "کپی، برش و چسباندن (با جابه‌جایی نسبی فرمول)"],
+      ["Ctrl+Z / Ctrl+Y", "واگرد و بازگرد"],
+      ["Ctrl+A / Delete", "انتخاب همه / پاک کردن محتوای انتخاب"],
+      ["F2", "ویرایش سلول انتخاب‌شده"],
+    ];
+    return AopH("div", { className: "space-y-4 aop-magicbox aop-magic-panel" },
       AopH("div", { className: "flex flex-wrap items-center gap-2" },
         AopH(A, { variant: "ghost", onClick: () => setView("region") }, " بازگشت به مینی اکسل"),
         AopH("div", { className: "flex-1" },
           AopH("div", { className: "tech text-[12px] text-cyan" }, "MAGIC BOX · GUIDE"),
           AopH("h1", { className: "text-xl font-extrabold text-ink" }, "آموزش جعبهٔ جادویی"))),
-
       AopH("section", { className: "aop-magic-guide" },
         AopH("h2", null, "۱) جعبه چیست؟"),
         AopH("p", null, "جعبهٔ جادویی از «انبار» باز می‌شود. بیست خانه دارد در دو ستون و ده سطر. خانه‌های قفل‌شده فعلاً بسته‌اند. تنها خانهٔ باز، «مینی اکسل» است که برای برنامه‌ریزی کلی است."),
-
         AopH("h2", null, "۲) مینی اکسل: ستون و سطر"),
-        AopH("p", null, "مینی اکسل یک صفحهٔ کامل است، نه یک پنجرهٔ کوچک. صفحه یک شبکه است: هر ستون یک نام دارد (فقط اسم؛ رویش بزن و عوضش کن) و سطرهای خودش را دارد که با ستون‌های دیگر هم‌ردیف می‌مانند. تعداد ستون و سطر محدودیتی ندارد. ستون‌ها کنار هم‌اند و با اسکرول افقی (یا کشیدن انگشت روی گوشی) دیده می‌شوند؛ هیچ دکمه‌ای برای عوض کردن تعداد ستون لازم نیست."),
+        AopH("p", null, "مینی اکسل یک صفحهٔ کامل است، نه یک پنجرهٔ کوچک. صفحه یک شبکه است: هر ستون یک نام دارد و سطرهای خودش را دارد که با ستون‌های دیگر هم‌ردیف می‌مانند. شمارهٔ سطرها در سمت راست و حرف ستون‌ها بالای هر ستون دیده می‌شود. تعداد ستون و سطر محدودیتی ندارد."),
         AopH("ul", { className: "aop-magic-cases" },
           AopH("li", null, AopH("b", null, "ستون تازه: "), "دکمهٔ «+ ستون تازه» در انتهای ستون‌ها."),
-          AopH("li", null, AopH("b", null, "خانهٔ تازه: "), "از دکمهٔ «+ خانه» یا شرح پرامپت برای ساخت سطرهای تازه استفاده کنید."),
-          AopH("li", null, AopH("b", null, "جابه‌جایی: "), "ترتیب دلخواه خانه‌ها را در پرامپت توضیح دهید."),
+          AopH("li", null, AopH("b", null, "خانهٔ تازه: "), "از دکمهٔ «+ خانه» یا ابزار درج سطر."),
           AopH("li", null, AopH("b", null, "حذف ستون: "), "دکمهٔ «حذف ستون» در پایین ستون؛ برای اطمینان دو بار بزن.")),
-
         AopH("h2", null, "۳) نشانی خانه‌ها"),
-        AopH("p", null, "هر خانه یک نشانی دارد مثل A1 یا B3: حرف = ستون، عدد = سطر. ستون اول A است، ستون دوم B و همین‌طور تا Z و بعد AA. نشانی روی هر کارت نوشته شده است."),
-
+        AopH("p", null, "هر خانه یک نشانی دارد مثل A1 یا B3: حرف = ستون، عدد = سطر. در جعبهٔ نشانی بالای شبکه می‌توانی A1 یا A1:B5 را تایپ کنی و Enter بزنی تا همان جا بروی."),
         AopH("h2", null, "۴) دو حالت نوشتن"),
-        AopH("p", null, "اگر فقط بنویسی، متن خودت ذخیره می‌شود. اگر می‌خواهی سیستم کاری انجام دهد، جمله را با کلمهٔ «دستور» شروع کن:"),
+        AopH("p", null, "اگر فقط بنویسی، متن خودت ذخیره می‌شود. با «=» فرمول اکسل می‌نویسی، و با «دستور» یا محاسبات فارسی می‌نویسی:"),
         AopH("ul", { className: "aop-magic-cases" },
           AopH("li", null, AopH("b", null, "دستی: "), "«خرید خانه تا پنج سال دیگر»"),
+          AopH("li", null, AopH("b", null, "فرمول: "), "«=SUM(A1:A5)*2»"),
           AopH("li", null, AopH("b", null, "دستور: "), "«دستور ضرب محتوای شمارهٔ یک در محتوای شمارهٔ دو»")),
-
-        AopH("h2", null, "۵) فرمول و اتصال بین خانه‌ها"),
-        AopH("p", null, "در دستور، به هر خانه‌ای در هر ستونی می‌توانی اشاره کنی: با شمارهٔ سطر در ستون خودت («محتوای شمارهٔ دو»)، با نشانی («A1»، «B2»)، یا با نام ستون («ستون بودجه شمارهٔ ۱»). چهار عمل اصلی، پرانتز، عدد، بازه (A1:A5) و توابع SUM، AVG، MIN، MAX و COUNT مجاز است. لازم نیست فرمول اکسل یاد بگیری؛ متن فارسی را می‌نویسی و سیستم آن را به فرمول تبدیل می‌کند."),
+        AopH("h2", null, "۵) فرمول و توابع"),
+        AopH("p", null, "چهار عمل اصلی، توان (^)، درصد (%)، الحاق متن (&)، مقایسه، پرانتز، ارجاع مطلق ($A$1)، بازه (A1:A5) و ۳۵ تابع امن از جمله SUM، AVERAGE، MIN، MAX، COUNT، IF، IFERROR، ROUND، ABS، MOD، SUMIF، COUNTIF، CONCAT و LEN پشتیبانی می‌شوند. لازم نیست فرمول اکسل یاد بگیری؛ متن فارسی را می‌نویسی و سیستم آن را به فرمول تبدیل می‌کند."),
         AopH("ul", { className: "aop-magic-cases" }, demo.map((d, i) => AopH("li", { key: "d" + i }, AopH("code", null, d)))),
-
-        AopH("h2", null, "۶) هم‌ترازی سطرها"),
-        AopH("p", null, "خانه‌های هم‌ردیف در همهٔ ستون‌ها کنار هم می‌مانند. متن بلند ارتفاع همان سطر را در همهٔ ستون‌ها هماهنگ افزایش می‌دهد. خانهٔ فرمولی فقط نتیجه یا خطا را نشان می‌دهد؛ فرمول با پرامپت قابل تغییر است و روی عنوان نتیجه نیز در دسترس است. اتصال‌ها و نشانگرهای جهت‌دار در جدول نمایش داده نمی‌شوند."),
-
+        AopH("h2", null, "۶) هم‌ترازی سطرها و پر کردن"),
+        AopH("p", null, "خانه‌های هم‌ردیف در همهٔ ستون‌ها کنار هم می‌مانند و متن بلند ارتفاع همان سطر را در همهٔ ستون‌ها هم‌زمان بالا می‌برد. دستگیرهٔ گوشهٔ سلول active را به سمت پایین یا کنار بکش تا فرمول با ارجاع نسبی پر شود."),
         AopH("h2", null, "۷) ساعت لحظه‌ای"),
         AopH("p", null, "اگر جایی «ساعت لحظه‌ای» بنویسی، همان خانه ساعت جاری را نشان می‌دهد و هر نیم دقیقه به‌روز می‌شود."),
-
         AopH("h2", null, "۸) محاسبه و خطاها"),
-        AopH("p", null, "برای اینکه فرمول کار کند، خانه‌های ارجاع‌داده‌شده باید عدد داشته باشند. اگر خالی باشند، کنار فرمول می‌نویسد «منتظر مقدار A1». «تقسیم بر صفر» و «ارجاع حلقوی» (دو خانه که به هم وابسته‌اند) هم به‌جای خطای فنی، به فارسی گزارش می‌شوند. اگر خانه‌ای را حذف کنی، ارجاع به آن «ارجاع حذف‌شده» می‌شود."),
-
-        AopH("h2", null, "۹) هوش مصنوعی چه می‌کند؟"),
-        AopH("p", null, "هوش مصنوعی فقط دستور تو را به ساختار تبدیل می‌کند؛ هیچ توضیحی اضافه نمی‌کند و آنچه ساخته قبل از اعمال اعتبارسنجی می‌شود. اگر مدل در دسترس نباشد یا پاسخ نامعتبر باشد، همان دستور به‌صورت محلی و با همین قواعد پارس می‌شود."),
-
-        AopH("h2", null, "۱۰) محدودهٔ امنیت"),
-        AopH("p", null, "فرمول فقط می‌تواند عدد و چهار عمل و ارجاع خانه داشته باشد. هیچ متن، اسکریپت یا تابع دلخواهی اجرا نمی‌شود.")
-
+        AopH("p", null, "برای اینکه فرمول کار کند، خانه‌های ارجاع‌داده‌شده باید عدد داشته باشند. اگر خالی باشند، کنار فرمول می‌نویسد «منتظر مقدار A1». «تقسیم بر صفر» و «ارجاع حلقوی» به فارسی گزارش می‌شوند. خطاها در صادرات CSV هم به فارسی نمایش داده می‌شوند."),
+        AopH("h2", null, "۹) میان‌برهای صفحه‌کلید"),
+        AopH("ul", { className: "aop-magic-cases" }, shortcuts.map(([k, v], i) => AopH("li", { key: "k" + i }, AopH("code", null, k), " — ", v))),
+        AopH("h2", null, "۱۰) هوش مصنوعی و واردات/صادرات"),
+        AopH("p", null, "هوش مصنوعی فقط دستور تو را به ساختار تبدیل می‌کند و پیش از اعمال اعتبارسنجی می‌شود. می‌توانی فایل CSV/TSV/JSON وارد کنی یا شبکه را به CSV/TSV صادر کنی؛ هنگام صدورت سلول‌هایی که با =، +، - یا @ شروع می‌شوند در برابر تزریق فرمول محافظت می‌شوند."),
+        AopH("h2", null, "۱۱) محدودهٔ امنیت"),
+        AopH("p", null, "فرمول فقط می‌تواند عدد، متن، ارجاع و توابع مجاز را ارزیابی کند. هیچ متن، اسکریپت یا تابع دلخواهی اجرا نمی‌شود.")
       ));
   }
-}
-
-function SafeStore() {
-  try {
-    if (typeof localStorage !== "undefined") return localStorage;
-  } catch (e) {}
-  return { getItem: () => null, setItem: () => {} };
 }
