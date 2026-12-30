@@ -39,7 +39,7 @@ def ensure_visitor_cookie(request, response):
 
 # فقط این مسیرها از ریشهٔ ریپو قابل سرو شدن‌اند؛ بک‌اند/اسکریپت‌ها/داک‌ها هرگز.
 _FRONTEND_FILES = {
-    "", "index.html", "aop-entry.html", "manifest.webmanifest", "robots.txt",
+    "", "index.html", "aop-entry.html", "aop-appearance.html", "manifest.webmanifest", "robots.txt",
     "favicon.ico", "WATER.mp4", "S.opus",
 }
 _FRONTEND_PREFIXES = ("assets/", "game/")

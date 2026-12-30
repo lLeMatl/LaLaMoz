@@ -82,7 +82,11 @@ html[data-theme="dawn"] {
    (a one-letter typo), so no skeleton card ever got its frame, padding, radius
    or gap: every bar sat flush on the page edge and the cards read as a ragged
    pile instead of a page. scripts/test_skeleton.mjs now guards the name. */
-.aop-skel-card {
+/* Only the actual placeholder tree gets the skeleton card's layout frame.
+   skeleton-loading.js also adds this class to live elements as a visual mark;
+   applying display/padding/gap there would resize the real UI (chat header,
+   composer and dashboard cards) for the duration of the loading pulse. */
+:where(.aop-skel) .aop-skel-card {
   display: flex;
   flex-direction: column;
   gap: 12px;

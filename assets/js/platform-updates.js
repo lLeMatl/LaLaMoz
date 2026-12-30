@@ -21,7 +21,7 @@
   var FAILURE_SLOW_MS=900000;               // پس از خطاهای پیاپی، فشار روی شبکه کم می‌شود.
   var SAFE_IDLE_MS=2000;                    // «کار نمی‌کند» = بیش از ۲ ثانیه بدون ورودی/تمرکز تازه؛
                                           // کوتاه است تا پس از هر تعامل، تازه‌سازی سریع و بی‌صدا باشد.
-  var retryAt=0, failures=0, publicRecord=null, nextCheck=0;
+  var retryAt=0, failures=0, publicRecord=null, recordTrusted=false, nextCheck=0;
   var recordKey="aop.release.check.v1:"+endpoint.pathname;
   var sharedKey='aop.release.shared.v1';    // یک پاسخ برای همهٔ «الان نسخه چنده؟»ها
   var pending='',checking=false,navigating=false,dead='';
@@ -188,7 +188,14 @@
   }
   function reuse(){
     var record=readRecord(),age=record?Date.now()-record.at:-1;
-    if(record&&age>=0&&age<CHECK_MS){accept(record.version);return true;}
+    /* A record shared by another tab is useful only after this document has
+       fetched an authoritative answer, or when it describes this document's
+       own meta version. Release hashes have no chronological order: a stored
+       record from an older document can otherwise send a fresh page backwards
+       to an old release before the endpoint is asked. */
+    if(record&&age>=0&&age<CHECK_MS&&(recordTrusted||record.version===current)){
+      accept(record.version);return true;
+    }
     return false;
   }
   async function refresh(){
@@ -203,6 +210,7 @@
       var data=await res.json();
       if(!/^[a-f0-9]{40}$/.test(data.version||''))throw new Error('release');
       publicRecord={at:Date.now(),version:data.version};
+      recordTrusted=true;
       try{localStorage.setItem(recordKey,JSON.stringify(publicRecord));}catch(_){}
       // One fresh answer, already paid for, for anything else that asks "which build?".
       try{localStorage.setItem(sharedKey,JSON.stringify(publicRecord));}catch(_){}

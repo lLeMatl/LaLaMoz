@@ -254,7 +254,7 @@ await input('[data-ref="A1"] textarea', '12');
 await page.waitForFunction(() => { const el = document.querySelector('[data-ref="A1"] textarea'); return el.value === '12' && el.clientHeight < 200 && el.scrollHeight <= el.clientHeight + 1; });
 // Existing saved formulas and links remain usable without the removed control strip.
 await page.evaluate(async()=>{
-  const E=await import('./assets/js/magicbox-engine.js?v=13');
+  const E=await import('./assets/js/magicbox-engine.js?v=14');
   let r=E.loadRegion(localStorage);
   r=E.patchBlock(r,r.lanes[1].blocks[0].id,{type:'formula',raw:'',formula:'A1+5'});
   r=E.addLink(r,r.lanes[0].blocks[0].id,r.lanes[1].blocks[0].id);
@@ -278,7 +278,7 @@ if (await page.$('.aop-magic-chip.is-link')) failures.push('اتصال ستون 
 
 // Rectangular spreadsheet: formula/error and long text share each row's height.
 await page.evaluate(async()=>{
- const E=await import('./assets/js/magicbox-engine.js?v=13');
+ const E=await import('./assets/js/magicbox-engine.js?v=14');
  let r=E.resizeGrid(E.newRegion(),3,4);
  r=E.patchBlock(r,r.lanes[0].blocks[0].id,{type:'formula',raw:'',formula:'(SUM(B2:B4)-SUM(C2:C4))*100/SUM(B2:B4)'});
  r=E.patchBlock(r,r.lanes[1].blocks[1].id,{raw:'متن بلند '.repeat(50),value:'متن بلند '.repeat(50)});
