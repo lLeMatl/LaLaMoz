@@ -219,7 +219,9 @@
 
     var api = window.AOPApi;
     if (!api || (typeof api.loginByPhone !== 'function' && typeof api.register !== 'function')) {
-      busy = false; submitBtn.disabled = false; setMode();
+      busy = false; submitBtn.disabled = false;
+      passwordInput.value = '';
+      setMode();
       showErr('دروازهٔ حساب در دسترس نیست؛ صفحه را تازه کنید و دوباره تلاش کنید.');
       return;
     }
@@ -261,6 +263,9 @@
     }, function (err) {
       busy = false;
       submitBtn.disabled = false;
+      /* A rejected credential must not remain in a DOM input, browser form
+         history, or a subsequent retry.  The user can re-enter it deliberately. */
+      passwordInput.value = '';
       setMode();
       showErr(extractErr(err));
     });

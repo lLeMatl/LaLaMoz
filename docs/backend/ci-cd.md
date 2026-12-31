@@ -41,9 +41,10 @@ cd /opt/aop/current
 sudo bash deploy/setup-deploy-key.sh
 ```
 
-خروجی: مقدارهای آمادهٔ `VPS_DEPLOY_ENABLED`، `VPS_HOST`، `VPS_USER=aopdeploy` و **کلید خصوصی**
-(از `-----BEGIN` تا `-----END`) را چاپ می‌کند؛ همان را در GitHub Secret با نام `VPS_SSH_KEY`
-بگذارید. بعد از اولین دیپلوی موفق، کلید را از سرور پاک کنید: `sudo bash deploy/setup-deploy-key.sh --cleanup`
+خروجی: مقدارهای آمادهٔ `VPS_DEPLOY_ENABLED`، `VPS_HOST` و `VPS_USER=aopdeploy` را نمایش می‌دهد.
+کلید خصوصی در فایل root-only با مجوز `0600` می‌ماند و **هرگز چاپ نمی‌شود**. برای قرار دادن آن در
+`VPS_SSH_KEY` از کانال مدیریت محرمانهٔ امن استفاده کنید و مقدار را در لاگ/chat وارد نکنید.
+بعد از اولین دیپلوی موفق، کلید را از سرور پاک کنید: `sudo bash deploy/setup-deploy-key.sh --cleanup`
 (کلید در GitHub باقی می‌ماند و کار می‌کند).
 
 > اگر workflow با پیام `SSH به … برقرار نشد` متوقف شد، تقریباً همیشه یکی از این سه است:
@@ -58,8 +59,8 @@ sudo bash deploy/setup-deploy-key.sh
 ssh-keygen -t ed25519 -C "github-actions-lalamoz" -f ~/.ssh/lalamoz_deploy -N ""
 # کلید عمومی → سرور (یا همان آرگومان اسکریپت بالا)
 ssh-copy-id -i ~/.ssh/lalamoz_deploy.pub aopdeploy@SERVER
-# کلید خصوصی → GitHub Secret با نام VPS_SSH_KEY
-cat ~/.ssh/lalamoz_deploy      # تمام محتوا، از -----BEGIN تا -----END
+# کلید خصوصی → GitHub Secret با نام VPS_SSH_KEY از طریق مدیر محرمانهٔ امن.
+# مقدار کلید را با `cat`، در terminal، لاگ CI یا chat چاپ نکنید.
 ```
 
 ## ۱-الف) «merge کردم ولی سایت عوض نشد» — زنجیرهٔ انتشار
@@ -77,7 +78,7 @@ cat ~/.ssh/lalamoz_deploy      # تمام محتوا، از -----BEGIN تا ----
 تا حدود ۲ دقیقه خودش منتشر می‌شود (بکاپ → migrate → restart → health → rollback در شکست).
 
 ```bash
-# روی سرور: ساخت کاربر + کلید + چاپ مقدارهای آماده
+# روی سرور: ساخت کاربر + کلید (مقدار خصوصی چاپ نمی‌شود)
 sudo bash /opt/aop/current/deploy/setup-deploy-key.sh
 ```
 
@@ -162,7 +163,7 @@ sudo bash /opt/aop/current/deploy/restart-vps.sh --dry-run
 | `Missing secrets: …` | Secret خالی/غلط | نام‌ها را دقیقاً مثل جدول بگذارید |
 | `Permission denied (publickey)` | کلید عمومی در `authorized_keys` نیست | `sudo bash deploy/setup-ci-deploy.sh key.pub` |
 | `sudo: a password is required` | کاربر اشتباه (`VPS_USER`) | باید `aopdeploy` باشد |
-| `Host key verification failed` | DNS/IP عوض شده | `ssh-keyscan` در workflow خودکار است؛ `VPS_HOST` را درست کنید |
+| `Host key verification failed` | DNS/IP یا کلید میزبان عوض شده | `VPS_HOST` را درست کنید و `VPS_HOST_FINGERPRINTS` یا `VPS_SSH_HOST_KEY` را با کلید میزبان جدید به‌روز کنید؛ keyscan به‌تنهایی پذیرفته نمی‌شود |
 | health check failed + rollback | کد/متغیر محیط ناقص | لاگ `journalctl -u aop-gunicorn -n 100`؛ بکاپ `predeploy-…` |
 
 ## ۶) نکته دربارهٔ Pages و تست‌های مرورگری

@@ -2,6 +2,9 @@
 # Safe, project-aware VPS restart helper.
 # Usage: sudo bash /opt/aop/current/deploy/restart-vps.sh [--dry-run]
 set -Eeuo pipefail
+# Do not inherit xtrace while restarting or reading service configuration.
+set +x
+umask 077
 
 BASE_DIR="${AOP_BASE_DIR:-/opt/aop}"
 CURRENT_DIR="$BASE_DIR/current"
@@ -60,7 +63,11 @@ if ! cmp -s "$UNIT_SOURCE" "$UNIT_TARGET" 2>/dev/null; then
 fi
 
 echo "Checking Nginx configuration..."
-nginx -t
+if ! nginx -t >/dev/null 2>&1; then
+  echo "nginx_config=invalid (raw configuration output suppressed)" >&2
+  exit 1
+fi
+echo "nginx_config=valid"
 echo "Restarting $GUNICORN_UNIT..."
 systemctl restart "$GUNICORN_UNIT"
 echo "Reloading Nginx..."
@@ -73,10 +80,8 @@ if [[ -f "$SPEECH_UNIT" ]] && systemctl cat aop-arman-speech.service >/dev/null 
 fi
 
 echo "Waiting for backend health..."
-HEALTH=""
 for attempt in $(seq 1 30); do
-  HEALTH="$(curl -fsS --connect-timeout 2 --max-time 5 "$HEALTH_URL" 2>/dev/null || true)"
-  if [[ -n "$HEALTH" ]] && printf '%s' "$HEALTH" | python3 -c '
+  if curl -fsS --connect-timeout 2 --max-time 5 "$HEALTH_URL" 2>/dev/null | python3 -c '
 import json, sys
 try:
     data = json.load(sys.stdin)
@@ -93,7 +98,13 @@ raise SystemExit(0 if data.get("status") == "ok" and data.get("db") is True else
   sleep 2
 done
 
-echo "VPS health check failed after 60 seconds." >&2
-systemctl --no-pager --full status "$GUNICORN_UNIT" "$NGINX_UNIT" || true
-echo "Check: journalctl -u $GUNICORN_UNIT -n 80 --no-pager" >&2
+echo "VPS health check failed after 60 seconds; raw status/journal output suppressed." >&2
+for unit in "$GUNICORN_UNIT" "$NGINX_UNIT"; do
+  if systemctl is-active --quiet "$unit"; then
+    echo "$unit=active"
+  else
+    echo "$unit=inactive"
+  fi
+done
+echo "Check locally: journalctl -u $GUNICORN_UNIT -n 80 --no-pager" >&2
 exit 1

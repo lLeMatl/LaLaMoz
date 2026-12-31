@@ -70,8 +70,14 @@ def get_or_create_phone_profile(
     password: str,
     *,
     allow_create: bool = True,
+    authenticated_user: User | None = None,
 ) -> tuple[User, bool]:
-    """Authenticate by phone/password, apply the submitted name, or create a profile."""
+    """Authenticate by phone/password, apply the submitted name, or create a profile.
+
+    A phone number and display name are not proof of ownership.  The legacy
+    passwordless-account migration therefore requires the active session of the
+    very same profile; an anonymous request cannot claim it.
+    """
     with transaction.atomic():
         _lock_phone(phone)
         profiles = list(User.objects.filter(phone_number=phone).order_by("pk"))
@@ -85,9 +91,10 @@ def get_or_create_phone_profile(
                         profile.save(update_fields=["display_name"])
                     return profile, False
 
-            # One-time migration for old passwordless accounts: their exact old
-            # phone/name pair can set an initial password. A changed name cannot
-            # claim an account until it has a password credential.
+            # One-time migration for old passwordless accounts.  The exact old
+            # phone/name pair alone is attacker-controlled identity data, so it
+            # is insufficient: the caller must already be authenticated as this
+            # profile.  A changed name cannot claim an account.
             legacy_matches = [
                 profile for profile in active_profiles
                 if not profile.has_usable_password() and profile.display_name == display_name
@@ -96,7 +103,13 @@ def get_or_create_phone_profile(
                 profile.has_usable_password() and profile.display_name == display_name
                 for profile in active_profiles
             )
-            if len(legacy_matches) == 1 and not has_passworded_name_match:
+            if (
+                len(legacy_matches) == 1
+                and not has_passworded_name_match
+                and authenticated_user is not None
+                and authenticated_user.is_active
+                and authenticated_user.pk == legacy_matches[0].pk
+            ):
                 legacy = legacy_matches[0]
                 _validate_initial_password(password, legacy)
                 legacy.set_password(password)

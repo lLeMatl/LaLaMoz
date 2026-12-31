@@ -13,8 +13,9 @@ name: Import LaLaMoz from VPS
 #               SSH_PRIVATE_KEY | VPS_SSH_KEY_PEM | VPS_PRIVATE_KEY |
 #               PRIVATE_KEY | SSH_KEY | DEPLOY_KEY | VPS_DEPLOY_KEY | ...
 #   password    VPS_SSH_PASSWORD | VPS_PASSWORD | VPS_PASS | SSH_PASSWORD
-#   host key    VPS_SSH_PUBLIC | VPS_SSH_HOST_KEY | VPS_HOST_KEY
+#   host key    VPS_SSH_HOST_KEY | VPS_HOST_KEY (raw OpenSSH public key only)
 #   fingerprint VPS_SSH_FINGERPRINT | VPS_HOST_FINGERPRINTS | VPS_FINGERPRINT
+#   A keyscan is observation only; an unmatched pin fails closed.
 #   remote path VPS_LALAMOZ_PATH | LALAMOZ_PATH | VPS_PROJECT_PATH | VPS_PATH
 
 on:
@@ -103,10 +104,8 @@ jobs:
           VPS_SSH_PASS: ${{ secrets.VPS_SSH_PASS }}
           VPS_ROOT_PASSWORD: ${{ secrets.VPS_ROOT_PASSWORD }}
           VPS_SSH_ROOT_PASSWORD: ${{ secrets.VPS_SSH_ROOT_PASSWORD }}
-          VPS_SSH_PUBLIC: ${{ secrets.VPS_SSH_PUBLIC }}
           VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
           VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
-          VPS_SSH_PUBKEY: ${{ secrets.VPS_SSH_PUBKEY }}
           VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
           VPS_HOST_FINGERPRINTS: ${{ secrets.VPS_HOST_FINGERPRINTS }}
           VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}

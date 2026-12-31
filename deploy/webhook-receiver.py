@@ -29,6 +29,8 @@ BRANCH = os.environ.get("AOP_DEPLOY_BRANCH", "main")
 REQ_FILE = BASE / "shared" / "requests" / "update.request"
 SECRET_FILE = BASE / "shared" / "webhook-secret"
 LOG_FILE = BASE / "shared" / "requests" / "webhook.log"
+MAX_BODY = 1024 * 1024
+MIN_SECRET_BYTES = 32
 
 
 def _now():
@@ -47,21 +49,42 @@ def log(msg):
 
 
 def get_secret():
-    if "AOP_WEBHOOK_SECRET" in os.environ:
-        return os.environ["AOP_WEBHOOK_SECRET"].encode()
+    """Return a strong webhook secret without ever exposing it in a log.
+
+    The setup script normally provisions this file.  If it is absent, create it
+    atomically with mode 0600 when the directory is writable; if provisioning
+    is not possible, fail closed instead of running HMAC with an empty or
+    unknown key.
+    """
+    env_value = (os.environ.get("AOP_WEBHOOK_SECRET") or "").strip()
+    if env_value:
+        value = env_value.encode()
+        if len(value) < MIN_SECRET_BYTES:
+            raise RuntimeError("AOP_WEBHOOK_SECRET is too short")
+        return value
     if SECRET_FILE.exists():
-        return SECRET_FILE.read_bytes().strip()
-    # Auto-generate so the system works without manual secret provisioning.
-    secret = secrets.token_hex(32).encode()
+        if SECRET_FILE.is_symlink() or not SECRET_FILE.is_file():
+            raise RuntimeError("webhook secret path is not a regular file")
+        value = SECRET_FILE.read_bytes().strip()
+        if len(value) < MIN_SECRET_BYTES:
+            raise RuntimeError("webhook secret file is too short")
+        os.chmod(SECRET_FILE, 0o600)
+        return value
+
+    # Auto-generation is useful for a fresh local installation, but the value
+    # must never be printed.  The administrator retrieves it from this file via
+    # an approved secret-management channel.
+    value = secrets.token_hex(32).encode()
     try:
         SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SECRET_FILE.write_bytes(secret + b"\n")
+        fd = os.open(SECRET_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(value + b"\n")
         os.chmod(SECRET_FILE, 0o600)
-        log("WEBHOOK SECRET auto-generated; paste this into the GitHub webhook 'Secret' field:")
-        log("  " + secret.decode())
-    except Exception as e:  # pragma: no cover - best effort
-        log(f"failed to write secret file: {e}")
-    return secret
+    except Exception as exc:
+        raise RuntimeError("webhook secret could not be provisioned") from exc
+    log("webhook secret auto-generated; value intentionally hidden (retrieve it from the mode-0600 file)")
+    return value
 
 
 def trigger():
@@ -93,11 +116,20 @@ class Handler(BaseHTTPRequestHandler):
         self._send(405, "Method Not Allowed")
 
     def do_POST(self):
-        secret = get_secret()
+        try:
+            secret = get_secret()
+        except (OSError, RuntimeError) as exc:
+            log(f"webhook configuration rejected: {exc}")
+            self._send(503, "webhook not configured")
+            return
         try:
             length = int(self.headers.get("Content-Length", 0) or 0)
         except ValueError:
             length = 0
+        if length < 0 or length > MAX_BODY:
+            log("reject: invalid or excessive request size")
+            self._send(413, "request too large")
+            return
         body = self.rfile.read(length) if length else b""
         sig = self.headers.get("X-Hub-Signature-256", "")
         if not sig.startswith("sha256="):

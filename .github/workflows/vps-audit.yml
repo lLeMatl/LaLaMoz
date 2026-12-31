@@ -57,10 +57,11 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KEY: ${{ secrets.VPS_KEY }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          VPS_SSH_PUBLIC: ${{ secrets.VPS_SSH_PUBLIC }}
           VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
           VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
           VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
+          VPS_SSH_HOST_FINGERPRINT: ${{ secrets.VPS_SSH_HOST_FINGERPRINT }}
           VPS_HOST_FINGERPRINTS: ${{ secrets.VPS_HOST_FINGERPRINTS }}
           VPS_APP_DIR: ${{ github.event.inputs.app_dir || vars.VPS_APP_DIR }}
           VPS_SOURCE_DIR: ${{ github.event.inputs.source_dir }}

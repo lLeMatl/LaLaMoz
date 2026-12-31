@@ -308,7 +308,17 @@ class PhoneAccountTests(TestCase):
         second.refresh_from_db()
         self.assertEqual(second.display_name, "نام دوم")
 
-    def test_legacy_passwordless_account_can_set_password_with_its_old_name(self):
+    def test_legacy_passwordless_account_cannot_be_claimed_anonymously(self):
+        user = User.objects.create_user(
+            username="legacy-phone-user", display_name="آرمان", phone_number="+989123456789"
+        )
+        response = self._login_by_phone()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["code"], "bad_credentials")
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
+    def test_legacy_passwordless_account_can_set_password_with_active_session(self):
         user = User.objects.create_user(
             username="legacy-phone-user", display_name="آرمان", phone_number="+989123456789"
         )
@@ -316,10 +326,24 @@ class PhoneAccountTests(TestCase):
             username="legacy-phone-other-name", display_name="نام قدیمی دیگر", phone_number="+989123456789"
         )
         self.assertFalse(user.has_usable_password())
+        self.client.force_login(user)
         response = self._login_by_phone()
         self.assertEqual(response.status_code, 200)
         user.refresh_from_db()
         self.assertTrue(user.check_password("S3cure-pass!"))
+
+    def test_legacy_passwordless_account_cannot_be_claimed_by_another_session(self):
+        legacy = User.objects.create_user(
+            username="legacy-phone-user", display_name="آرمان", phone_number="+989123456789"
+        )
+        other = User.objects.create_user(
+            username="other-user", display_name="کاربر دیگر", password="Other-password-88!"
+        )
+        self.client.force_login(other)
+        response = self._login_by_phone()
+        self.assertEqual(response.status_code, 400)
+        legacy.refresh_from_db()
+        self.assertFalse(legacy.has_usable_password())
 
     def test_weak_initial_password_is_rejected_without_creating_account(self):
         response = self._login_by_phone(password="12345678")

@@ -11,6 +11,9 @@
 #   sudo bash write-env.sh --allow IP_OR_HOST        (افزودن به ALLOWED_HOSTS/CSRF)
 #   sudo bash write-env.sh --restart                 (ری‌استارت aop-gunicorn)
 set -euo pipefail
+# This script handles secret assignments.  Disable inherited xtrace immediately
+# so a caller cannot copy values into a deploy log while sourcing this file.
+set +x
 
 BASE=${AOP_BASE:-/opt/aop}
 ENVF="$BASE/shared/.env"

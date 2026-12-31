@@ -14,6 +14,8 @@
 # نصب اولیه (install.sh) از ابتدا روی IP با HTTP کار می‌کند.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
+# The script edits the production environment; inherited xtrace is unsafe.
+set +x
 
 [[ $EUID -eq 0 ]] || { echo "خطا: با root اجرا کنید: sudo bash deploy/setup-domain.sh example.com"; exit 1; }
 
@@ -120,7 +122,7 @@ echo "── ۵) ری‌استارت و بررسی سلامت ──"
 systemctl restart aop-gunicorn
 sleep 2
 for _ in $(seq 1 15); do
-  if curl -fsS "https://$DOMAIN/api/v1/health/" 2>/dev/null; then echo; break; fi
+  if curl -fsS -o /dev/null "https://$DOMAIN/api/v1/health/" 2>/dev/null; then echo; break; fi
   if curl -fsS "http://127.0.0.1/api/v1/health/" >/dev/null 2>&1; then
     echo "   (سلامت محلی OK؛ HTTPS ممکن است چند لحظه بعد بالا بیاید)"; break
   fi

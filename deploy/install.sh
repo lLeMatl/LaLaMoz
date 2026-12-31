@@ -5,9 +5,13 @@
 #   sudo bash deploy/install.sh release.tar.gz  ← از آرشیو ریلیز (ساختهٔ GitHub Actions)
 #   sudo bash deploy/install.sh https://github.com/OWNER/REPO.git
 #   GIT_BRANCH=arena/xxx sudo bash deploy/install.sh <git-url>   ← شاخهٔ دلخواه (پیش‌فرض: main)
-#   برای مخزن خصوصی: https://<TOKEN>@github.com/OWNER/REPO.git  (توکن در تاریخچهٔ shell نماند)
+#   برای مخزن خصوصی: از SSH key یا credential helper استفاده کنید؛ توکن را در URL یا تاریخچهٔ shell نگذارید.
 # ایده‌مپوتنت: اجرای دوباره داده‌ها را پاک نمی‌کند.
 set -euo pipefail
+# This installer generates and writes credentials; never inherit xtrace and
+# keep newly created secret files private from the outset.
+set +x
+umask 077
 
 [[ $EUID -eq 0 ]] || { echo "خطا: با root اجرا کنید: sudo bash deploy/install.sh"; exit 1; }
 
@@ -22,6 +26,10 @@ case "${1:-}" in
   *.zip) echo "این فایل ZIP است؛ از اسکریپت مخصوص آن استفاده کنید:"; echo "  sudo bash deploy/from-zip.sh $1"; exit 1 ;;
   *) echo "usage: install.sh [release.tar.gz | git-url]"; exit 1 ;;
 esac
+if [[ "$SRC_MODE" == "git" && "$SRC_ARG" == *://*@* ]]; then
+  echo "خطا: توکن/اطلاعات ورود را در URL مخزن نگذارید؛ از SSH key یا credential helper استفاده کنید." >&2
+  exit 2
+fi
 
 echo "── ۱) بسته‌های سیستم ──"
 export DEBIAN_FRONTEND=noninteractive
@@ -74,9 +82,9 @@ fi
 pg_isready -q || systemctl start postgresql || true
 for _ in $(seq 1 15); do pg_isready -q && break; sleep 1; done
 sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='aop'" | grep -q 1 \
-  || sudo -u postgres psql -c "CREATE ROLE aop LOGIN PASSWORD '$DB_PASS';"
-# رمز role را با .env همگام نگه دار (اجرای دوباره اسکریپت نباید رمز را عوض کند)
-sudo -u postgres psql -c "ALTER ROLE aop WITH LOGIN PASSWORD '$DB_PASS';" >/dev/null
+  || printf "CREATE ROLE aop LOGIN PASSWORD '%s';\n" "$DB_PASS" | sudo -u postgres psql >/dev/null 2>&1
+# Keep the password out of psql's argv, xtrace, stdout and stderr.
+printf "ALTER ROLE aop WITH LOGIN PASSWORD '%s';\n" "$DB_PASS" | sudo -u postgres psql >/dev/null 2>&1
 # PostgreSQL 15+ : اسکیمای public برای غیرمالک قابل نوشتن نیست → migrate با خطای permission متوقف می‌شود
 sudo -u postgres psql -d aop -c "ALTER SCHEMA public OWNER TO aop;" >/dev/null
 sudo -u postgres psql -d aop -c "GRANT ALL ON SCHEMA public TO aop;" >/dev/null
@@ -167,7 +175,7 @@ fi
 echo "── ۱۱) بررسی سلامت ──"
 sleep 2
 for i in $(seq 1 15); do
-  if curl -fsS http://127.0.0.1/api/v1/health/; then echo; break; fi
+  if curl -fsS -o /dev/null http://127.0.0.1/api/v1/health/; then echo; break; fi
   sleep 2
 done
 

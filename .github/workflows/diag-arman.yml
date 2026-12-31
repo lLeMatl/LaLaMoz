@@ -15,17 +15,27 @@ jobs:
       VPS_USER: ${{ secrets.VPS_USER }}
       VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
       - name: Setup SSH key
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY || secrets.VPS_HOST_KEY }}
+          VPS_HOST_FINGERPRINTS: ${{ secrets.VPS_HOST_FINGERPRINTS }}
+          VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
+          VPS_SSH_HOST_FINGERPRINT: ${{ secrets.VPS_SSH_HOST_FINGERPRINT }}
         run: |
           set -euo pipefail
+          umask 077
           mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          bash deploy/ssh-host-key.sh "$VPS_HOST" "$VPS_PORT" "$HOME/.ssh/known_hosts"
 
       - name: Probe VPS (ssh, read-only)
         run: |
@@ -78,13 +88,12 @@ jobs:
           echo "==7c env file readable by deploy =="
           test -r /opt/aop/shared/.env && echo env_readable || echo env_unreadable
           echo "==7d health scalars (names+bool/int only) =="
-          curl -s --max-time 8 -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ \
-            | python3 -c "import json,sys
-          try:
-              d=json.load(sys.stdin)
-              print({k:v for k,v in d.items() if isinstance(v,(bool,int))})
-          except Exception as e:
-              print('health_parse_fail', type(e).__name__)"
+          if [ -f /opt/aop/current/deploy/ci/health_scalars.py ]; then
+            curl -s --max-time 8 -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ \
+              | python3 /opt/aop/current/deploy/ci/health_scalars.py 2>/dev/null
+          else
+            echo 'health_scalars=unavailable'
+          fi
           echo "==7e arman 4xx/5xx =="
           grep -a 'arman' /var/log/nginx/aop.access.log 2>/dev/null | grep -aE ' (4[0-9][0-9]|5[0-9][0-9]) ' | tail -10 | cut -c1-240
           echo "==8 update.log arman_diag (root-written) =="
@@ -144,12 +153,10 @@ jobs:
           REMOTE
           )
           RC=$?
-          echo "diag_rc=$RC"
-          printf '%s\n' "$OUT"
-          # notice عمومی فقط بخش‌های امن: forensics/کدها/brain/health —
-          # لاگ خام journalctl و access.log (بخش‌های5-7) فقط در step log می‌ماند.
-          SAFE=$(printf '%s\n' "$OUT" | awk '/^==5 /{skip=1} /^==8 /{skip=0} /^==10 /{skip=1} !skip' | tr '\n' '|' | tr -s '|' | cut -c1-1500)
-          echo "::notice title=diag-armans::rc=$RC | $SAFE"
+          # The remote probe intentionally collects raw logs for local diagnosis,
+          # but this workflow must never echo them into GitHub's readable logs.
+          # Keep only the exit status; operators can inspect the server locally.
+          echo "diag_rc=$RC (raw VPS diagnostics suppressed; inspect server logs locally)"
           exit 0
 
       - name: Probe public endpoint from runner
@@ -169,9 +176,9 @@ jobs:
             CODES="${CODES} ${path}=${c}"
           done
           echo "::notice title=diag-public-matrix::$CODES"
-          echo -n "health body: "
-          curl -s --max-time 12 -H 'X-Forwarded-Proto: https' "https://lalamoz.ir/api/v1/health/" | head -c 300
-          echo
+          # Publish only a fixed health schema; the JSON body can contain
+          # provider configuration and an onboarding identifier.
+          curl -s --max-time 12 -H 'X-Forwarded-Proto: https' "https://lalamoz.ir/api/v1/health/" | python3 deploy/ci/health_scalars.py 2>/dev/null
           exit 0
 
       - name: Connectivity audit (DNS/TLS from runner)
@@ -272,8 +279,7 @@ jobs:
           echo "== check-host debug =="
           RAW=$(curl -sS --max-time 15 -H 'Accept: application/json' 'https://check-host.net/check-http?host=https%3A%2F%2Flalamoz.ir%2F&max_nodes=8' 2>/dev/null)
           RID=$(printf '%s' "$RAW" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("request_id",""))' 2>/dev/null)
-          CHEAD=$(printf '%s' "$RAW" | head -c 120)
-          echo "rid=${RID:-none} head=$CHEAD"
+          echo "rid=${RID:-none} response=received (raw body suppressed)"
           SUM="rid=${RID:-none}"
           if [ -n "$RID" ]; then
             sleep 15
@@ -309,18 +315,22 @@ jobs:
           echo "ipv6_global=$(ip -6 addr show scope global 2>/dev/null | grep -c inet6 || echo0)"
           echo "ipv6_default=$(ip -6 route show default 2>/dev/null | head -1 || echo none)"
           echo "mtu=$(ip link show 2>/dev/null | grep -oE 'mtu [0-9]+' | sort -u | tr '\n' ',' )"
-          echo "ufw_conf=$(cat /etc/ufw/ufw.conf 2>/dev/null | tr '\n' ' ' | cut -c1-160 || echo unreadable)"
+          if [ -r /etc/ufw/ufw.conf ]; then echo 'ufw_conf=readable (content suppressed)'; else echo 'ufw_conf=unreadable'; fi
           echo "nginx_site_readable=$(test -r /etc/nginx/sites-available/aop.conf && echo yes || echo no)"
           if [ -r /etc/nginx/sites-available/aop.conf ]; then
-            grep -nE "ssl_protocols|ssl_ciphers|ssl_prefer|listen |http2|server_name|limit_req|access_log|gzip " /etc/nginx/sites-available/aop.conf | head -20
+            echo 'nginx_site_config=readable (raw directives suppressed)'
+          else
+            echo 'nginx_site_config=unreadable'
           fi
           echo "services: nginx=$(systemctl is-active nginx 2>/dev/null) gunicorn=$(systemctl is-active aop-gunicorn 2>/dev/null)"
-          echo "cert_files=$(ls /etc/letsencrypt/live/ 2>/dev/null | tr '\n' ',' || echo none)"
+          CERT_COUNT=$(find /etc/letsencrypt/live/ -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l)
+          echo "cert_dirs=$CERT_COUNT (names suppressed)"
           OUT2=$(journalctl -u aop-gunicorn --since '-12 hours' --no-pager 2>/dev/null | grep -cE '" (4[0-9][0-9]|5[0-9][0-9]) ')
           echo "gunicorn_4xx5xx_12h=${OUT2:-unreadable}"
           echo "::notice title=diag-vps-layer::ipv6_global=$(ip -6 addr show scope global 2>/dev/null | grep -c inet6 || echo0) mtu=$(ip link show 2>/dev/null | grep -oE 'mtu [0-9]+' | sort -u | tr '\n' ',') ufw=$(grep -E '^ENABLED=' /etc/ufw/ufw.conf 2>/dev/null || echo unreadable) site_conf=$(test -r /etc/nginx/sites-available/aop.conf && echo readable || echo no) nginx=$(systemctl is-active nginx 2>/dev/null) gunicorn=$(systemctl is-active aop-gunicorn 2>/dev/null) err12h=${OUT2:-na}"
-          echo "== procs (ps) =="
-          ps aux2>/dev/null | grep -E "nginx: worker|gunicorn" | grep -v grep | head -4 | awk '{print $11,$12,$13}' | tr '\n' '|'
+          echo "== procs (count only) =="
+          PROC_COUNT=$(pgrep -cf 'nginx: worker|gunicorn' 2>/dev/null || echo 0)
+          echo "web_process_count=$PROC_COUNT (command lines suppressed)"
           echo
           echo "== TLS1.3 explicit =="
           T13=$(echo | timeout 12 openssl s_client -connect lalamoz.ir:443 -servername lalamoz.ir -tls1_3 2>&1 | grep -E "Protocol *:|Cipher is|alert|no protocols" | head -3 | tr '\n' '|')

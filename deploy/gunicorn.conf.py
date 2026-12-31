@@ -12,7 +12,10 @@ graceful_timeout = 30
 keepalive = 5
 max_requests = 2000      # جلوگیری از نشتی حافظهٔ تدریجی
 max_requests_jitter = 200
-accesslog = "-"          # journald
+# Gunicorn's default access format includes the full request line (including
+# query strings), referer and user agent.  Nginx keeps a path-only safe access
+# log; do not duplicate credentials into journald here.
+accesslog = None
 errorlog = "-"
 loglevel = "info"
 limit_request_line = 4094

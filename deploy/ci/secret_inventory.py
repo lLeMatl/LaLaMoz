@@ -7,9 +7,13 @@
 """
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
+
+from github_api import open_https
 
 REQUIRED = [
     ("secret", "VPS_HOST", "آدرس سرور برای SSH"),
@@ -19,6 +23,12 @@ REQUIRED = [
 ]
 OPTIONAL = [
     ("secret", "VPS_PORT", "پورت SSH (پیش‌فرض ۲۲)"),
+    ("secret", "VPS_HOST_FINGERPRINTS", "اثر انگشت کلید میزبان (یا VPS_SSH_HOST_KEY) برای پینینگ SSH"),
+    ("secret", "VPS_SSH_HOST_KEY", "کلید عمومی خام میزبان SSH؛ جایگزین اثر انگشت"),
+    ("secret", "VPS_HOST_KEY", "نام قدیمی کلید عمومی خام میزبان SSH"),
+    ("secret", "VPS_SSH_FINGERPRINT", "نام قدیمی اثر انگشت؛ فقط در صورت مطابقت با کلید میزبان"),
+    ("secret", "VPS_FINGERPRINT", "نام قدیمی اثر انگشت؛ فقط در صورت مطابقت با کلید میزبان"),
+    ("secret", "VPS_SSH_HOST_FINGERPRINT", "نام قدیمی اثر انگشت میزبان"),
     ("variable", "VPS_APP_DIR", "مسیر نصب (پیش‌فرض /opt/aop)"),
     ("secret", "AI_API_KEY", "کلید ارائه‌دهندهٔ اصلی Ahura، فقط سمت سرور"),
     ("secret", "COARENA_API_KEY", "کلید پشتیبان اول بعد از Ahura، فقط سمت سرور"),
@@ -41,8 +51,20 @@ def present(name: str, kind: str) -> bool:
 
 def main() -> int:
     repo = os.environ["GITHUB_REPOSITORY"]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("invalid GitHub repository")
     token = os.environ["GH_TOKEN"]
-    api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+    api = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+    parsed_api = urlparse(api)
+    if (
+        parsed_api.scheme.lower() != "https"
+        or not parsed_api.hostname
+        or parsed_api.username is not None
+        or parsed_api.password is not None
+        or parsed_api.query
+        or parsed_api.fragment
+    ):
+        raise ValueError("GITHUB_API_URL must be an HTTPS URL without credentials, query, or fragment")
     title = "deploy-inventory: اسرار و متغیرهای لازم"
 
     lines = ["| نام | نوع | وضعیت | توضیح |", "|---|---|---|---|"]
@@ -53,6 +75,16 @@ def main() -> int:
         if not ok and (kind, name, desc) in REQUIRED:
             missing_required.append(name)
         lines.append(f"| `{name}` | {kind} | {icon} | {desc} |")
+    pin_names = (
+        "VPS_HOST_FINGERPRINTS", "VPS_SSH_FINGERPRINT", "VPS_FINGERPRINT",
+        "VPS_SSH_HOST_FINGERPRINT",
+    )
+    if (
+        not any(present(name, "secret") for name in pin_names)
+        and not present("VPS_SSH_HOST_KEY", "secret")
+        and not present("VPS_HOST_KEY", "secret")
+    ):
+        missing_required.append("VPS_HOST_FINGERPRINTS or VPS_SSH_HOST_KEY")
     body = "\n".join(lines)
 
     payload = {"title": title, "body": body, "labels": ["deploy-inventory"]}
@@ -65,7 +97,7 @@ def main() -> int:
     def call(method: str, url: str, data=None):
         req = urllib.request.Request(url, method=method, headers=headers,
                                      data=json.dumps(data).encode() if data else None)
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with open_https(req, timeout=30) as resp:
             return json.loads(resp.read().decode())
 
     try:
@@ -78,9 +110,10 @@ def main() -> int:
             created = call("POST", f"{api}/repos/{repo}/issues", payload)
             print(f"created issue #{created['number']}")
     except urllib.error.HTTPError as exc:  # noqa: BLE001
-        print(f"issue write failed: {exc.code} {exc.read()[:200]!r}", file=sys.stderr)
+        # Response bodies can reflect request data; never publish them.
+        print(f"issue write failed: HTTP {exc.code}", file=sys.stderr)
     except Exception as exc:  # noqa: BLE001
-        print(f"issue write failed: {exc}", file=sys.stderr)
+        print(f"issue write failed: {type(exc).__name__}", file=sys.stderr)
 
     # خط خلاصه در لاگ (خواندنی از annotation هم نیست، ولی برای انسان مفید است)
     print(body)

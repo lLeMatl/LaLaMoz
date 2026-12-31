@@ -1,6 +1,7 @@
 """استخر کلیدها + failover واقعی: کلید ۴۲۹/۴۰۱ باید بی‌صدا با کلید بعدی جبران شود."""
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 from django.test import TestCase, TransactionTestCase, override_settings
 from rest_framework.test import APIClient
@@ -13,6 +14,8 @@ class _Flaky(BaseHTTPRequestHandler):
 
     seen_auth = []
     seen_models = []
+    bad_request_seen = threading.Event()
+    wait_for_bad_request = False
 
     def log_message(self, *args):
         pass
@@ -34,7 +37,12 @@ class _Flaky(BaseHTTPRequestHandler):
         _Flaky.seen_auth.append(auth)
         _Flaky.seen_models.append(body.get("model"))
         if "bad" in auth:
+            _Flaky.bad_request_seen.set()
             return self._send(429, {"error": "quota exhausted"})
+        if "good" in auth and _Flaky.wait_for_bad_request:
+            # Synchronize on the request, not a timing sleep: the good response
+            # must not win before the test has observed the dead first key.
+            _Flaky.bad_request_seen.wait(timeout=2)
         if body.get("model") == "missing-model":
             return self._send(404, {"error": "model not found"})
         return self._send(200, {"ok": True, "model": body.get("model"), "auth": auth[-4:]})
@@ -87,6 +95,8 @@ class FailoverTests(TransactionTestCase):
 
         _Flaky.seen_auth = []
         _Flaky.seen_models = []
+        _Flaky.bad_request_seen.clear()
+        _Flaky.wait_for_bad_request = False
         pool.__init__()  # وضعیت تمیز برای هر تست
         # نشان «درخواست تکراری» در کش locmem می‌ماند و تست بعدی را 429 می‌کند
         from django.core.cache import cache
@@ -130,9 +140,25 @@ class FailoverTests(TransactionTestCase):
 
     def test_race_survives_a_dead_first_key(self):
         """کلید اول ۴۲۹ بدهد: کلید دوم (که موازی شروع می‌شود) پاسخ را نجات می‌دهد."""
-        with self._cfg(AI_HEDGE_AFTER_MS=0):
-            resp = self.client.post("/api/v1/ai/chat/completions",
-                                    {"model": "gpt-6-luna", "messages": []}, format="json")
+        from .keys import DbSharedState, pool
+
+        # Keep this integration test focused on the HTTP race, not on SQLite's
+        # cross-thread write locks.  The production reservation code is covered
+        # separately; here reservations are local tokens and the shared cursor
+        # is fixed so the dead key is deterministically first.
+        _Flaky.wait_for_bad_request = True
+        try:
+            with (
+                self._cfg(AI_HEDGE_AFTER_MS=0, AI_KEY_ROTATE_SECONDS=0),
+                mock.patch.object(pool, "shared", DbSharedState(enabled=False)),
+                mock.patch.object(pool, "_cursor", 0),
+                mock.patch.object(pool, "reserve", side_effect=lambda key, **kwargs: f"lease-{key}"),
+                mock.patch.object(pool, "release", return_value=None),
+            ):
+                resp = self.client.post("/api/v1/ai/chat/completions",
+                                        {"model": "gpt-6-luna", "messages": []}, format="json")
+        finally:
+            _Flaky.wait_for_bad_request = False
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()["auth"], "2222")
         self.assertIn("Bearer bad-key-1111", _Flaky.seen_auth)   # کلید مرده امتحان شد

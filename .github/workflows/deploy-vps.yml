@@ -100,14 +100,18 @@ jobs:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY || secrets.VPS_HOST_KEY }}
+          VPS_HOST_FINGERPRINTS: ${{ secrets.VPS_HOST_FINGERPRINTS }}
+          VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
+          VPS_SSH_HOST_FINGERPRINT: ${{ secrets.VPS_SSH_HOST_FINGERPRINT }}
         run: |
           set -euo pipefail
+          umask 077
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
-          touch ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
           # Keep long-running deploy sessions alive; use bounded connection timeouts.
           cat > ~/.ssh/config <<'SSH_CONFIG'
           Host *
@@ -119,21 +123,9 @@ jobs:
             IdentitiesOnly yes
           SSH_CONFIG
           chmod 600 ~/.ssh/config
-          # Retry transient DNS/network failures while collecting the host key.
-          scan_file=$(mktemp)
-          for attempt in 1 2 3; do
-            if ssh-keyscan -T 15 -p "$VPS_PORT" -H "$VPS_HOST" > "$scan_file" 2>/dev/null && [ -s "$scan_file" ]; then
-              cat "$scan_file" >> ~/.ssh/known_hosts
-              rm -f "$scan_file"
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              rm -f "$scan_file"
-              echo "::error::Could not retrieve VPS SSH host key after 3 attempts; check host, port, and firewall."
-              exit 1
-            fi
-            sleep $((attempt * 3))
-          done
+          # A fresh keyscan is not an identity check.  The helper writes only
+          # the explicitly pinned key/fingerprint and fails closed otherwise.
+          bash deploy/ssh-host-key.sh "$VPS_HOST" "$VPS_PORT" "$HOME/.ssh/known_hosts"
 
       - name: Verify SSH access (actionable error)
         env:
@@ -143,14 +135,13 @@ jobs:
         run: |
           set -euo pipefail
           if ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15 \
-               "$VPS_USER@$VPS_HOST" 'echo ssh-ok' >/tmp/ssh-check.log 2>&1; then
+               "$VPS_USER@$VPS_HOST" 'echo ssh-ok' >/dev/null 2>&1; then
             echo "SSH OK"
           else
-            echo "── خروجی SSH ──"
-            cat /tmp/ssh-check.log || true
+            # SSH diagnostics can contain host/network details; do not echo raw output.
             echo "::error::SSH به $VPS_USER@$VPS_HOST برقرار نشد (کلید/کاربر/فایروال)."
-            echo "::error::رفع: روی سرور «sudo bash deploy/setup-deploy-key.sh» را اجرا کنید، کلید خصوصی چاپ‌شده را در Secret با نام VPS_SSH_KEY بگذارید و VPS_USER را aopdeploy بگذارید."
-          echo "::error::جزئیات و سه علت رایج: docs/backend/ci-cd.md بخش «فقط با گوشی»."
+            echo "::error::رفع: با کانال مدیریت محرمانهٔ امن، کلید خصوصی را در Secret با نام VPS_SSH_KEY بگذارید و VPS_USER را aopdeploy بگذارید."
+            echo "::error::جزئیات و سه علت رایج: docs/backend/ci-cd.md بخش «فقط با گوشی»."
             exit 1
           fi
 
@@ -162,6 +153,8 @@ jobs:
           APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/aop' }}
         run: |
           set -euo pipefail
+          umask 077
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$APP_DIR" != *..* ]] || { echo "::error::invalid VPS app path"; exit 2; }
           retry_ssh() {
             local attempt rc=0
             for attempt in 1 2 3; do
@@ -196,6 +189,17 @@ jobs:
           COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
         run: |
           set -euo pipefail
+          umask 077
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$APP_DIR" != *..* ]] || { echo "::error::invalid VPS app path"; exit 2; }
+          AI_ENV=$(mktemp)
+          trap 'rm -f "$AI_ENV"' EXIT
+          for secret_name in AI_API_KEY AI_UPSTREAM_KEY AI_UPSTREAM_KEYS COARENA_API_KEY; do
+            secret_value=${!secret_name:-}
+            if [[ "$secret_value" == *$'\n'* || "$secret_value" == *$'\r'* ]]; then
+              echo "::error::secret value contains a newline: $secret_name"
+              exit 1
+            fi
+          done
           # کلید Coarena به‌عنوان اولین fallback بعد از Ahura می‌آید؛ بقیهٔ
           # استخرهای قدیمی پس از آن می‌مانند. مقدار هیچ‌وقت در لاگ چاپ نمی‌شود.
           COARENA_KEY_CLEAN="$(printf '%s' "${COARENA_API_KEY:-}" | tr -d '\n\r ')"
@@ -232,29 +236,24 @@ jobs:
             if [ -n "${AI_GLOBAL_MINUTE_LIMIT:-}" ]; then printf 'AI_GLOBAL_MINUTE_LIMIT=%s\n' "${AI_GLOBAL_MINUTE_LIMIT//[^0-9]/}"; fi
             if [ -n "${AI_GLOBAL_DAILY_LIMIT:-}" ]; then printf 'AI_GLOBAL_DAILY_LIMIT=%s\n' "${AI_GLOBAL_DAILY_LIMIT//[^0-9]/}"; fi
             if [ -n "${AI_DUPLICATE_WINDOW:-}" ]; then printf 'AI_DUPLICATE_WINDOW=%s\n' "${AI_DUPLICATE_WINDOW//[^0-9]/}"; fi
-          } > /tmp/ai.env
-          # تعداد فقط؛ هیچ مقدار کلیدی در لاگ چاپ نمی‌شود.
-          KEY_COUNT=$(awk -F= '/^AI_UPSTREAM_KEYS=/{n=split($2,a,","); for(i=1;i<=n;i++) if(a[i]!="") c++} END{print c+0}' /tmp/ai.env)
+          } > "$AI_ENV"
+          # Only a numeric count crosses into the Actions log.
+          KEY_COUNT=$(awk -F= '/^AI_UPSTREAM_KEYS=/{n=split($2,a,","); for(i=1;i<=n;i++) if(a[i]!="") c++} END{print c+0}' "$AI_ENV")
           echo "::notice title=ai::GitHub secret key pool: $KEY_COUNT key(s); VPS legacy key sources will be cleared."
-          if [ ! -s /tmp/ai.env ]; then
+          if [ ! -s "$AI_ENV" ]; then
             echo "::notice title=ai::هیچ مقدار AI برای نوشتن نبود (سرور دست‌نخورده)"
             exit 0
           fi
-          # فقط نام کلیدها چاپ می‌شود، هرگز مقدار
-          cut -d= -f1 /tmp/ai.env | sed 's/^/syncing: /'
-          if grep -q '^AI_UPSTREAM_KEYS=' /tmp/ai.env; then
-            echo "::notice title=ai::$(grep '^AI_UPSTREAM_KEYS=' /tmp/ai.env | cut -d= -f2- | tr ',' '\n' | grep -c .) کلید در استخر"
+          echo "ai_env=prepared (values suppressed)"
+          # The staged file is removed by the EXIT trap even when scp fails.
+          if scp -q -i ~/.ssh/id_deploy -P "$VPS_PORT" -o BatchMode=yes \
+            "$AI_ENV" "$VPS_USER@$VPS_HOST:$APP_DIR/incoming/ai-${{ github.sha }}.env" >/dev/null 2>&1; then
+            echo "::notice title=ai::فایل اسرار به سرور منتقل شد (محتوای فایل چاپ نمی‌شود)"
+          else
+            echo "::error title=ai::انتقال فایل اسرار ناموفق بود (scp)"
+            exit 1
           fi
-          # خروجی کامل در فایل می‌ماند؛ هم در issue منتشر می‌شود و هم خلاصه‌اش در
-          # annotation. دلیل: لاگ خام اکشن‌ها از این محیط/موبایل خواندنی نیست.
-          # فایل را کنار آرشیو می‌گذاریم؛ خودِ update.sh (که sudoers مجازش می‌داند) آن را
-          # روی .env اعمال می‌کند. هیچ sudo دیگری لازم نیست.
-          DEST="/tmp/aop-ai-${{ github.sha }}.env"
-          scp -q -i ~/.ssh/id_deploy -P "$VPS_PORT" -o BatchMode=yes \
-            /tmp/ai.env "$VPS_USER@$VPS_HOST:$APP_DIR/incoming/ai-${{ github.sha }}.env" \
-            && echo "::notice title=ai::فایل اسرار به سرور منتقل شد ($DEST)" \
-            || { echo "::error title=ai::انتقال فایل اسرار ناموفق بود (scp)"; exit 1; }
-          rm -f /tmp/ai.env
+          rm -f "$AI_ENV"
           echo "::notice title=ai::اسرار AI در دیپلوی همین اجرا اعمال می‌شود (مقدار هرگز در لاگ نمی‌آید)"
 
       - name: Update (backup → migrate → restart → health check → auto rollback)
@@ -267,54 +266,73 @@ jobs:
           RELEASE: aop-release-${{ github.sha }}.tar.gz
         run: |
           set -uo pipefail
+          umask 077
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$APP_DIR" != *..* ]] || { echo "::error::invalid VPS app path"; exit 2; }
           LOGF=/tmp/server-update.log
+          SSH_LOGF=/tmp/server-update-ssh.log
           REMOTE=$(cat <<'REMOTE_SCRIPT'
           set -o pipefail
           APP_DIR="$1"; RELEASE="$2"
           TARBALL="$APP_DIR/incoming/$RELEASE"
           UPD="$APP_DIR/current/deploy/update.sh"
+          RAW_LOG=/tmp/update-run.log
           has_flag() { grep -q -- "$1" "$UPD" 2>/dev/null; }
           echo "app_dir=$APP_DIR release=$RELEASE"
+          rm -f "$RAW_LOG"
+          umask 077
 
           # گذر اول: نسخهٔ روی دیسک ممکن است قدیمی باشد. اجرای آن بی‌خطر است و در مسیر
           # خودش، backup.sh را از دل آرشیو تازه اجرا می‌کند که نسخهٔ سالم اسکریپت‌ها را
           # روی مسیر رسمی نصب می‌کند (self-heal). خطای این گذر مهم نیست.
+          # Raw output stays in the root-only server log, never on SSH stdout.
           if ! has_flag 'arman-diag.log'; then
-            echo "── pass 1: bootstrap with the updater currently on disk ──"
-            sudo -n bash "$UPD" "$TARBALL" 2>&1 | tail -25 || true
+            echo "pass 1: bootstrap with the updater currently on disk (raw output suppressed)"
+            sudo -n bash "$UPD" "$TARBALL" >"$RAW_LOG" 2>&1 || true
           fi
 
           # گذر نهایی: از این پس باید نسخهٔ سالم روی مسیر باشد.
           if ! has_flag 'arman-diag.log'; then
-            echo "✖ نسخهٔ update.sh روی سرور هنوز قدیمی است؛ جزئیات pass 1 بالا"
+            echo "update.sh on the server is still old; see the retained server log"
             exit 3
           fi
-          sudo -n bash "$UPD" --skip-backup "$TARBALL" 2>&1 | tee /tmp/update-run.log
-          rc=${PIPESTATUS[0]}
-          echo "── ssh stdout ──"
-          tail -200 /tmp/update-run.log
+          sudo -n bash "$UPD" --skip-backup "$TARBALL" >>"$RAW_LOG" 2>&1
+          rc=$?
+          echo "update.sh finished with status $rc; raw output retained on VPS"
           exit "$rc"
           REMOTE_SCRIPT
           )
+          rm -f "$LOGF" "$SSH_LOGF"
           ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" -o BatchMode=yes \
-            "$VPS_USER@$VPS_HOST" bash -s -- "$APP_DIR" "$RELEASE" <<<"$REMOTE" >"$LOGF" 2>&1
+            "$VPS_USER@$VPS_HOST" bash -s -- "$APP_DIR" "$RELEASE" <<<"$REMOTE" >"$SSH_LOGF" 2>&1
           rc=$?
-          cat "$LOGF"
+          # Fetch the raw log without printing it. It is sanitized before an
+          # issue or artifact is created; only scalar SSH status reaches the log.
+          scp -q -i ~/.ssh/id_deploy -P "$VPS_PORT" -o BatchMode=yes \
+            "$VPS_USER@$VPS_HOST:/tmp/update-run.log" "$LOGF" >/dev/null 2>&1 || true
+          if [ ! -s "$LOGF" ]; then
+            # Never use raw SSH stderr as publishable log input.
+            printf 'update_log=unavailable\nssh_status=%s\n' "$rc" > "$LOGF"
+          fi
+          chmod 600 "$LOGF" "$SSH_LOGF" 2>/dev/null || true
+          echo "update log captured on runner ($LOGF); raw output suppressed"
           if [ "$rc" -ne 0 ]; then
             echo "::error::update.sh روی سرور شکست خورد (کد $rc). لاگ کامل: $APP_DIR/shared/update.log"
-            n=0
-            while IFS= read -r line; do
-              [ -n "$line" ] || continue
-              echo "::error title=update.sh::$(printf '%s' "$line" | cut -c1-800)"
-              n=$((n+1)); [ "$n" -ge 6 ] && break
-            done < <(tail -40 "$LOGF")
             exit "$rc"
           fi
           ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" \
-            "rm -f '$APP_DIR/incoming/$RELEASE' '$APP_DIR/incoming/ai-${{ github.sha }}.env'"
+            "rm -f '$APP_DIR/incoming/$RELEASE' '$APP_DIR/incoming/ai-${{ github.sha }}.env'" \
+            >/dev/null 2>&1 || true
+
+      - name: Sanitize server update log (always)
+        if: always()
+        run: python3 deploy/ci/sanitize_log.py /tmp/server-update.log /tmp/server-update.redacted.log
 
       # حتی وقتی Update شکست بخورد، فایلِ حاوی اسرار باید از incoming پاک شود
       # (یافتهٔ sync-auditor: پاک‌سازی فقط در مسیر موفقیت بود).
+      - name: Remove raw runner logs (always)
+        if: always()
+        run: rm -f /tmp/server-update.log /tmp/server-update-ssh.log
+
       - name: Cleanup staged AI env file (always)
         if: always()
         env:
@@ -323,10 +341,11 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/aop' }}
         run: |
+          [[ "$APP_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$APP_DIR" != *..* ]] || { echo "::warning::invalid VPS app path; cleanup skipped"; exit 0; }
           ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15 \
             "$VPS_USER@$VPS_HOST" \
-            "rm -f '$APP_DIR/incoming/ai-${{ github.sha }}.env' '$APP_DIR/incoming/aop-release-${{ github.sha }}.tar.gz'" \
-            || echo "::warning::پاک‌سازی incoming انجام نشد؛ فایل مرحله‌شده را دستی حذف کن."
+            "rm -f /tmp/update-run.log '$APP_DIR/incoming/ai-${{ github.sha }}.env' '$APP_DIR/incoming/aop-release-${{ github.sha }}.tar.gz'" \
+            >/dev/null 2>&1 || echo "::warning::پاک‌سازی incoming انجام نشد؛ فایل مرحله‌شده را دستی حذف کن."
 
       # ادعای «نشست بی‌پایان» فقط وقتی پذیرفته است که خودِ سرور آن را تأیید کند.
       # جدا از update.sh نوشته شده تا مقدار قدیمی .env (۱۴ روز) اجرای سبز جعل نکند.
@@ -337,62 +356,55 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
         run: |
           set -uo pipefail
-          # یک خط خام از سرور: هیچ پارس سمت رانر لازم نیست، خودِ مقدار در annotation می‌آید.
+          # Only allowlisted scalar fields cross the SSH boundary. Raw health
+          # JSON, environment values, journal lines and SSH errors never reach
+          # the Actions log or an annotation.
           OUT=$(ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" -o BatchMode=yes \
-            "$VPS_USER@$VPS_HOST" 'bash -s' <<"REMOTE" 2>&1) || true
-          set +e
-          ENV_VAL=$(sed -n 's/^SESSION_COOKIE_AGE=//p' /opt/aop/shared/.env 2>/dev/null | tail -1 | tr -d '\r')
-          HAS_KEY=$(grep -c '^SESSION_COOKIE_AGE=' /opt/aop/shared/.env 2>/dev/null || true)
-          # health چند ثانیه پس از restart گانگورن ممکن است یک بار خطا بدهد؛
-          # update.sh خودش تا ۶۰ ثانیه صبر می‌کند — اینجا هم چند بار مجدد می‌زنیم.
+            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE' 2>/dev/null) || OUT=""
+          set -u
           LIVE=""
           for i in 1 2 3 4 5; do
-            LIVE=$(curl -fsS -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ 2>/dev/null | tr ',' '\n' \
-              | sed -n 's/.*"session_days": *\([0-9]*\).*/\1/p' | tail -1)
+            HEALTH_SCALARS=$(curl -fsS -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ 2>/dev/null \
+              | python3 /opt/aop/current/deploy/ci/health_scalars.py 2>/dev/null || true)
+            LIVE=$(printf '%s\n' "$HEALTH_SCALARS" | sed -n 's/.*health_session_days=\([0-9][0-9]*\).*/\1/p' | tail -1)
+            case "$HEALTH_SCALARS" in
+              *health_status=ok*|*health_status=degraded*) ;;
+              *) LIVE="" ;;
+            esac
             [ -n "$LIVE" ] && break
             sleep 2
           done
-          STEP=$(grep -a 'env-file:\|configured: SESSION_COOKIE_AGE' /opt/aop/shared/update.log 2>/dev/null | tail -2 | tr '\n' ';')
-          # وضعیت AI فقط از سرویس زنده خوانده می‌شود (کلید هرگز چاپ نمی‌شود)
-          AIJSON=""
-          for i in 1 2 3 4 5; do
-            AIJSON=$(curl -fsS -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ 2>/dev/null) && [ -n "$AIJSON" ] && break
-            sleep 2
-          done
-          # اثبات ریشه‌ای از همین اجرا: update.sh (root) سلامت سرویس را دیده و
-          # session_days را در update.log ثبت کرده — دروازه از همین‌جا می‌خوانَد.
           LOGDAYS=$(grep -a '^session_days=[0-9]' /opt/aop/shared/update.log 2>/dev/null | tail -1 | sed -n 's/^session_days=//p')
-          LOGHEALTH=$(grep -a '^health_json=' /opt/aop/shared/update.log 2>/dev/null | tail -1 | sed -n 's/^health_json=//p')
-          # اگر لاگ هنوز خط را ندارد (update.sh قدیمی)، curl زنده با چند بار تلاش جایگزین می‌شود
-          [ -n "$AIJSON" ] || AIJSON="$LOGHEALTH"
-          # عیب‌یابی در صورت شکست: کد HTTP واقعی curl کاربر دیپلوی (بدون هیچ مقدار محرمانه)
-          CURLDIAG=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ 2>&1 | tr '\n' ' ' | cut -c1-120)
-          # چرا AI روشن/خاموش است؟ خطوط تشخیصی از لاگ سرور (بدون مقدار کلید)
-          AIDIAG=$(grep -a 'writer=\|set: AI_\|اسرار AI\|env با تنظیمات' /opt/aop/shared/update.log 2>/dev/null | tail -3 | tr '\n' ';')
-          # همهٔ اعداد با grep -o از JSON بیرون کشیده می‌شوند؛ sed با آرایهٔ items
-          # داخل ai_keys گیر می‌کرد و «ready» را خالی می‌گذاشت ([9/0] گمراه‌کننده).
-          AI=$(printf '%s' "$AIJSON" | grep -o '"ai_proxy": *[a-z]*' | grep -o '[a-z]*$' | tail -1)
-          AIKEYS=$(printf '%s' "$AIJSON" | grep -o '"total": *[0-9]*' | head -1 | grep -o '[0-9]*$')
-          AIREADY=$(printf '%s' "$AIJSON" | grep -o '"ready": *[0-9]*' | head -1 | grep -o '[0-9]*$')
-          AICHAIN=$(printf '%s' "$AIJSON" | grep -o '"chain_total": *[0-9]*' | head -1 | grep -o '[0-9]*$')
-          echo "env_value=[$ENV_VAL] has_key=[$HAS_KEY] live_days=[$LIVE] log_days=[$LOGDAYS] curl_diag=[$CURLDIAG] ai_proxy=[${AI:-unknown}] ai_keys=[${AIKEYS:-0}/${AIREADY:-0}] model_chain=[${AICHAIN:-0}] log=[$STEP] ai_log=[$AIDIAG]"
-          REMOTE
-          echo "$OUT"
-          echo "::notice title=session-lifetime::$(printf '%s' "$OUT" | tr -d '\r' | tail -1)"
-          LIVE=$(printf '%s' "$OUT" | sed -n 's/.*live_days=\[\([0-9]*\)\].*/\1/p' | tail -1)
-          LOGDAYS=$(printf '%s' "$OUT" | sed -n 's/.*log_days=\[\([0-9]*\)\].*/\1/p' | tail -1)
-          if ! printf '%s' "$OUT" | grep -q 'env-file:.*SESSION_COOKIE_AGE=315360000'; then
-            echo "::warning title=session-lifetime::خط SESSION_COOKIE_AGE در آخرین لاگ دیپلوی دیده نشد (مقدار زنده ${LOGDAYS:-$LIVE} روز است)"
+          SESSION_LOG_OK=no
+          if grep -aq 'SESSION_COOKIE_AGE=315360000' /opt/aop/shared/update.log 2>/dev/null; then
+            SESSION_LOG_OK=yes
           fi
-          # دروازه: اثبات ریشه‌ای همین دیپلوی (صفر = هنوز با پروب قدیمیِ پورت۸۰ ثبت
-          # شده و قابل‌اعتماد نیست)؛ وگرنه curl زنده با پروب مستقیمِ gunicorn.
+          CURL_HTTP=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+            -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ 2>/dev/null || printf '000')
+          printf 'live_days=%s\n' "${LIVE:-0}"
+          printf 'log_days=%s\n' "${LOGDAYS:-0}"
+          printf 'session_log_ok=%s\n' "$SESSION_LOG_OK"
+          printf 'curl_http=%s\n' "${CURL_HTTP:-000}"
+          REMOTE
+          set +e
+          LIVE=$(printf '%s\n' "$OUT" | sed -n 's/^live_days=\([0-9][0-9]*\)$/\1/p' | tail -1)
+          LOGDAYS=$(printf '%s\n' "$OUT" | sed -n 's/^log_days=\([0-9][0-9]*\)$/\1/p' | tail -1)
+          SESSION_LOG_OK=$(printf '%s\n' "$OUT" | sed -n 's/^session_log_ok=\(yes\|no\)$/\1/p' | tail -1)
+          CURL_HTTP=$(printf '%s\n' "$OUT" | sed -n 's/^curl_http=\([0-9][0-9][0-9]\)$/\1/p' | tail -1)
+          if [ "$SESSION_LOG_OK" != "yes" ]; then
+            echo "::warning title=session-lifetime::SESSION_COOKIE_AGE در آخرین لاگ دیپلوی دیده نشد (live=${LIVE:-unknown}, log=${LOGDAYS:-unknown})"
+          fi
           GATE="$LIVE"
           if [ -n "$LOGDAYS" ] && [ "$LOGDAYS" != "0" ]; then GATE="$LOGDAYS"; fi
-          if [ "${GATE:-0}" -lt 3650 ]; then
-            echo "::error title=session-lifetime::live_days=${GATE:-?} — نشست کوتاه‌تر از ۱۰ سال"
+          case "${GATE:-}" in
+            ''|*[!0-9]*) GATE=0 ;;
+          esac
+          if [ "$GATE" -lt 3650 ]; then
+            echo "::error title=session-lifetime::live_days=$GATE — نشست کوتاه‌تر از ۱۰ سال"
             echo "::error::رفع: SESSION_COOKIE_AGE=315360000 در /opt/aop/shared/.env و ری‌استارت aop-gunicorn"
             exit 1
           fi
+          echo "::notice title=session-lifetime::live_days=$GATE log_days=${LOGDAYS:-unknown} session_log=$SESSION_LOG_OK curl_http=${CURL_HTTP:-unknown}"
           echo "✓ سرور تأیید کرد: نشست $GATE روز — راه ورود بسته نمی‌شود."
 
       # لاگ اکشن‌ها/artifactها از میزبان blob سرو می‌شوند؛ issue از api.github.com است و
@@ -405,12 +417,12 @@ jobs:
         run: |
           python3 deploy/ci/publish_deploy_log.py "$RUN_URL" "${{ github.sha }}" || true
 
-      - name: Upload server update log (on failure)
+      - name: Upload sanitized server update log (on failure)
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: server-update-log
-          path: /tmp/server-update.log
+          name: server-update-log-redacted
+          path: /tmp/server-update.redacted.log
           retention-days: 3
           if-no-files-found: ignore
 
@@ -424,6 +436,12 @@ jobs:
           INV_SECRET_VPS_HOST: ${{ secrets.VPS_HOST }}
           INV_SECRET_VPS_USER: ${{ secrets.VPS_USER }}
           INV_SECRET_VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          INV_SECRET_VPS_HOST_FINGERPRINTS: ${{ secrets.VPS_HOST_FINGERPRINTS }}
+          INV_SECRET_VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
+          INV_SECRET_VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          INV_SECRET_VPS_SSH_FINGERPRINT: ${{ secrets.VPS_SSH_FINGERPRINT }}
+          INV_SECRET_VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
+          INV_SECRET_VPS_SSH_HOST_FINGERPRINT: ${{ secrets.VPS_SSH_HOST_FINGERPRINT }}
           INV_SECRET_VPS_PORT: ${{ secrets.VPS_PORT }}
           INV_SECRET_AI_API_KEY: ${{ secrets.AI_API_KEY }}
           INV_SECRET_COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
@@ -451,46 +469,70 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
         run: |
           set -uo pipefail
+          # Response bodies, file listings and journal lines stay on the VPS.
+          # Only a fixed set of numeric/status scalars is parsed on the runner.
           OUT=$(ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=20 \
-               "$VPS_USER@$VPS_HOST" 'bash -s' 2>/dev/null <<'REMOTE' || echo SSH_FAIL
+               "$VPS_USER@$VPS_HOST" 'bash -s' 2>/dev/null <<'REMOTE' || printf 'SSH_FAIL\n'
           set -u
-          INFO=$(curl -fsS --max-time 5 http://127.0.0.1:8765/info 2>/dev/null || echo NOT_UP)
-          echo "info=$INFO"
-          if [ "$INFO" != "NOT_UP" ]; then
-            # چرخه کامل روی خود VPS: TTS فارسی → STT محلی (شواهد P1/P2)
-            TSB=$(curl -sS --max-time 20 -X POST -H 'Content-Type: application/json' \
-                  -d '{"text":"سلام آرمان"}' -o /tmp/arman-tts.wav -w '%{size_download}' \
-                  http://127.0.0.1:8765/tts 2>/dev/null || echo 0)
-            echo "tts_bytes=$TSB"
-            echo "info2=$(curl -fsS --max-time 5 http://127.0.0.1:8765/info 2>/dev/null || echo NA)"
-            if [ "${TSB:-0}" -gt 1000 ] 2>/dev/null; then
-              STT=$(curl -sS --max-time 60 -X POST --data-binary @/tmp/arman-tts.wav \
-                    -H 'Content-Type: audio/wav' http://127.0.0.1:8765/stt 2>/dev/null || echo '{"error":"stt_failed"}')
-              echo "stt=$STT"
-            else
-              echo "stt=skipped_no_wav"
+          TMPDIR=$(mktemp -d)
+          trap 'rm -rf "$TMPDIR"' EXIT
+          INFO_CODE=$(curl -s -o "$TMPDIR/info.json" -w '%{http_code}' --max-time 5 \
+            http://127.0.0.1:8765/info 2>/dev/null || true)
+          printf 'info_http=%s\n' "${INFO_CODE:-000}"
+          TTS_CODE=000
+          TTS_BYTES=0
+          STT_CODE=skipped
+          STT_BYTES=0
+          if [ "${INFO_CODE:-000}" = "200" ]; then
+            # Full local TTS -> STT cycle, but response bodies remain in TMPDIR.
+            TTS_RESULT=$(curl -s -o "$TMPDIR/tts.wav" -w '%{http_code} %{size_download}' \
+              --max-time 20 -X POST -H 'Content-Type: application/json' \
+              -d '{"text":"سلام آرمان"}' http://127.0.0.1:8765/tts 2>/dev/null || true)
+            TTS_CODE=${TTS_RESULT%% *}
+            TTS_BYTES=${TTS_RESULT##* }
+            if [ "${TTS_CODE:-000}" = "200" ] && [ "${TTS_BYTES:-0}" -gt 1000 ] 2>/dev/null; then
+              STT_RESULT=$(curl -s -o "$TMPDIR/stt.json" -w '%{http_code} %{size_download}' \
+                --max-time 60 -X POST --data-binary @"$TMPDIR/tts.wav" \
+                -H 'Content-Type: audio/wav' http://127.0.0.1:8765/stt 2>/dev/null || true)
+              STT_CODE=${STT_RESULT%% *}
+              STT_BYTES=${STT_RESULT##* }
             fi
-            rm -f /tmp/arman-tts.wav
           fi
+          printf 'tts_http=%s\ntts_bytes=%s\nstt_http=%s\nstt_bytes=%s\n' \
+            "${TTS_CODE:-000}" "${TTS_BYTES:-0}" "${STT_CODE:-skipped}" "${STT_BYTES:-0}"
           MD=/opt/aop/shared/arman-models
-          echo "models_dir=$(ls -la $MD 2>/dev/null | tr '\n' ',' | cut -c1-300)"
-          echo "stt_dir=$(du -sh $MD/faster-whisper-small 2>/dev/null | cut -f1 || echo missing)"
-          GGML="$MD/ggml-base-persian-q8_0.bin"
-          if [ -f "$GGML" ]; then echo "persian_ggml_bytes=$(stat -c%s "$GGML") sha256=$(sha256sum "$GGML" | cut -d' ' -f1)"; else echo "persian_ggml=missing"; fi
-          echo "speech_unit=$(systemctl is-active aop-arman-speech 2>/dev/null || echo absent) free_ram_mb=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)"
-          echo "speech_recent_errors=$(journalctl -u aop-arman-speech --since '-10 min' -p warning --no-pager 2>/dev/null | tail -5 | tr '\n' '~' | cut -c1-400)"
-          echo "fa_voices=$(ls $MD/fa_*.onnx 2>/dev/null | tr '\n' ',' || echo none)"
-          echo "pkgs=$(du -sh /opt/aop/shared/arman-pkgs 2>/dev/null | cut -f1 || echo missing)"
-          echo "py=$(python3 --version 2>&1)"
-          echo "np=$(PYTHONPATH=/opt/aop/shared/arman-pkgs python3 -c 'import numpy;print(numpy.__version__)' 2>/dev/null || echo na)"
-          echo "av=$(PYTHONPATH=/opt/aop/shared/arman-pkgs python3 -c 'import av;print(av.__version__)' 2>/dev/null || echo na)"
-          echo "ws=$(PYTHONPATH=/opt/aop/shared/arman-pkgs python3 -c 'import websockets;print(websockets.__version__)' 2>/dev/null || echo na) ws8767=$(python3 -c 'import socket;s=socket.socket();s.settimeout(1);print("up" if s.connect_ex(("127.0.0.1",8767))==0 else "down")' 2>/dev/null || echo na)"
+          if [ -d "$MD" ]; then echo 'models_dir=present'; else echo 'models_dir=missing'; fi
+          STT_MODEL_BYTES=unknown
+          if [ -e "$MD/faster-whisper-small" ]; then
+            STT_MODEL_BYTES=$(du -sb "$MD/faster-whisper-small" 2>/dev/null | awk '{print $1}')
+          fi
+          printf 'stt_model_bytes=%s\n' "${STT_MODEL_BYTES:-unknown}"
+          if [ -f "$MD/ggml-base-persian-q8_0.bin" ]; then
+            echo 'persian_ggml=present'
+          else
+            echo 'persian_ggml=missing'
+          fi
+          UNIT=$(systemctl is-active aop-arman-speech 2>/dev/null || true)
+          case "$UNIT" in
+            active|inactive|failed) printf 'speech_unit=%s\n' "$UNIT" ;;
+            *) echo 'speech_unit=unknown' ;;
+          esac
+          FREE_RAM=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo 2>/dev/null)
+          printf 'free_ram_mb=%s\n' "${FREE_RAM:-unknown}"
+          ERROR_LINES=$(journalctl -u aop-arman-speech --since '-10 min' -p warning --no-pager 2>/dev/null | wc -l)
+          printf 'speech_recent_error_lines=%s\n' "${ERROR_LINES:-unknown}"
+          VOICES=$(find "$MD" -maxdepth 1 -type f -name 'fa_*.onnx' 2>/dev/null | wc -l)
+          printf 'fa_voices_count=%s\n' "${VOICES:-unknown}"
+          PACKAGES_BYTES=$(du -sb /opt/aop/shared/arman-pkgs 2>/dev/null | awk '{print $1}')
+          printf 'packages_bytes=%s\n' "${PACKAGES_BYTES:-unknown}"
           REMOTE
           )
-          # annotation فقط یک خط می‌پذیرد؛ خطوط را به « | » تبدیل می‌کنیم
-          FLAT=$(printf '%s' "$OUT" | tr '\n' '|' | tr -s '|')
+          # Do not echo OUT: an SSH or remote error must not become a log channel.
+          # The parser accepts only the explicit scalar schema above.
+          FLAT=$(printf '%s\n' "$OUT" | python3 deploy/ci/arman_probe.py 2>/dev/null)
+          [ -n "$FLAT" ] || FLAT='info_http=000 tts_http=000 tts_bytes=0 stt_http=skipped stt_bytes=0 models_dir=missing stt_model_bytes=unknown persian_ggml=missing speech_unit=unknown free_ram_mb=unknown speech_recent_error_lines=unknown fa_voices_count=0 packages_bytes=unknown'
           echo "arman_speech_probe=$FLAT"
-          if printf '%s' "$FLAT" | grep -q 'NOT_UP\|SSH_FAIL'; then
+          if printf '%s' "$FLAT" | grep -q 'info_http=000'; then
             echo "::notice title=ARMAN speech::$FLAT — سایت سالم است؛ گفتار در دسترس نیست (update.log را ببینید)"
           else
             echo "::notice title=ARMAN speech::$FLAT"

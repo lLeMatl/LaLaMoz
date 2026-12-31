@@ -3,6 +3,10 @@
 # هیچ‌گاه دیتابیس پاک نمی‌شود. اجرا با root (توسط GitHub Actions یا دستی):
 #   sudo bash /opt/aop/current/deploy/update.sh /opt/aop/incoming/release.tar.gz
 set -euo pipefail
+# The updater sources shared/.env below.  Never inherit xtrace from a caller;
+# otherwise secret assignments would be copied into the deployment log.
+set +x
+umask 077
 
 # ── نصب ابزار بروزرسانی خودکار (pull-based) ──
 # مکانیزم دیپلوی را با کد هم‌گام می‌کند: اسکریپت‌های pull + گیرندهٔ وب‌هوک + یونیت‌های
@@ -83,21 +87,27 @@ PREV=$(readlink -f "$BASE/current" 2>/dev/null || true)
 LOG=/opt/aop/shared/update.log
 mkdir -p /opt/aop/shared
 : > "$LOG"
+chmod 600 "$LOG"
 exec > >(tee -a "$LOG") 2>&1
 START_TS=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 echo "▶ update.sh از $START_TS برای $TARBALL"
 
 on_exit() {
   local rc=$?
+  set +x
   if [[ $rc -ne 0 ]]; then
     echo "✖ شکست در خط $LINENO (کد $rc) — $LOG"
-    echo "   آخرین ۳۰ خط لاگ:"; tail -30 "$LOG" | sed 's/^/   | /'
+    # Do not dump the log here: it can contain credentials from a failed command.
+    echo "   جزئیات محرمانه در لاگ سرور نگه داشته می‌شود و در خروجی اکشن چاپ نمی‌شود."
   fi
 }
-trap on_exit EXIT
 
-step() { echo; echo "══ $* ══"; set -x; }
-trap 'set +x' EXIT   # ردپای هر فرمان در لاگ سرور می‌ماند (لاگ اکشن‌ها در دسترس نیست)
+# Never enable xtrace in this script.  Several steps source shared/.env; xtrace
+# would copy every AI key, database password, token and session setting into the
+# deploy log (and then into GitHub annotations/artifacts).
+step() { echo; echo "══ $* ══"; }
+# Keep the failure handler installed; replacing it with `set +x` would skip it.
+trap on_exit EXIT
 
 rollback_code() {
   if [[ -n "$PREV" && -d "$PREV" ]]; then
@@ -263,10 +273,23 @@ fi
 # ── اثبات نشست زنده از همین اجرا (root + سرویس تازه) ──
 # قدم «Assert live session lifetime» در workflow همین خطوط را از update.log می‌خوانَد؛
 # curl کاربر دیپلوی (aopdeploy) بهتازگی خالی برمی‌گرداند و نباید دروازهٔ سبز/قرمز شود.
-HEALTH=$(curl -fsS -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ 2>/dev/null || true)
-SD=$(printf '%s' "$HEALTH" | grep -o '"session_days": *[0-9]*' | grep -o '[0-9]*$' | tail -1 || true)
-echo "session_days=${SD:-0}"
-printf 'health_json=%s\n' "$(printf '%s' "$HEALTH" | tr -d '\n')"
+# Keep the raw health document in the pipe only.  The fixed parser emits just
+# allowlisted scalar fields; provider URLs and onboarding identifiers stay out
+# of both the terminal and update.log.
+HEALTH_SCALARS=$(curl -fsS -H 'X-Forwarded-Proto: https' http://127.0.0.1:8001/api/v1/health/ 2>/dev/null \
+  | python3 "$REL/deploy/ci/health_scalars.py" 2>/dev/null || true)
+SD=$(printf '%s\n' "$HEALTH_SCALARS" | sed -n 's/.*health_session_days=\([0-9][0-9]*\).*/\1/p' | tail -1 || true)
+[[ "$SD" =~ ^[0-9]+$ ]] || SD=0
+case "$HEALTH_SCALARS" in
+  *health_status=ok*|*health_status=degraded*)
+    echo "session_days=$SD"
+    echo "health_check=ok"
+    ;;
+  *)
+    echo "session_days=0"
+    echo "health_check=unavailable"
+    ;;
+esac
 
 # ── نشست بی‌پایان: .env + تمدید نشست‌های موجود + ری‌استارت ──
 # سیاست محصول فرم ورود ندارد؛ اگر عمر نشست ۱۴ روز بماند، تنها راه ورود بسته می‌شود.
@@ -387,37 +410,43 @@ set -e
 echo "✅ دیپلوی موفق: $REL  (health ok, current -> $REL)"
 
 # ── تشخیص مسیر آرمان (فقط‌خواندنی؛ برای رفع گزارش کاربر «اتصال به آرمان برقرار نشد») ──
-# خروجی: فایل arman-diag.log + مستقیم به annotation اکشن (stdout همین اجرا).
-# امنیت: set +x قبل از هر چیز تا xtrace هرگز مقدار env را چاپ نکند.
+# خروجی: فایل arman-diag.log + خلاصهٔ scalar به annotation اکشن.
+# Raw nginx/journal lines and exception messages are deliberately excluded.
 set +e
 set +x
-DIAG=$( {
+DIAG=$(
   echo "=== arman_diag $(date -u +%FT%TZ) ==="
-  echo "-- nginx arman requests (tail15) --"
-  grep -a 'arman' /var/log/nginx/aop.access.log 2>/dev/null | tail -15
-  echo "-- journal arman/brain (7d, tail15) --"
-  journalctl -u aop-gunicorn --since '-7 days' --no-pager 2>/dev/null | grep -aiE 'arman|brain' | tail -15
-  echo "-- brain under prod env --"
+  echo "-- raw nginx/journal lines suppressed (request URLs and journals can contain credentials) --"
+  echo "-- brain under prod env (scalar status only) --"
   if [[ -x /opt/aop/venv/bin/python && -r /opt/aop/shared/.env ]]; then
-    (
+    if (
       set -a; . /opt/aop/shared/.env; set +a
-      cd /opt/aop/current/backend 2>/dev/null || cd /opt/aop/current 2>/dev/null
-      /opt/aop/venv/bin/python manage.py shell -c "from apps.arman import brain; print('brain_available=', brain.available(), 'keys=', len(brain._keys()))" 2>&1 | tail -2
-      echo "-- one real brain call --"
+      cd /opt/aop/current/backend 2>/dev/null || cd /opt/aop/current 2>/dev/null || exit 1
+      /opt/aop/venv/bin/python manage.py shell -c "from apps.arman import brain; raise SystemExit(0 if brain.available() else 1)"
+    ) >/dev/null 2>&1; then
+      echo "brain_available=yes"
+    else
+      echo "brain_available=no"
+    fi
+    echo "-- one real brain call --"
+    if (
+      set -a; . /opt/aop/shared/.env; set +a
+      cd /opt/aop/current/backend 2>/dev/null || cd /opt/aop/current 2>/dev/null || exit 1
       /opt/aop/venv/bin/python manage.py shell -c "from apps.arman import brain
-try:
-    out = brain.complete('فقط کلمه سلام را برگردان.', [{'role':'user','content':'سلام'}], temperature=0)
-    print('brain_call OK', len(out))
-except Exception as e:
-    print('brain_call FAIL', type(e).__name__, str(e)[:100])" 2>&1 | tail -2
-    )
+out = brain.complete('فقط کلمه سلام را برگردان.', [{'role':'user','content':'سلام'}], temperature=0)
+raise SystemExit(0 if isinstance(out, str) and out else 1)"
+    ) >/dev/null 2>&1; then
+      echo "brain_call=ok"
+    else
+      echo "brain_call=failed"
+    fi
   else
     echo "env_or_python_unavailable"
   fi
   echo "=== end arman_diag ==="
-} 2>&1 )
+)
+touch /opt/aop/shared/arman-diag.log 2>/dev/null
+chmod 600 /opt/aop/shared/arman-diag.log 2>/dev/null
 printf '%s\n' "$DIAG" >> /opt/aop/shared/arman-diag.log 2>/dev/null
-FLAT=$(printf '%s' "$DIAG" | tr '\n' '|' | tr -s '|' | cut -c1-1500)
-FLAT=${FLAT//%/%25}
-echo "::notice title=arman-diag::$FLAT"
+echo "::notice title=arman-diag::scalar diagnostics written to /opt/aop/shared/arman-diag.log; raw output suppressed"
 set -e
