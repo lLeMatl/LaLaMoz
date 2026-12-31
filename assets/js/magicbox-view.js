@@ -23,6 +23,33 @@ const EMPTY = [];
 const NUM_LABELS = { general: "عمومی", number: "عدد", percent: "درصد", currency: "ارز", date: "تاریخ" };
 const ALIGN_LABELS = { start: "راست", center: "وسط", end: "چپ" };
 const ALIGN_ORDER = ["start", "center", "end"];
+const RIBBON_TABS = [
+  { id: "home", label: "خانه", english: "Home" },
+  { id: "formulas", label: "فرمول‌ها", english: "Formulas" },
+  { id: "data", label: "داده", english: "Data" },
+  { id: "view", label: "نمایش", english: "View" },
+  { id: "about", label: "درباره", english: "About" },
+];
+const FONT_CHOICES = [
+  ["inherit", "پیش‌فرض"], ["Vazirmatn", "وزیرمتن"], ["Vazir", "وزیر"],
+  ["Arial", "Arial"], ["Tahoma", "Tahoma"], ["Lato", "Lato"], ["monospace", "Monospace"],
+];
+const FONT_SIZE_CHOICES = [12, 14, 16, 18, 20, 24, 28, 32];
+const FORMULA_TEMPLATES = [
+  ["SUM", "=SUM(A1:A5)", "جمع بازه"],
+  ["AVERAGE", "=AVERAGE(A1:A5)", "میانگین بازه"],
+  ["MIN", "=MIN(A1:A5)", "کمینه"],
+  ["MAX", "=MAX(A1:A5)", "بیشینه"],
+  ["COUNT", "=COUNT(A1:A5)", "شمارش اعداد"],
+  ["IF", '=IF(A1>0,"بله","خیر")', "شرط"],
+  ["IFERROR", "=IFERROR(A1/B1,0)", "مدیریت خطا"],
+  ["ROUND", "=ROUND(A1,2)", "گرد کردن"],
+];
+const FORMAT_ALIGNS = new Set(["start", "center", "end"]);
+const FORMAT_FONT_SIZES = new Set([12, 14, 16, 18, 20, 24, 28, 32]);
+const FORMAT_FONT_FAMILIES = new Set(["inherit", "Vazirmatn", "Vazir", "Arial", "Tahoma", "Lato", "monospace"]);
+const FORMAT_BORDERS = new Set(["none", "all", "top", "bottom", "left", "right", "horizontal", "vertical"]);
+const SAFE_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 function SafeStore() {
   try { if (typeof localStorage !== "undefined") return localStorage; } catch (e) {}
@@ -67,6 +94,35 @@ const clampSel = (sel, lanes) => {
 };
 const isSameSel = (a, b) => !!a && !!b && a.c1 === b.c1 && a.r1 === b.r1 && a.c2 === b.c2 && a.r2 === b.r2;
 const inSel = (sel, col, row) => !!sel && col >= Math.min(sel.c1, sel.c2) && col <= Math.max(sel.c1, sel.c2) && row + 1 >= Math.min(sel.r1, sel.r2) && row + 1 <= Math.max(sel.r1, sel.r2);
+
+/* Only whitelisted values reach inline styles. This keeps imported JSON and AI
+   output from becoming a CSS/HTML injection channel. */
+function cellStyle(fmt) {
+  const f = fmt && typeof fmt === "object" ? fmt : {};
+  const style = {};
+  if (FORMAT_ALIGNS.has(f.align)) style.textAlign = f.align;
+  if (f.bold === true) style.fontWeight = 700;
+  if (f.italic === true) style.fontStyle = "italic";
+  if (f.underline === true) style.textDecorationLine = "underline";
+  if (FORMAT_FONT_SIZES.has(f.fontSize)) style.fontSize = f.fontSize + "px";
+  if (typeof f.fontName === "string" && FORMAT_FONT_FAMILIES.has(f.fontName) && f.fontName !== "inherit") style.fontFamily = f.fontName;
+  if (typeof f.color === "string" && SAFE_COLOR.test(f.color)) style.color = f.color;
+  if (typeof f.background === "string" && (SAFE_COLOR.test(f.background) || f.background === "transparent")) style.background = f.background;
+  if (typeof f.border === "string" && FORMAT_BORDERS.has(f.border)) {
+    if (f.border === "none") style.borderStyle = "none";
+    else {
+      style.borderStyle = "solid";
+      style.borderWidth = "1px";
+      if (f.border === "top") { style.borderBottom = "0"; style.borderLeft = "0"; style.borderRight = "0"; }
+      if (f.border === "bottom") { style.borderTop = "0"; style.borderLeft = "0"; style.borderRight = "0"; }
+      if (f.border === "left") { style.borderTop = "0"; style.borderBottom = "0"; style.borderRight = "0"; }
+      if (f.border === "right") { style.borderTop = "0"; style.borderBottom = "0"; style.borderLeft = "0"; }
+      if (f.border === "horizontal") { style.borderLeft = "0"; style.borderRight = "0"; }
+      if (f.border === "vertical") { style.borderTop = "0"; style.borderBottom = "0"; }
+    }
+  }
+  return style;
+}
 
 /* ---------- یک خانه (کارت کامل) ---------- */
 function MagicCard({ React, AopH, engine, a, laneId, block, cellRef: ref, label, resultText, resultOk, busy, editing, linking, pickable, canRemove, outKey, depKey, flash, col, row, minHeight, selected, inRange, active, fmt, canTabNext, canTabPrev, onPickCell, onStartFill }) {
@@ -124,6 +180,7 @@ function MagicCard({ React, AopH, engine, a, laneId, block, cellRef: ref, label,
         tabIndex: pickable ? 0 : undefined,
         role: pickable ? "button" : "group",
         "aria-label": pickable ? "وصل کردن به " + ref : "سلول " + ref,
+        style: cellStyle(fmt),
         onClick: (ev) => {
           if (pickable) { ev.stopPropagation(); pick(); return; }
           if (linking) return;
@@ -151,7 +208,7 @@ function MagicCard({ React, AopH, engine, a, laneId, block, cellRef: ref, label,
         rows: 1,
         placeholder: "",
         "aria-label": ref + " — متن سلول",
-        style: { textAlign: align, fontWeight: fmt && fmt.bold ? 700 : undefined },
+        style: { ...cellStyle(fmt), textAlign: align },
         onFocus: () => a.focus(block.id, col, row),
         onBlur: () => a.blur(),
         onChange: (ev) => a.input(block.id, ev.target.value),
@@ -171,6 +228,7 @@ function MagicCard({ React, AopH, engine, a, laneId, block, cellRef: ref, label,
 
       block.type === "formula" && AopH("p", {
         className: "aop-magic-result" + (resultOk ? "" : " is-error"), role: "status", title: block.formula,
+        style: cellStyle(fmt),
       }, resultText),
 
       (command || (out.length > 0 && out.some((x) => !x[2])) || deps.length > 0) && AopH("div", { className: "aop-mb-rel", "aria-hidden": "true" },
@@ -199,7 +257,7 @@ function MagicCard({ React, AopH, engine, a, laneId, block, cellRef: ref, label,
 function revealInGrid(board, target, smooth) {
   if (!board || !target || typeof board.scrollBy !== "function") return;
   const b = board.getBoundingClientRect(), t = target.getBoundingClientRect();
-  const pad = 14, head = board.querySelector(".aop-fs-lane-head");
+  const pad = 14, head = board.querySelector(".aop-fs-lane-head, .aop-ows-colhead");
   const top = b.top + (head ? head.getBoundingClientRect().height : 0) + pad;
   let dx = 0, dy = 0;
   if (t.right > b.right - pad) dx = t.right - (b.right - pad);
@@ -221,7 +279,14 @@ export function AopMagicBoxView({
   });
   const requestRef = React.useRef(0);
   const [region, setRegion] = React.useState(() => engine.loadRegion(SafeStore()));
+  const [gridMode, setGridMode] = React.useState(() => engine.hasMerges(region));
   const [view, setView] = React.useState("board");
+  const [compact, setCompact] = React.useState(() => {
+    if (typeof globalThis.matchMedia !== "function") return false;
+    return globalThis.matchMedia("(max-width: 600px)").matches;
+  });
+  const [advancedOpen, setAdvancedOpen] = React.useState(false);
+  const [ribbonTab, setRibbonTab] = React.useState("home");
   const [busy, setBusy] = React.useState("");
   const [error, setError] = React.useState("");
   const [editing, setEditing] = React.useState("");
@@ -248,7 +313,7 @@ export function AopMagicBoxView({
   const dragRef = React.useRef(null);
 
   React.useLayoutEffect(() => {
-    if (view !== "region" || !boardRef.current) return;
+    if (view !== "region" || !boardRef.current || gridMode) return;
     const board = boardRef.current;
     let frame, alive = true;
     const align = () => {
@@ -283,7 +348,11 @@ export function AopMagicBoxView({
     globalThis.addEventListener?.("resize", schedule);
     globalThis.document?.fonts?.ready?.then?.(schedule);
     return () => { alive = false; caf(frame); observer?.disconnect(); globalThis.removeEventListener?.("resize", schedule); };
-  }, [region, view, layout]);
+  }, [region, view, layout, gridMode]);
+
+  React.useEffect(() => {
+    if (engine.hasMerges(region)) setGridMode(true);
+  }, [region, engine]);
 
   const saved = React.useRef(false);
   const timers = React.useRef({});
@@ -308,12 +377,28 @@ export function AopMagicBoxView({
   }, []);
 
   React.useEffect(() => {
-    const fit = () => { const el = instructionRef.current; if (!el) return; el.style.height = "44px"; el.style.height = (el.value ? Math.min(80, Math.max(44, el.scrollHeight + 2)) : 44) + "px"; };
+    const media = typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(max-width: 600px)") : null;
+    const fit = () => setCompact(!!media?.matches);
+    fit();
+    media?.addEventListener?.("change", fit);
+    if (typeof globalThis.addEventListener !== "function") return () => media?.removeEventListener?.("change", fit);
+    globalThis.addEventListener("resize", fit);
+    return () => { globalThis.removeEventListener("resize", fit); media?.removeEventListener?.("change", fit); };
+  }, []);
+
+  React.useEffect(() => {
+    const fit = () => {
+      const el = instructionRef.current;
+      if (!el) return;
+      const base = compact ? 64 : 44;
+      el.style.height = base + "px";
+      el.style.height = (el.value ? Math.min(80, Math.max(base, el.scrollHeight + 2)) : base) + "px";
+    };
     fit();
     if (typeof globalThis.addEventListener !== "function") return undefined;
     globalThis.addEventListener("resize", fit);
     return () => globalThis.removeEventListener("resize", fit);
-  }, [view]);
+  }, [view, compact]);
 
   const hasLive = React.useMemo(() => region.lanes.some((l) => l.blocks.some((b) => b.type === "live")), [region.lanes]);
   React.useEffect(() => {
@@ -419,9 +504,14 @@ export function AopMagicBoxView({
   const activeBlock = React.useMemo(() => {
     if (!sel) return null;
     const ref = engine.cellRef(Math.min(sel.c1, sel.c2), Math.min(sel.r1, sel.r2) - 1);
-    const id = refIndex.get(ref);
+    const p = engine.parseRef(ref);
+    const merge = p && typeof engine.mergeMap === "function"
+      ? engine.mergeMap(region).find((m) => p.col >= m.c1 && p.col <= m.c2 && p.row >= m.r1 && p.row <= m.r2)
+      : null;
+    const anchor = merge ? engine.cellRef(merge.c1, merge.r1 - 1) : ref;
+    const id = refIndex.get(anchor);
     return id ? engine.findBlock(region, id)?.block : null;
-  }, [sel, refIndex, region]);
+  }, [sel, refIndex, region, engine]);
 
   React.useEffect(() => { setNameDraft(sel ? selectionToText(sel, region.lanes, engine) : ""); }, [sel, region.lanes]);
   React.useEffect(() => { setFormulaDraft(activeBlock ? (activeBlock.raw || "") : ""); }, [activeBlock]);
@@ -480,6 +570,23 @@ export function AopMagicBoxView({
     const currentSel = () => clampSel(selRef.current || { c1: 0, r1: 1, c2: 0, r2: 1 }, regionRef.current.lanes);
     return {
       patch: (id, patch) => mutate((prev) => host.current.engine.patchBlock(prev, id, patch)),
+      merge: () => {
+        const s = currentSel();
+        try {
+          const next = host.current.engine.mergeRegion(regionRef.current, s);
+          commit(() => next);
+          setSel(s);
+          setGridMode(true);
+          setError("");
+        } catch (ex) { setError(ex.message || "ادغام ممکن نشد."); }
+      },
+      unmerge: () => {
+        const s = currentSel();
+        const next = host.current.engine.unmergeRegion(regionRef.current, s);
+        if (next === regionRef.current) { setError("سلول انتخاب‌شده ادغام نیست."); return; }
+        commit(() => next);
+        setError("");
+      },
       input: (id, raw) => {
         const hit = host.current.engine.findBlock(regionRef.current, id);
         if (!hit) return;
@@ -513,7 +620,7 @@ export function AopMagicBoxView({
       moveSelection,
       undo: () => { const p = historyRef.current.undo(); if (p !== regionRef.current) { setRegion(p); setError(""); } },
       redo: () => { const p = historyRef.current.redo(); if (p !== regionRef.current) { setRegion(p); setError(""); } },
-      format: (patch) => {
+      format: (patch, clear = false) => {
         const s = currentSel();
         const e = host.current.engine;
         const refs = e.selectionCells(regionRef.current, s);
@@ -524,12 +631,12 @@ export function AopMagicBoxView({
           for (const id of ids) {
             const hit = e.findBlock(next, id);
             if (!hit) continue;
-            next = e.patchBlock(next, id, { fmt: { ...(hit.block.fmt || {}), ...patch } });
+            next = e.patchBlock(next, id, { fmt: clear ? undefined : { ...(hit.block.fmt || {}), ...patch } });
           }
           return next;
         });
       },
-      clearFormat: () => actions.format({ fmt: undefined }),
+      clearFormat: () => actions.format({}, true),
       rowOp: (kind) => {
         const s = currentSel(), e = host.current.engine;
         const row = Math.min(s.r1, s.r2);
@@ -612,8 +719,11 @@ export function AopMagicBoxView({
         try {
           const text = await file.text();
           let next;
-          if (/\.json$/i.test(file.name) || text.trim().startsWith("{")) next = e.normalizeRegion(JSON.parse(text));
-          else next = e.matrixToRegion(e.parseDelimited(text));
+          if (/\.ows$/i.test(file.name)) next = e.regionFromOws(text);
+          else if (/\.json$/i.test(file.name) || text.trim().startsWith("{")) {
+            const data = JSON.parse(text);
+            next = data && Array.isArray(data.sheets) ? e.regionFromOws(data) : e.normalizeRegion(data);
+          } else next = e.matrixToRegion(e.parseDelimited(text));
           if (!globalThis.confirm("واردات، شبکهٔ فعلی را جایگزین می‌کند. ادامه می‌دهید؟")) return;
           historyRef.current.reset(next);
           setRegion(next);
@@ -630,6 +740,16 @@ export function AopMagicBoxView({
         const link = document.createElement("a");
         link.href = url;
         link.download = "lalamoz-mini-excel." + ext;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      downloadOws: () => {
+        const e = host.current.engine;
+        const blob = new Blob([JSON.stringify(e.regionToOws(regionRef.current))], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "lalamoz-mini-excel.ows";
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
@@ -759,7 +879,9 @@ export function AopMagicBoxView({
     };
     const rootEl = typeof document !== "undefined" ? document.documentElement : null;
     const mainEl = pageRef.current && pageRef.current.closest("main#aop-main-content");
+    const shellEl = mainEl && mainEl.closest("#aop-main");
     if (mainEl) mainEl.classList.add("aop-main-fs-active");
+    if (shellEl) shellEl.classList.add("aop-main-fs-active");
     const clearVars = () => {
       if (rootEl && rootEl.style && rootEl.style.removeProperty) {
         rootEl.style.removeProperty("--aop-fs-top");
@@ -767,6 +889,7 @@ export function AopMagicBoxView({
         rootEl.style.removeProperty("--aop-fs-bottom");
       }
       if (mainEl) mainEl.classList.remove("aop-main-fs-active");
+      if (shellEl) shellEl.classList.remove("aop-main-fs-active");
     };
     if ((g.scrollY || 0) > 0 && typeof g.scrollTo === "function") { try { g.scrollTo(0, 0); } catch (e) {} }
     measure();
@@ -888,6 +1011,115 @@ export function AopMagicBoxView({
     );
   }
 
+  /* ---------- OpenWebSheet-style ribbon, backed by the safe LaLaMoz engine ---------- */
+  function ribbon() {
+    const activeFmt = activeBlock?.fmt || {};
+    const button = (key, label, title, fn, disabled = false, active = false) => AopH("button", {
+      key, type: "button", className: "aop-mb-btn aop-ows-button" + (active ? " is-active" : ""),
+      "data-aop-action": key, title, "aria-label": title, "aria-pressed": active || undefined,
+      disabled: !!disabled, onClick: fn,
+    }, label);
+    const select = (key, label, value, onChange, options) => AopH("select", {
+      key, className: "aop-mb-select aop-ows-select", "aria-label": label, value,
+      onChange: (ev) => onChange(ev.target.value),
+    }, options.map(([v, text]) => AopH("option", { key: String(v), value: String(v) }, text)));
+    const insertFormula = (formula) => {
+      const s = clampedSel;
+      if (!s) { setError("ابتدا یک سلول انتخاب کنید."); return; }
+      const id = activeBlock?.id || refIndex.get(engine.cellRef(Math.min(s.c1, s.c2), Math.min(s.r1, s.r2) - 1));
+      if (!id) { setError("سلول مقصد در شبکه وجود ندارد."); return; }
+      actions.input(id, formula);
+    };
+    const colorValue = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || "") ? value : fallback;
+    const home = AopH("div", { className: "aop-ows-panel-row" },
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "قلم"),
+        AopH("div", { className: "aop-ows-controls" },
+          select("font", "خانواده قلم", activeFmt.fontName || "inherit", (v) => actions.format({ fontName: v }), FONT_CHOICES),
+          select("font-size", "اندازه قلم", String(activeFmt.fontSize || 16), (v) => actions.format({ fontSize: Number(v) }), FONT_SIZE_CHOICES.map((n) => [n, engine.faDigits(n)])))),
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "سبک متن"),
+        AopH("div", { className: "aop-ows-controls" },
+          button("bold-ribbon", "B", "پررنگ", () => actions.format({ bold: !activeFmt.bold }), false, !!activeFmt.bold),
+          button("italic", "I", "ایتالیک", () => actions.format({ italic: !activeFmt.italic }), false, !!activeFmt.italic),
+          button("underline", "U", "زیرخط", () => actions.format({ underline: !activeFmt.underline }), false, !!activeFmt.underline),
+          select("align-ribbon", "تراز متن", activeFmt.align || "start", (v) => actions.format({ align: v }), ALIGN_ORDER.map((k) => [k, ALIGN_LABELS[k]])))),
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "رنگ و حاشیه"),
+        AopH("div", { className: "aop-ows-controls" },
+          AopH("label", { className: "aop-ows-color", title: "رنگ متن" }, "رنگ متن",
+            AopH("input", { type: "color", "aria-label": "رنگ متن سلول", value: colorValue(activeFmt.color, "#000000"), onChange: (ev) => actions.format({ color: ev.target.value }) })),
+          AopH("label", { className: "aop-ows-color", title: "رنگ پس‌زمینه" }, "پس‌زمینه",
+            AopH("input", { type: "color", "aria-label": "رنگ پس‌زمینه سلول", value: colorValue(activeFmt.background, "#ffffff"), onChange: (ev) => actions.format({ background: ev.target.value }) })),
+          select("border", "حاشیه سلول", activeFmt.border || "all", (v) => actions.format({ border: v }), [
+            ["all", "همه"], ["top", "بالا"], ["bottom", "پایین"], ["left", "چپ"], ["right", "راست"],
+            ["horizontal", "افقی"], ["vertical", "عمودی"], ["none", "بدون"],
+          ]))),
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "ساختار"),
+        AopH("div", { className: "aop-ows-controls" },
+          button("merge", activeBlock?.merge ? "تفکیک سلول" : "ادغام سلول", activeBlock?.merge ? "تفکیک ادغام انتخاب‌شده" : "ادغام بازهٔ انتخاب‌شده", activeBlock?.merge ? actions.unmerge : actions.merge),
+          button("clear-format", "پاک کردن قالب", "حذف قالب‌بندی سلول‌های انتخاب‌شده", actions.clearFormat)))
+    );
+    const formulas = AopH("div", { className: "aop-ows-panel-row" },
+      AopH("div", { className: "aop-ows-group aop-ows-group-wide" },
+        AopH("span", { className: "aop-ows-group-label" }, "الگوهای فرمول — فقط توابع امن موتور"),
+        AopH("div", { className: "aop-ows-controls aop-ows-formula-grid" }, FORMULA_TEMPLATES.map(([name, formula, label]) => AopH("button", {
+          key: name, type: "button", className: "aop-mb-btn aop-ows-button", "data-ows-formula": name,
+          title: label + " — " + formula, "aria-label": label + " — " + formula,
+          onClick: () => insertFormula(formula),
+        }, name)))),
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "دستیار هوشمند"),
+        AopH("div", { className: "aop-ows-controls" },
+          button("ai-fill", "پر کردن با AI", "انتقال فوکوس به درخواست هوشمند", () => document.getElementById("aop-fs-instruction")?.focus()),
+          button("formula-guide", "راهنمای فرمول", "آموزش فرمول‌های پشتیبانی‌شده", () => setView("guide")))));
+    const data = AopH("div", { className: "aop-ows-panel-row" },
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "سطر و ستون"),
+        AopH("div", { className: "aop-ows-controls" },
+          button("row-insert-ribbon", "+ سطر", "درج سطر", () => actions.rowOp("insert")),
+          button("row-delete-ribbon", "− سطر", "حذف سطر", () => actions.rowOp("delete")),
+          button("col-insert-ribbon", "+ ستون", "درج ستون", () => actions.colOp("insert")),
+          button("col-delete-ribbon", "− ستون", "حذف ستون", () => actions.colOp("delete")))),
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "مرتب‌سازی و جستجو"),
+        AopH("div", { className: "aop-ows-controls" },
+          button("sort-asc-ribbon", "↑ صعودی", "مرتب‌سازی صعودی", () => actions.sort(false)),
+          button("sort-desc-ribbon", "↓ نزولی", "مرتب‌سازی نزولی", () => actions.sort(true)),
+          button("find-ribbon", "⌕ جستجو", "جستجو و جایگزینی", () => setFindOpen((v) => !v)))),
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "پرونده"),
+        AopH("div", { className: "aop-ows-controls" },
+          button("import-ribbon", "واردات", "واردات CSV/TSV/JSON", () => fileRef.current?.click()),
+          button("export-csv-ribbon", "CSV", "صادرات CSV", () => actions.download(",", "csv")),
+          button("export-tsv-ribbon", "TSV", "صادرات TSV", () => actions.download("\t", "tsv")),
+          button("export-ows-ribbon", "OWS", "صادرات سند OpenWebSheet", actions.downloadOws))));
+    const viewPanel = AopH("div", { className: "aop-ows-panel-row" },
+      AopH("div", { className: "aop-ows-group" },
+        AopH("span", { className: "aop-ows-group-label" }, "چیدمان"),
+        AopH("div", { className: "aop-ows-controls" },
+          button("grid-view", gridMode ? "نمای کارت‌ها" : "نمای شبکه", "تغییر بین شبکهٔ حرفه‌ای و کارت‌های مینی اکسل", () => setGridMode((v) => !v), false, gridMode),
+          button("find-view", "جستجو", "باز کردن جستجو", () => setFindOpen(true)))));
+    const about = AopH("div", { className: "aop-ows-about" },
+      AopH("strong", null, "OpenWebSheet · الگوی رابط حرفه‌ای"),
+      AopH("span", null, "این نمای RTL توسط LaLaMoz و با موتور فرمول امن موجود ساخته شده است؛ کد eval بالادست استفاده نمی‌شود."),
+      AopH("a", { href: "./docs/openwebsheet-integration.md" }, "OpenWebSheet · MIT"));
+    return AopH("div", { className: "aop-ows-ribbon" },
+      AopH("div", { className: "aop-ows-tabs", role: "tablist", "aria-label": "تب‌های نوار مینی اکسل" },
+        RIBBON_TABS.map((tab) => AopH("button", {
+          key: tab.id, type: "button", role: "tab", className: "aop-ows-tab" + (ribbonTab === tab.id ? " is-active" : ""),
+          "data-ows-tab": tab.id, "aria-selected": ribbonTab === tab.id, "aria-label": tab.label + " — " + tab.english,
+          onClick: () => setRibbonTab(tab.id),
+        }, tab.label))),
+      AopH("div", { className: "aop-ows-panel", role: "tabpanel", "aria-label": "ابزارهای " + RIBBON_TABS.find((t) => t.id === ribbonTab)?.label },
+        ribbonTab === "home" && home,
+        ribbonTab === "formulas" && formulas,
+        ribbonTab === "data" && data,
+        ribbonTab === "view" && viewPanel,
+        ribbonTab === "about" && about));
+  }
+
   /* ---------- نوارابزار حرفه‌ای ---------- */
   function toolbar() {
     const btn = (key, label, title, fn, disabled) => AopH("button", {
@@ -895,7 +1127,9 @@ export function AopMagicBoxView({
       title, "aria-label": title, disabled: !!disabled, onClick: fn,
     }, label);
     const activeFmt = activeBlock?.fmt || {};
-    return AopH("div", { className: "aop-mb-toolbar", role: "toolbar", "aria-label": "ابزارهای مینی اکسل" },
+    return AopH("div", { className: "aop-mb-desktop" },
+      ribbon(),
+      AopH("div", { className: "aop-mb-toolbar", role: "toolbar", "aria-label": "ابزارهای سریع مینی اکسل" },
       btn("undo", "↶ واگرد", "واگرد (Ctrl+Z)", actions.undo, !historyRef.current.canUndo),
       btn("redo", "↷ بازگرد", "بازگرد (Ctrl+Y)", actions.redo, !historyRef.current.canRedo),
       AopH("span", { className: "aop-mb-sep", key: "s1", "aria-hidden": "true" }),
@@ -923,7 +1157,54 @@ export function AopMagicBoxView({
       btn("import", "واردات", "واردات فایل CSV/TSV/JSON", () => fileRef.current?.click()),
       btn("export-csv", "CSV", "صادرات به CSV (مقادیر محاسبه‌شده)", () => actions.download(",", "csv")),
       btn("export-tsv", "TSV", "صادرات به TSV برای اکسل", () => actions.download("\t", "tsv")),
+      btn("export-ows", "OWS", "صادرات سند OpenWebSheet", actions.downloadOws),
       btn("guide", "؟ راهنما", "آموزش و میان‌برها", () => setView("guide"))
+      ));
+  }
+
+  function toolGroup(title, controls) {
+    return AopH("fieldset", { className: "aop-mb-toolgroup" },
+      AopH("legend", { className: "aop-mb-toolgroup-label" }, title), controls);
+  }
+
+  function mobileToolbar() {
+    if (!compact) return toolbar();
+    const tool = (key, label, title, disabled, fn) => AopH("button", {
+      key, type: "button", className: "aop-mb-btn", "data-aop-action": key,
+      title, "aria-label": title, disabled: !!disabled, onClick: fn,
+    }, label);
+    const activeFmt = activeBlock?.fmt || {};
+    return AopH("div", { className: "aop-mb-mobile" },
+      AopH("div", { className: "aop-mb-mobile-primary", role: "toolbar", "aria-label": "ابزارهای اصلی مینی اکسل" },
+        tool("undo", "↶ واگرد", "واگرد (Ctrl+Z)", !historyRef.current.canUndo, actions.undo),
+        tool("redo", "↷ بازگرد", "بازگرد (Ctrl+Y)", !historyRef.current.canRedo, actions.redo),
+        tool("find", "⌕ جستجو", "جستجو و جایگزینی", false, () => setFindOpen((v) => !v)),
+        tool("advanced", compact && !advancedOpen ? "⚙ ابزارها" : "× بستن",
+          compact && !advancedOpen ? "نمایش همهٔ ابزارهای مینی اکسل" : "بستن ابزارهای پیشرفته",
+          false, () => setAdvancedOpen((value) => !value))),
+      advancedOpen && AopH("div", { className: "aop-mb-mobile-advanced" },
+        ribbon(),
+        toolGroup("سطر و ستون", AopH("div", { className: "aop-mb-toolrow" },
+          tool("row-insert", "+ سطر", "درج سطر بالا", false, () => actions.rowOp("insert")),
+          tool("row-delete", "− سطر", "حذف سطر", false, () => actions.rowOp("delete")),
+          tool("col-insert", "+ ستون", "درج ستون چپ", false, () => actions.colOp("insert")),
+          tool("col-delete", "− ستون", "حذف ستون", false, () => actions.colOp("delete")))),
+        toolGroup("فرمت و مرتب‌سازی", AopH("div", { className: "aop-mb-toolrow" },
+          tool("bold", "B", "پررنگ کردن سلول‌های انتخاب‌شده", false, () => actions.format({ bold: !activeFmt.bold })),
+          AopH("select", { key: "align", className: "aop-mb-select", "aria-label": "تراز متن",
+            value: activeFmt.align || "start", onChange: (ev) => actions.format({ align: ev.target.value }) },
+            ALIGN_ORDER.map((k) => AopH("option", { key: k, value: k }, ALIGN_LABELS[k]))),
+          AopH("select", { key: "numfmt", className: "aop-mb-select", "aria-label": "قالب عددی",
+            value: activeFmt.num || "general", onChange: (ev) => actions.format({ num: ev.target.value }) },
+            Object.entries(NUM_LABELS).map(([k, v]) => AopH("option", { key: k, value: k }, v))),
+          tool("sort-asc", "↑ مرتب", "مرتب‌سازی صعودی ستون انتخاب‌شده", false, () => actions.sort(false)),
+          tool("sort-desc", "↓ مرتب", "مرتب‌سازی نزولی ستون انتخاب‌شده", false, () => actions.sort(true)))),
+        toolGroup("پرونده و راهنما", AopH("div", { className: "aop-mb-toolrow" },
+          tool("import", "واردات", "واردات فایل CSV/TSV/JSON", false, () => fileRef.current?.click()),
+          tool("export-csv", "CSV", "صادرات به CSV (مقادیر محاسبه‌شده)", false, () => actions.download(",", "csv")),
+          tool("export-tsv", "TSV", "صادرات به TSV برای اکسل", false, () => actions.download("\t", "tsv")),
+          tool("export-ows", "OWS", "صادرات سند OpenWebSheet", false, actions.downloadOws),
+          tool("guide", "؟ راهنما", "آموزش و میان‌برها", false, () => setView("guide")))))
     );
   }
 
@@ -952,7 +1233,7 @@ export function AopMagicBoxView({
       AopH("input", {
         className: "aop-fs-formulainput", value: formulaDraft,
         "aria-label": "محتوا یا فرمول سلول (با = شروع شود)",
-        placeholder: "محتوا بنویسید یا فرمولی مثل =SUM(A1:A5)",
+        placeholder: "محتوا یا فرمول…",
         onChange: (ev) => {
           const v = ev.target.value;
           setFormulaDraft(v);
@@ -971,7 +1252,7 @@ export function AopMagicBoxView({
       }),
       AopH("input", {
         ref: fileRef, type: "file", className: "aop-mb-file",
-        accept: ".csv,.tsv,.txt,.json,text/csv,text/plain,application/json",
+        accept: ".csv,.tsv,.txt,.json,.ows,text/csv,text/plain,application/json",
         "aria-label": "انتخاب فایل برای واردات",
         onChange: (ev) => { const f = ev.target.files?.[0]; if (f) actions.importFile(f); ev.target.value = ""; },
       })
@@ -1049,10 +1330,10 @@ export function AopMagicBoxView({
     const linkFrom = linking ? idIndex.get(linking) : "";
     const maxRows = Math.max(0, ...lanes.map((l) => l.blocks.length));
     return AopH("div", {
-      className: "aop-fs-page", ref: pageRef, "aria-label": "مینی اکسل",
+      className: "aop-fs-page" + (gridMode ? " aop-fs-grid-mode" : ""), ref: pageRef, "aria-label": "مینی اکسل", dir: "rtl", lang: "fa",
       style: { "--aop-lane-w": layout.width + "px", "--aop-cell-min-h": layout.height + "px" },
     },
-    toolbar(),
+    mobileToolbar(),
     formulaBar(),
     composer(),
     findBar(),
@@ -1072,7 +1353,7 @@ export function AopMagicBoxView({
       },
     },
     AopH("div", { className: "aop-fs-canvas" },
-      AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ مینی اکسل" },
+      gridMode ? spreadsheetGrid() : AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ مینی اکسل" },
         AopH("div", { className: "aop-mb-rowrail", role: "group", "aria-label": "شمارهٔ ردیف‌ها" },
           AopH("div", { className: "aop-mb-railhead", "aria-hidden": "true" }, "#"),
           Array.from({ length: maxRows }, (_, i) => AopH("button", {
@@ -1178,12 +1459,85 @@ export function AopMagicBoxView({
         AopH("label", { htmlFor: "aop-fs-instruction" }, "چه چیزی می‌خواهید بسازید؟"),
         AopH("textarea", {
           id: "aop-fs-instruction", ref: instructionRef, rows: 1, maxLength: 6000, value: instruction,
-          onChange: (ev) => { setInstruction(ev.target.value); const el = ev.target; el.style.height = "44px"; el.style.height = (el.value ? Math.min(80, Math.max(44, el.scrollHeight + 2)) : 44) + "px"; },
-          placeholder: "آنچه می‌خواهید در سلول‌ها بنویسیم، شرح دهید…",
+          onChange: (ev) => {
+            setInstruction(ev.target.value);
+            const el = ev.target;
+            const base = compact ? 64 : 44;
+            el.style.height = base + "px";
+            el.style.height = (el.value ? Math.min(80, Math.max(base, el.scrollHeight + 2)) : base) + "px";
+          },
+          placeholder: "درخواست خود را بنویسید…",
         }),
         AopH("div", { className: "aop-fs-request-actions" },
           AopH("button", { type: "submit", className: "aop-fs-submit", disabled: !!busy || !instruction.trim(), title: "شرح و محتوای شبکه برای AI ارسال می‌شود" }, busy === "grid" ? "در حال انجام…" : "پر کردن با AI"),
           busy === "grid" && AopH("button", { type: "button", className: "aop-fs-tool", onClick: () => { requestRef.current++; setBusy(""); setNotice("درخواست لغو شد؛ پاسخ احتمالی اعمال نمی‌شود."); } }, "لغو درخواست"))));
+  }
+
+  /* A rectangular CSS-grid surface is used when the OpenWebSheet-style view
+     is selected. It shares the exact same Card/actions as the legacy lane view,
+     so formulas, AI, clipboard, persistence and keyboard behavior do not fork. */
+  function spreadsheetGrid() {
+    const lanes = region.lanes;
+    const maxRows = Math.max(1, ...lanes.map((l) => l.blocks.length));
+    const merges = engine.mergeMap(region);
+    const mergeById = new Map(merges.map((m) => [m.id, m]));
+    const covered = engine.mergeCoveredIds(region);
+    const cells = [];
+    cells.push(AopH("div", { key: "ows-corner", className: "aop-ows-corner", style: { gridColumn: 1, gridRow: 1 }, "aria-hidden": "true" }, "#"));
+    lanes.forEach((lane, li) => {
+      const key = engine.laneKey(li);
+      cells.push(AopH("div", { key: "ows-head-" + lane.id, className: "aop-ows-colhead", style: { gridColumn: li + 2, gridRow: 1 } },
+        AopH("button", {
+          type: "button", className: "aop-fs-colhead", title: "انتخاب ستون " + key,
+          "aria-label": "انتخاب ستون " + key,
+          onClick: () => setSel({ c1: li, r1: 1, c2: li, r2: maxRows }),
+        }, key),
+        AopH("input", {
+          className: "aop-fs-lane-name", value: lane.name, maxLength: 60,
+          placeholder: "ستون " + key, "aria-label": "نام ستون " + key, title: "نام ستون " + key,
+          onChange: (ev) => actions.rename(lane.id, ev.target.value),
+        })));
+    });
+    for (let ri = 0; ri < maxRows; ri++) {
+      cells.push(AopH("button", {
+        key: "ows-row-" + ri, type: "button", className: "aop-fs-rowhead aop-ows-rowhead",
+        style: { gridColumn: 1, gridRow: ri + 2 }, "aria-label": "انتخاب سطر " + (ri + 1),
+        onClick: () => setSel({ c1: 0, r1: ri + 1, c2: Math.max(0, lanes.length - 1), r2: ri + 1 }),
+      }, engine.faDigits(ri + 1)));
+      lanes.forEach((lane, li) => {
+        const block = lane.blocks[ri];
+        if (!block || covered.has(block.id)) return;
+        const key = engine.laneKey(li), ref = key + (ri + 1);
+        const res = resultOf(block, ref);
+        const m = mergeById.get(block.id);
+        const active = !!clampedSel && clampedSel.c1 === li && clampedSel.r1 === ri + 1 && clampedSel.c2 === li && clampedSel.r2 === ri + 1;
+        const card = AopH(Card, {
+          key: "card-" + block.id, React, AopH, engine, a: actions, laneId: lane.id, minHeight: layout.height,
+          block, cellRef: ref, col: li, row: ri,
+          label: block.label && !/^زمینهٔ /.test(block.label) ? block.label : "",
+          resultText: res.text, resultOk: res.ok, busy: busy === block.id, editing: editing === block.id,
+          linking: linking === block.id, pickable: !!linking && linking !== block.id,
+          canRemove: lane.blocks.length > 1, outKey: outKeyOf(block.id), depKey: depKeyOf(block.id), flash: flash === block.id,
+          selected: active, inRange: inSel(clampedSel, li, ri), active, fmt: block.fmt,
+          canTabNext: !(li === lanes.length - 1 && ri === maxRows - 1), canTabPrev: !(li === 0 && ri === 0),
+          onPickCell, onStartFill,
+        });
+        cells.push(AopH("div", {
+          key: "wrap-" + block.id, className: "aop-ows-cell-wrap" + (m ? " is-merged" : ""),
+          style: {
+            gridColumn: (li + 2) + " / span " + (m ? m.c2 - m.c1 + 1 : 1),
+            gridRow: (ri + 2) + " / span " + (m ? m.r2 - m.r1 + 1 : 1),
+          },
+        }, card));
+      });
+    }
+    return AopH("div", {
+      className: "aop-ows-grid", role: "grid", "aria-label": "شبکهٔ حرفه‌ای مینی اکسل",
+      style: {
+        gridTemplateColumns: "44px repeat(" + Math.max(1, lanes.length) + ", minmax(120px, var(--aop-lane-w, 240px)))",
+        gridTemplateRows: "44px repeat(" + maxRows + ", minmax(var(--aop-cell-min-h, 44px), auto))",
+      },
+    }, cells);
   }
 
   function laneView(lane, li) {
@@ -1258,6 +1612,7 @@ export function AopMagicBoxView({
         AopH("p", null, "جعبهٔ جادویی از «انبار» باز می‌شود. بیست خانه دارد در دو ستون و ده سطر. خانه‌های قفل‌شده فعلاً بسته‌اند. تنها خانهٔ باز، «مینی اکسل» است که برای برنامه‌ریزی کلی است."),
         AopH("h2", null, "۲) مینی اکسل: ستون و سطر"),
         AopH("p", null, "مینی اکسل یک صفحهٔ کامل است، نه یک پنجرهٔ کوچک. صفحه یک شبکه است: هر ستون یک نام دارد و سطرهای خودش را دارد که با ستون‌های دیگر هم‌ردیف می‌مانند. شمارهٔ سطرها در سمت راست و حرف ستون‌ها بالای هر ستون دیده می‌شود. تعداد ستون و سطر محدودیتی ندارد."),
+        AopH("p", null, "نوار حرفه‌ای با تب‌های خانه، فرمول‌ها، داده، نمایش و درباره در دسترس است. در تب نمایش می‌توانید شبکهٔ مستطیلی OpenWebSheet-style را انتخاب کنید؛ ادغام سلول‌ها فقط نمای شبکه را تغییر می‌دهد و محتوای خانه‌های پوشیده برای فرمول‌ها و ذخیره‌سازی حفظ می‌شود."),
         AopH("ul", { className: "aop-magic-cases" },
           AopH("li", null, AopH("b", null, "ستون تازه: "), "دکمهٔ «+ ستون تازه» در انتهای ستون‌ها."),
           AopH("li", null, AopH("b", null, "خانهٔ تازه: "), "از دکمهٔ «+ خانه» یا ابزار درج سطر."),
@@ -1282,7 +1637,7 @@ export function AopMagicBoxView({
         AopH("h2", null, "۹) میان‌برهای صفحه‌کلید"),
         AopH("ul", { className: "aop-magic-cases" }, shortcuts.map(([k, v], i) => AopH("li", { key: "k" + i }, AopH("code", null, k), " — ", v))),
         AopH("h2", null, "۱۰) هوش مصنوعی و واردات/صادرات"),
-        AopH("p", null, "هوش مصنوعی فقط دستور تو را به ساختار تبدیل می‌کند و پیش از اعمال اعتبارسنجی می‌شود. می‌توانی فایل CSV/TSV/JSON وارد کنی یا شبکه را به CSV/TSV صادر کنی؛ هنگام صدورت سلول‌هایی که با =، +، - یا @ شروع می‌شوند در برابر تزریق فرمول محافظت می‌شوند."),
+        AopH("p", null, "هوش مصنوعی فقط دستور تو را به ساختار تبدیل می‌کند و پیش از اعمال اعتبارسنجی می‌شود. می‌توانی فایل CSV/TSV/JSON/OWS وارد کنی یا شبکه را به CSV/TSV/OWS صادر کنی؛ هنگام صدور سلول‌هایی که با =، +، - یا @ شروع می‌شوند در برابر تزریق فرمول محافظت می‌شوند."),
         AopH("h2", null, "۱۱) محدودهٔ امنیت"),
         AopH("p", null, "فرمول فقط می‌تواند عدد، متن، ارجاع و توابع مجاز را ارزیابی کند. هیچ متن، اسکریپت یا تابع دلخواهی اجرا نمی‌شود.")
       ));

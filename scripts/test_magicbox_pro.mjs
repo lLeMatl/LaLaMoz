@@ -189,6 +189,58 @@ test("cell formatting and undo/redo history", () => {
   assert.equal(loaded.lanes[0].blocks[0].fmt.num, "percent");
 });
 
+test("OpenWebSheet-style formatting and non-destructive cell merges", () => {
+  let r = E.resizeGrid(E.newRegion(), 3, 4);
+  for (const [ref, value] of Object.entries({ A1: "10", B1: "20", A2: "5", B2: "7", C1: "=A1+B1" })) r = E.setCellInput(r, ref, value);
+  const a1 = r.lanes[0].blocks[0].id;
+  r = E.patchBlock(r, a1, { fmt: {
+    bold: true, italic: true, underline: true, fontName: "Vazirmatn", fontSize: 18,
+    color: "#112233", background: "#fafafa", border: "all", align: "center",
+  } });
+  assert.equal(r.lanes[0].blocks[0].fmt.italic, true);
+  assert.equal(r.lanes[0].blocks[0].fmt.fontSize, 18);
+  r = E.patchBlock(r, a1, { fmt: { ...r.lanes[0].blocks[0].fmt, color: "url(javascript:alert(1)", fontSize: 9999 } });
+  assert.equal(r.lanes[0].blocks[0].fmt.color, undefined);
+  assert.equal(r.lanes[0].blocks[0].fmt.fontSize, undefined);
+
+  r = E.mergeRegion(r, { c1: 0, r1: 1, c2: 1, r2: 2 });
+  assert.equal(E.mergeMap(r).length, 1);
+  assert.equal(E.mergeCoveredIds(r).size, 3);
+  assert.equal(r.lanes[1].blocks[0].raw, "20", "covered data must remain available to formulas");
+  assert.equal(r.lanes[1].blocks[1].raw, "7");
+  assert.equal(E.evaluateGrid(r.lanes).values.C1, 30);
+  const store = mem();
+  assert.equal(E.saveRegion(store, r), true);
+  assert.equal(E.hasMerges(E.loadRegion(store)), true, "merge survives persistence");
+  assert.throws(() => E.mergeRegion(r, { c1: 1, r1: 2, c2: 2, r2: 3 }), /همپوشانی/);
+  r = E.unmergeRegion(r, { c1: 1, r1: 2, c2: 1, r2: 2 });
+  assert.equal(E.hasMerges(r), false, "a covered cell can unmerge its anchor");
+  assert.equal(r.lanes[1].blocks[0].raw, "20");
+});
+
+test("OWS JSON round-trip is safe and preserves formulas, styles and merges", () => {
+  let r = E.resizeGrid(E.newRegion(), 2, 3);
+  r = E.setCellInput(r, "A1", "8");
+  r = E.setCellInput(r, "B1", "=A1*2");
+  r = E.setCellInput(r, "A2", "5");
+  r = E.setCellInput(r, "B2", "7");
+  r = E.patchBlock(r, r.lanes[0].blocks[0].id, { fmt: { bold: true, fontName: "Vazirmatn", color: "#112233" } });
+  r = E.mergeRegion(r, { c1: 0, r1: 1, c2: 1, r2: 2 });
+  const text = JSON.stringify(E.regionToOws(r));
+  const loaded = E.regionFromOws(text);
+  assert.equal(E.regionFromOws("\uFEFF" + text).lanes.length, 2, "UTF-8 BOM is accepted");
+  assert.equal(E.evaluateGrid(loaded.lanes).values.B1, 16);
+  assert.equal(E.hasMerges(loaded), true);
+  assert.deepEqual(E.mergeMap(loaded).map(({ c1, r1, c2, r2 }) => ({ c1, r1, c2, r2 })), [{ c1: 0, r1: 1, c2: 1, r2: 2 }], "OWS rowSpan must retain the last row");
+  assert.equal(loaded.lanes[0].blocks[1].raw, "5", "covered A2 data survives OWS import");
+  assert.equal(loaded.lanes[1].blocks[1].raw, "7", "covered B2 data survives OWS import");
+  assert.equal(loaded.lanes[0].blocks[0].fmt.bold, true);
+  assert.equal(loaded.lanes[0].blocks[0].fmt.fontName, "Vazirmatn");
+  const hostile = E.normalizeRegion({ lanes: [{ blocks: [{ type: "text", raw: "=eval(1)", value: "=eval(1)" }] }] });
+  assert.equal(E.regionToOws(hostile).sheets[0].data[0][0]._value.startsWith("'"), true);
+  assert.throws(() => E.regionFromOws({ sheets: [{ data: [[{ _value: "=eval(1)" }]] }] }), /معتبر/);
+});
+
 /* ---------- ۴) امنیت ---------- */
 
 test("no eval, no prototype pollution, bounded formulas and imports", () => {
@@ -300,6 +352,20 @@ test("UI: رندر واقعی نوار ابزار، نوار فرمول، سرس
     await act(async () => d.querySelector('[data-aop-action="undo"]').click());
   }
   assert.equal(E.loadRegion(localStorage).lanes[0].blocks[0].type, "text");
+  // The OpenWebSheet ribbon and rectangular view use the same live region.
+  await act(async () => d.querySelector('[data-ows-tab="home"]').click());
+  await act(async () => d.querySelector('[data-ref="A1"]').click());
+  await act(async () => d.querySelector('[data-aop-action="bold-ribbon"]').click());
+  assert.equal(E.loadRegion(localStorage).lanes[0].blocks[0].fmt.bold, true, "ribbon formatting is persisted");
+  await act(async () => d.querySelector('[data-aop-action="clear-format"]').click());
+  assert.equal(E.loadRegion(localStorage).lanes[0].blocks[0].fmt, undefined, "clear formatting removes the format");
+  await act(async () => d.querySelector('[data-ows-tab="formulas"]').click());
+  assert.ok(d.querySelector('[data-ows-formula="SUM"]'), "formula templates are available");
+  await act(async () => d.querySelector('[data-ows-tab="view"]').click());
+  await act(async () => d.querySelector('[data-aop-action="grid-view"]').click());
+  assert.ok(d.querySelector('.aop-ows-grid'), "rectangular professional grid renders");
+  await act(async () => d.querySelector('[data-aop-action="grid-view"]').click());
+  assert.equal(d.querySelector('.aop-ows-grid'), null, "compatible cards view can be restored");
   await act(async () => root.unmount());
   for (const [k, v] of Object.entries(prev)) {
     if (v === undefined) delete g[k]; else g[k] = v;

@@ -152,6 +152,24 @@ const composerGeometry=await page.evaluate(()=>{
   return {height:c.getBoundingClientRect().height,buttonHeight:b.getBoundingClientRect().height,buttonWidth:b.getBoundingClientRect().width,removed:document.querySelectorAll('.aop-fs-selection,.aop-fs-scope,.aop-fs-composer-options').length};
 });
 if(composerGeometry.height>150||composerGeometry.buttonHeight!==44||composerGeometry.buttonWidth>180||composerGeometry.removed)failures.push('Prompt-only composer: '+JSON.stringify(composerGeometry));
+const mobileControls=await page.evaluate(()=>{
+  const primary=document.querySelector('.aop-mb-mobile-primary');
+  const buttons=primary?[...primary.querySelectorAll('button')]:[];
+  const lane=document.querySelector('.aop-fs-lane')?.getBoundingClientRect();
+  return {primary:!!primary,desktop:!!document.querySelector('.aop-mb-toolbar'),viewport:innerWidth,
+    buttons:buttons.map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height,text:b.textContent};}),
+    laneWidth:lane?.width,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+});
+if(!mobileControls.primary||mobileControls.desktop||mobileControls.buttons.length!==4||mobileControls.buttons.some(b=>b.left<0||b.right>mobileControls.viewport||b.height<44)||mobileControls.laneWidth<280||mobileControls.documentOverflow>1)
+  failures.push('Mobile primary controls/readable column: '+JSON.stringify(mobileControls));
+await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]')?.click());
+await page.waitForSelector('.aop-mb-mobile-advanced');
+const advancedControls=await page.evaluate(()=>({groups:document.querySelectorAll('.aop-mb-toolgroup').length,
+  importButton:!!document.querySelector('.aop-mb-mobile-advanced [data-aop-action="import"]'),
+  closeButton:!!document.querySelector('[data-aop-action="advanced"]')}));
+if(advancedControls.groups!==3||!advancedControls.importButton||!advancedControls.closeButton)failures.push('Mobile advanced controls: '+JSON.stringify(advancedControls));
+await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]').click());
+await page.waitForFunction(()=>!document.querySelector('.aop-mb-mobile-advanced'));
 await page.evaluate(()=>document.querySelector('.vc-consent-dismiss')?.click());
 await dismissOverlays();
 // Simulate an overlay keyboard: visual viewport shrinks while layout viewport stays tall.
@@ -254,7 +272,7 @@ await input('[data-ref="A1"] textarea', '12');
 await page.waitForFunction(() => { const el = document.querySelector('[data-ref="A1"] textarea'); return el.value === '12' && el.clientHeight < 200 && el.scrollHeight <= el.clientHeight + 1; });
 // Existing saved formulas and links remain usable without the removed control strip.
 await page.evaluate(async()=>{
-  const E=await import('./assets/js/magicbox-engine.js?v=14');
+  const E=await import('./assets/js/magicbox-engine.js?v=16');
   let r=E.loadRegion(localStorage);
   r=E.patchBlock(r,r.lanes[1].blocks[0].id,{type:'formula',raw:'',formula:'A1+5'});
   r=E.addLink(r,r.lanes[0].blocks[0].id,r.lanes[1].blocks[0].id);
@@ -278,7 +296,7 @@ if (await page.$('.aop-magic-chip.is-link')) failures.push('اتصال ستون 
 
 // Rectangular spreadsheet: formula/error and long text share each row's height.
 await page.evaluate(async()=>{
- const E=await import('./assets/js/magicbox-engine.js?v=14');
+ const E=await import('./assets/js/magicbox-engine.js?v=16');
  let r=E.resizeGrid(E.newRegion(),3,4);
  r=E.patchBlock(r,r.lanes[0].blocks[0].id,{type:'formula',raw:'',formula:'(SUM(B2:B4)-SUM(C2:C4))*100/SUM(B2:B4)'});
  r=E.patchBlock(r,r.lanes[1].blocks[1].id,{raw:'متن بلند '.repeat(50),value:'متن بلند '.repeat(50)});
@@ -303,6 +321,31 @@ for(const width of [320,390,1280]){
 if(await page.$('.aop-magic-formula,.aop-magic-conn,.aop-magic-arrow'))failures.push('Spreadsheet formula details/arrows visible');
 const chrome=await page.evaluate(()=>({bar:getComputedStyle(document.querySelector('.aop-fs-scroll')).scrollbarWidth,default:document.documentElement.dataset.aopCorners}));
 if(chrome.bar!=='none'||chrome.default!=='8')failures.push('Default corners/scrollbar preference wrong');
+
+// The rectangular surface must use the outer scrollport for its sticky heads.
+// In particular, overflow:hidden on the grid itself makes column heads scroll
+// away even though the lane/cards view has working sticky headers.
+await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+await page.waitForSelector('.aop-mb-mobile-primary');
+await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]').click());
+await page.waitForSelector('.aop-mb-mobile-advanced [data-ows-tab="view"]');
+await page.evaluate(()=>document.querySelector('.aop-mb-mobile-advanced [data-ows-tab="view"]').click());
+await page.waitForSelector('.aop-mb-mobile-advanced [data-aop-action="grid-view"]');
+await page.evaluate(()=>document.querySelector('.aop-mb-mobile-advanced [data-aop-action="grid-view"]').click());
+await page.waitForSelector('.aop-ows-grid');
+await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]').click());
+await page.waitForFunction(()=>!document.querySelector('.aop-mb-mobile-advanced'));
+const sticky=await page.evaluate(()=>{
+ const scroller=document.querySelector('.aop-fs-scroll'),head=document.querySelector('.aop-ows-colhead'),row=document.querySelector('.aop-ows-rowhead');
+ const canScrollY=scroller.scrollHeight>scroller.clientHeight+1,canScrollX=scroller.scrollWidth>scroller.clientWidth+1;
+ scroller.scrollTo({top:100,left:-100,behavior:'instant'});
+ const sr=scroller.getBoundingClientRect(),hr=head.getBoundingClientRect(),rr=row.getBoundingClientRect();
+ const result={canScrollY,canScrollX,top:scroller.scrollTop,headTop:hr.top,headBottom:hr.bottom,scrollTop:sr.top,scrollBottom:sr.bottom,rowRight:rr.right,scrollRight:sr.right};
+ scroller.scrollTo({top:0,left:0,behavior:'instant'});
+ return result;
+});
+if(!sticky.canScrollY||!sticky.canScrollX||sticky.top<1||sticky.headTop<sticky.scrollTop-1||sticky.headTop>sticky.scrollTop+2||sticky.headBottom>sticky.scrollBottom+1||Math.abs(sticky.rowRight-sticky.scrollRight)>2)
+ failures.push('Rectangular sticky headers do not stay in the scrollport: '+JSON.stringify(sticky));
 
 if (errors.length) failures.push(`خطای صفحه: ${errors[0]}`);
 delete fs.pageText;

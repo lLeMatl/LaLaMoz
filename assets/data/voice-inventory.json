@@ -280,6 +280,12 @@
       ]
     },
     {
+      "text": "OpenWebSheet · الگوی رابط حرفه‌ای",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "SECTIONS · بخش‌ها",
       "sources": [
         "assets/js/app.js"
@@ -409,6 +415,12 @@
       "text": "» را خواسته است؛ متنِ طبیعی پاسخ را به همان زبان بنویس و ساختار JSON/ابزار را دست نزن.",
       "sources": [
         "assets/js/ai-fast-chat.js"
+      ]
+    },
+    {
+      "text": "× بستن",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -692,6 +704,12 @@
       ]
     },
     {
+      "text": "آموزش فرمول‌های پشتیبانی‌شده",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "آموزش مرحله‌ای",
       "sources": [
         "assets/js/app.js"
@@ -726,12 +744,6 @@
       "sources": [
         "assets/js/ai-fast-chat.js",
         "assets/js/arman.js"
-      ]
-    },
-    {
-      "text": "آنچه می‌خواهید در سلول‌ها بنویسیم، شرح دهید…",
-      "sources": [
-        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -803,7 +815,8 @@
     {
       "text": "ابتدا یک سلول انتخاب کنید.",
       "sources": [
-        "assets/js/magicbox-engine.js"
+        "assets/js/magicbox-engine.js",
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -837,7 +850,19 @@
       ]
     },
     {
-      "text": "ابزارهای مینی اکسل",
+      "text": "ابزارهای",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "ابزارهای اصلی مینی اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "ابزارهای سریع مینی اکسل",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -979,6 +1004,24 @@
       "text": "ادبیات",
       "sources": [
         "assets/js/ai-fast-chat.js"
+      ]
+    },
+    {
+      "text": "ادغام بازهٔ انتخاب‌شده",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "ادغام سلول",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "ادغام ممکن نشد.",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -1370,6 +1413,12 @@
       ]
     },
     {
+      "text": "افقی",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "اقدام ابزار",
       "sources": [
         "assets/js/app.js"
@@ -1403,6 +1452,12 @@
       "text": "الهام از کاغذ واشی، مرکب تیره و مهر شنگرف؛ روشن و آرام.",
       "sources": [
         "assets/js/appearance.js"
+      ]
+    },
+    {
+      "text": "الگوهای فرمول — فقط توابع امن موتور",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -1574,6 +1629,12 @@
       ]
     },
     {
+      "text": "انتقال فوکوس به درخواست هوشمند",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "انتهای صفحه",
       "sources": [
         "assets/js/voice-commands.js"
@@ -1596,6 +1657,18 @@
       "sources": [
         "assets/js/app.js",
         "assets/js/commitment-daily.js"
+      ]
+    },
+    {
+      "text": "اندازه قلم",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "اندازهٔ ادغام OWS معتبر نیست.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
       ]
     },
     {
@@ -1718,6 +1791,12 @@
       ]
     },
     {
+      "text": "ایتالیک",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "ایجاد ماموریت",
       "sources": [
         "assets/js/voice-commands.js"
@@ -1787,6 +1866,12 @@
       "text": "این اتصال از قبل هست.",
       "sources": [
         "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "این بازه با یک ادغام دیگر همپوشانی دارد؛ ابتدا آن را تفکیک کنید.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
       ]
     },
     {
@@ -1922,6 +2007,12 @@
       ]
     },
     {
+      "text": "این نمای RTL توسط LaLaMoz و با موتور فرمول امن موجود ساخته شده است؛ کد eval بالادست استفاده نمی‌شود.",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "این وزن از محدودهٔ سالم (BMI ۱۸٫۵) کمتره؛ هدف ملایم‌تری انتخاب کن.",
       "sources": [
         "aop-entry.html"
@@ -2051,6 +2142,12 @@
       "text": "باز کردن",
       "sources": [
         "assets/js/aop-workout.js"
+      ]
+    },
+    {
+      "text": "باز کردن جستجو",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -2242,6 +2339,7 @@
     {
       "text": "بالا",
       "sources": [
+        "assets/js/magicbox-view.js",
         "assets/js/voice-commands.js"
       ]
     },
@@ -2328,6 +2426,12 @@
       "text": "بدن و سلامتی",
       "sources": [
         "aop-entry.html"
+      ]
+    },
+    {
+      "text": "بدون",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -2424,6 +2528,12 @@
       "text": "برای ادامه تأیید کن یا برگرد و مقدارها رو تغییر بده.",
       "sources": [
         "aop-entry.html"
+      ]
+    },
+    {
+      "text": "برای ادغام، یک بازهٔ چندخانه‌ای انتخاب کنید.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
       ]
     },
     {
@@ -2889,6 +2999,12 @@
       ]
     },
     {
+      "text": "برگهٔ OWS معتبر نیست.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
+      ]
+    },
+    {
       "text": "بریده شد.",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -2923,6 +3039,12 @@
         "assets/js/dialog-accessibility.js",
         "assets/js/voice-control.js",
         "assets/js/voice-vocabulary.js"
+      ]
+    },
+    {
+      "text": "بستن ابزارهای پیشرفته",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -3080,6 +3202,12 @@
       ]
     },
     {
+      "text": "بله",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "بله، شروع کن",
       "sources": [
         "assets/js/aop-workout.js"
@@ -3228,6 +3356,12 @@
       "text": "بیشترین|بیشینه|ماکزیمم",
       "sources": [
         "assets/js/magicbox-engine.js"
+      ]
+    },
+    {
+      "text": "بیشینه",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -3456,6 +3590,12 @@
       ]
     },
     {
+      "text": "تب‌های نوار مینی اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "تحرک (دقیقه)",
       "sources": [
         "assets/js/app.js"
@@ -3583,6 +3723,12 @@
       ]
     },
     {
+      "text": "تعداد ستون‌های فایل بیش از محدودهٔ امن است.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
+      ]
+    },
+    {
       "text": "تعداد سطر و ستون باید عدد صحیح نامنفی باشد.",
       "sources": [
         "assets/js/magicbox-engine.js"
@@ -3664,6 +3810,24 @@
       "text": "تغییر برنامه",
       "sources": [
         "assets/js/aop-workout.js"
+      ]
+    },
+    {
+      "text": "تغییر بین شبکهٔ حرفه‌ای و کارت‌های مینی اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "تفکیک ادغام انتخاب‌شده",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "تفکیک سلول",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -4395,6 +4559,12 @@
       ]
     },
     {
+      "text": "جمع بازه",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "جمع بندی هفته",
       "sources": [
         "assets/js/ai-skills.js"
@@ -4440,6 +4610,12 @@
       "text": "جوک",
       "sources": [
         "assets/js/ai-fast-chat.js"
+      ]
+    },
+    {
+      "text": "حاشیه سلول",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -4539,6 +4715,12 @@
       ]
     },
     {
+      "text": "حجم شبکهٔ فایل بیش از محدودهٔ امن است.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
+      ]
+    },
+    {
       "text": "حد لازم:",
       "sources": [
         "assets/js/appearance-custom.js"
@@ -4591,6 +4773,12 @@
       "text": "حذف فعالیت، فقط تعهدهای آینده رو متوقف می‌کنه؛ جریمه‌های قبلیِ پذیرفته‌شده باقی می‌مونن.",
       "sources": [
         "assets/js/commitment-daily.js"
+      ]
+    },
+    {
+      "text": "حذف قالب‌بندی سلول‌های انتخاب‌شده",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -4737,6 +4925,7 @@
       "sources": [
         "assets/js/aop-workout.js",
         "assets/js/commitment-daily.js",
+        "assets/js/magicbox-view.js",
         "assets/js/quick-access.js",
         "assets/js/voice-commands.js"
       ]
@@ -4793,6 +4982,12 @@
       "text": "خانواده",
       "sources": [
         "aop-entry.html",
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "خانواده قلم",
+      "sources": [
         "assets/js/magicbox-view.js"
       ]
     },
@@ -5020,6 +5215,12 @@
       ]
     },
     {
+      "text": "خیر",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "خیر، گزینه‌ی دیگه",
       "sources": [
         "assets/js/aop-workout.js"
@@ -5029,6 +5230,12 @@
       "text": "خیلی نرم",
       "sources": [
         "assets/js/app.js"
+      ]
+    },
+    {
+      "text": "داده",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -5324,7 +5531,25 @@
       ]
     },
     {
+      "text": "درباره",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "درج ستون",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "درج ستون چپ",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "درج سطر",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -5339,6 +5564,12 @@
       "text": "درخواست ثبت ماموریت تأیید شد.",
       "sources": [
         "assets/js/voice-control.js"
+      ]
+    },
+    {
+      "text": "درخواست خود را بنویسید…",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -5554,6 +5785,12 @@
     },
     {
       "text": "دستیار مینی اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "دستیار هوشمند",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -5934,6 +6171,12 @@
       ]
     },
     {
+      "text": "راهنمای فرمول",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "راهنمای مرورگر سامسونگ",
       "sources": [
         "assets/js/install-prompt.js"
@@ -6093,6 +6336,36 @@
       "text": "رنگ لهجه / دکمه",
       "sources": [
         "assets/js/appearance-custom.js"
+      ]
+    },
+    {
+      "text": "رنگ متن",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "رنگ متن سلول",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "رنگ و حاشیه",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "رنگ پس‌زمینه",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "رنگ پس‌زمینه سلول",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -6348,6 +6621,12 @@
       ]
     },
     {
+      "text": "زیرخط",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "زیست",
       "sources": [
         "assets/js/ai-fast-chat.js"
@@ -6424,6 +6703,12 @@
       "text": "ساخت پروژه",
       "sources": [
         "assets/js/aop-chat-refs-patch.js"
+      ]
+    },
+    {
+      "text": "ساختار",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -6544,6 +6829,12 @@
       "text": "سبز ملایم روی زمینهٔ روشن؛ برای استفادهٔ روزانه.",
       "sources": [
         "assets/js/appearance.js"
+      ]
+    },
+    {
+      "text": "سبک متن",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -6740,6 +7031,18 @@
       ]
     },
     {
+      "text": "سطر و ستون",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "سطر‌های فایل OWS معتبر نیست.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
+      ]
+    },
+    {
       "text": "سفر",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -6822,6 +7125,12 @@
       ]
     },
     {
+      "text": "سلول انتخاب‌شده ادغام نیست.",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "سلول بعدی در همان سطر / سطر بعدی",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -6840,6 +7149,12 @@
       ]
     },
     {
+      "text": "سلول مقصد در شبکه وجود ندارد.",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "سلول:",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -6855,6 +7170,12 @@
       "text": "سن (",
       "sources": [
         "aop-entry.html"
+      ]
+    },
+    {
+      "text": "سند OWS پیدا نشد.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
       ]
     },
     {
@@ -7057,6 +7378,12 @@
       ]
     },
     {
+      "text": "شبکهٔ حرفه‌ای مینی اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "شبکهٔ مینی اکسل",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -7118,6 +7445,12 @@
     },
     {
       "text": "شرح و محتوای شبکه برای AI ارسال می‌شود",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "شرط",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -7253,6 +7586,12 @@
       ]
     },
     {
+      "text": "شمارش اعداد",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "شماره یا رمز درست نیست؛ اگر حساب قدیمی داری، نام قبلی را وارد کن و یک رمز بگذار.",
       "sources": [
         "aop-entry.html"
@@ -7357,6 +7696,18 @@
       ]
     },
     {
+      "text": "صادرات CSV",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "صادرات TSV",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "صادرات به CSV (مقادیر محاسبه‌شده)",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -7364,6 +7715,12 @@
     },
     {
       "text": "صادرات به TSV برای اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "صادرات سند OpenWebSheet",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -7754,6 +8111,12 @@
       ]
     },
     {
+      "text": "عمودی",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "عمومی",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -7870,6 +8233,12 @@
       ]
     },
     {
+      "text": "فرمت و مرتب‌سازی",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "فرمول به سلول ناموجود اشاره می‌کند.",
       "sources": [
         "assets/js/magicbox-engine.js"
@@ -7902,7 +8271,19 @@
       ]
     },
     {
+      "text": "فرمول یا مقدار سلول OWS معتبر نیست.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
+      ]
+    },
+    {
       "text": "فرمول:",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "فرمول‌ها",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -8277,6 +8658,12 @@
     },
     {
       "text": "قفل است",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "قلم",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -8803,6 +9190,12 @@
       ]
     },
     {
+      "text": "محتوا یا فرمول…",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "محدودهٔ ناشناخته.",
       "sources": [
         "assets/js/magicbox-engine.js"
@@ -8869,6 +9262,12 @@
       ]
     },
     {
+      "text": "مدیریت خطا",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "مدیریت و رشد زندگی، با کمک هوش مصنوعی",
       "sources": [
         "index.html"
@@ -8887,13 +9286,31 @@
       ]
     },
     {
+      "text": "مرتب‌سازی صعودی",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "مرتب‌سازی صعودی ستون انتخاب‌شده",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
     },
     {
+      "text": "مرتب‌سازی نزولی",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "مرتب‌سازی نزولی ستون انتخاب‌شده",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "مرتب‌سازی و جستجو",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -9094,6 +9511,12 @@
       "text": "مقدار",
       "sources": [
         "aop-entry.html"
+      ]
+    },
+    {
+      "text": "مقدار سلول OWS معتبر نیست.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
       ]
     },
     {
@@ -9308,6 +9731,12 @@
       "text": "میانگین",
       "sources": [
         "assets/js/magicbox-engine.js"
+      ]
+    },
+    {
+      "text": "میانگین بازه",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -9754,9 +10183,33 @@
       ]
     },
     {
+      "text": "نمای شبکه",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "نمای کارت‌ها",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "نمایش",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "نمایش حرکت بارگذاری نشد.",
       "sources": [
         "assets/js/aop-workout.js"
+      ]
+    },
+    {
+      "text": "نمایش همهٔ ابزارهای مینی اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -10419,6 +10872,12 @@
       ]
     },
     {
+      "text": "واردات CSV/TSV/JSON",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "واردات فایل CSV/TSV/JSON",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -10571,6 +11030,18 @@
       "text": "وزنم شد",
       "sources": [
         "assets/js/ai-fast-chat.js"
+      ]
+    },
+    {
+      "text": "وزیر",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "وزیرمتن",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -10917,6 +11388,12 @@
       ]
     },
     {
+      "text": "پاک کردن قالب",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "پاک کردن متن",
       "sources": [
         "assets/js/app.js"
@@ -10975,6 +11452,7 @@
     {
       "text": "پایین",
       "sources": [
+        "assets/js/magicbox-view.js",
         "assets/js/voice-commands.js"
       ]
     },
@@ -11100,6 +11578,12 @@
       ]
     },
     {
+      "text": "پررنگ",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "پررنگ کردن سلول‌های انتخاب‌شده",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -11161,6 +11645,18 @@
       ]
     },
     {
+      "text": "پرونده",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "پرونده و راهنما",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "پروژه برای هدف",
       "sources": [
         "assets/js/ai-skills.js"
@@ -11206,7 +11702,8 @@
     {
       "text": "پس‌زمینه",
       "sources": [
-        "assets/js/appearance-custom.js"
+        "assets/js/appearance-custom.js",
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -11434,6 +11931,12 @@
       "text": "پیشنهادها",
       "sources": [
         "assets/js/aop-chat-refs-patch.js"
+      ]
+    },
+    {
+      "text": "پیش‌فرض",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -11692,6 +12195,12 @@
       "sources": [
         "assets/js/magicbox-view.js",
         "assets/js/voice-commands.js"
+      ]
+    },
+    {
+      "text": "چیدمان",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -12068,6 +12577,12 @@
       ]
     },
     {
+      "text": "کمینه",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "کم‌تحرک",
       "sources": [
         "aop-entry.html"
@@ -12180,6 +12695,12 @@
       "text": "کیلوگرم)",
       "sources": [
         "aop-entry.html"
+      ]
+    },
+    {
+      "text": "گرد کردن",
+      "sources": [
+        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -12405,6 +12926,12 @@
       "text": "گوش دادن رو متوقف کن",
       "sources": [
         "assets/js/voice-commands.js"
+      ]
+    },
+    {
+      "text": "گوشهٔ بالایی بازه پیدا نشد.",
+      "sources": [
+        "assets/js/magicbox-engine.js"
       ]
     },
     {
@@ -13019,6 +13546,12 @@
       ]
     },
     {
+      "text": "↑ صعودی",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "↑ مرتب",
       "sources": [
         "assets/js/magicbox-view.js"
@@ -13032,6 +13565,12 @@
     },
     {
       "text": "↓ مرتب",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "↓ نزولی",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -13068,6 +13607,12 @@
     },
     {
       "text": "⌕ جستجو",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
+      "text": "⚙ ابزارها",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
