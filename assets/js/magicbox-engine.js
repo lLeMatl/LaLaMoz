@@ -1968,7 +1968,9 @@ export function insertRow(region, row) {
   if (!Number.isSafeInteger(row) || row < 1) return region;
   const cols = Math.max(1, region.lanes.length);
   const maxRows = Math.max(1, ...region.lanes.map((l) => l.blocks.length));
-  let next = ensureCapacity(region, cols, maxRows + 1);
+  // Pad to the current rectangular height first; the splice below adds the
+  // single new row. Adding maxRows + 1 here would insert two rows per lane.
+  let next = ensureCapacity(region, cols, maxRows);
   const before = indexRefs(next.lanes);
   const lanes = next.lanes.map((lane) => {
     const blocks = lane.blocks.slice();
