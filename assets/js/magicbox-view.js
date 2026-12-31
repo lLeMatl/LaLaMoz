@@ -1476,6 +1476,7 @@ export function AopMagicBoxView({
       className: "aop-ows-grid", role: "grid", "aria-label": "شبکهٔ حرفه‌ای مینی اکسل",
       style: {
         gridTemplateColumns: "44px repeat(" + Math.max(1, lanes.length) + ", var(--aop-lane-w, 240px))",
+        "--aop-ows-col-count": String(Math.max(1, lanes.length)),
         gridTemplateRows: "44px repeat(" + maxRows + ", minmax(var(--aop-ows-cell-min-h, 56px), auto))",
       },
     }, cells);

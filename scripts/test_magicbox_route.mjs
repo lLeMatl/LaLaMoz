@@ -164,8 +164,39 @@ const desktopControls=await page.evaluate(()=>{
     ribbonScroll:ribbon?{client:ribbon.clientWidth,scroll:ribbon.scrollWidth}:null};
 });
 if(!desktopControls.desktop||!desktopControls.quick||!desktopControls.ribbon||desktopControls.primary||desktopControls.drawer||
-  desktopControls.laneWidth<180||desktopControls.laneWidth>240||desktopControls.documentOverflow>1)
-  failures.push('Desktop controls/desktop-width column on phone: '+JSON.stringify(desktopControls));
+  desktopControls.laneWidth<120||desktopControls.documentOverflow>1||
+  desktopControls.quickScroll.scroll>desktopControls.quickScroll.client+1||
+  desktopControls.ribbonScroll.scroll>desktopControls.ribbonScroll.client+1)
+  failures.push('Desktop controls must fit the phone without horizontal panning: '+JSON.stringify(desktopControls));
+
+// Every ribbon tab and the quick toolbar must be reachable without a hidden
+// horizontal scrollport at phone, tablet and desktop widths. Check actual
+// element rectangles too: a scrollWidth equality alone can hide clipped content.
+for(const width of [320,390,700,1280]){
+  await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
+  for(const tab of ['home','formulas','data','view','about']){
+    await page.evaluate(name=>document.querySelector('.aop-ows-tab[data-ows-tab="'+name+'"]').click(),tab);
+    await new Promise(r=>setTimeout(r,80));
+    const fit=await page.evaluate(()=>{
+      const doc=document.documentElement,panel=document.querySelector('.aop-ows-panel'),quick=document.querySelector('.aop-mb-desktop>.aop-mb-toolbar'),grid=document.querySelector('.aop-fs-scroll');
+      const pr=panel.getBoundingClientRect(),qr=quick.getBoundingClientRect();
+      const outside=(root,box)=>[...root.querySelectorAll('button,select,input,a')].filter(el=>{
+        const r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+        return r.width&&cs.visibility!=='hidden'&&cs.display!=='none'&&(r.left<box.left-1||r.right>box.right+1);
+      }).map(el=>el.getAttribute('aria-label')||el.textContent.trim().slice(0,30));
+      return {width:innerWidth,tab:document.querySelector('.aop-ows-tab.is-active')?.dataset.owsTab,
+        documentOverflow:doc.scrollWidth-doc.clientWidth,
+        panelOverflow:panel.scrollWidth-panel.clientWidth,quickOverflow:quick.scrollWidth-quick.clientWidth,
+        gridOverflow:grid.scrollWidth-grid.clientWidth,
+        panelOutside:outside(panel,pr),quickOutside:outside(quick,qr)};
+    });
+    if(fit.documentOverflow>1||fit.panelOverflow>1||fit.quickOverflow>1||fit.gridOverflow>1||fit.panelOutside.length||fit.quickOutside.length)
+      failures.push('Fit-phone layout failed at '+width+'/'+tab+': '+JSON.stringify(fit));
+  }
+}
+await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="home"]').click());
+await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+await new Promise(r=>setTimeout(r,150));
 // The desktop ribbon is inline on a phone; its tabs do not open a drawer.
 await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="view"]').click());
 await page.waitForSelector('.aop-ows-panel [data-aop-action="grid-view"]');
@@ -219,16 +250,20 @@ await page.waitForFunction(() => document.querySelectorAll('.aop-magic-card').le
 await page.evaluate(() => document.querySelector('.aop-fs-lane-new').click());
 await page.waitForFunction(() => document.querySelectorAll('.aop-fs-lane').length === 2);
 const result = await page.evaluate(() => {
-  const scroll = document.querySelector('.aop-fs-scroll');
+  const scroll = document.querySelector('.aop-fs-scroll'),board=scroll.getBoundingClientRect();
   scroll.scrollTop = scroll.scrollHeight;
+  const lanes=[...document.querySelectorAll('.aop-fs-lane')].map(el=>el.getBoundingClientRect());
   return {cards:document.querySelectorAll('.aop-magic-card').length,
-    horizontal:scroll.scrollWidth > scroll.clientWidth,
+    horizontal:scroll.scrollWidth > scroll.clientWidth+1,
     vertical:scroll.scrollHeight > scroll.clientHeight,
+    lanesInside:lanes.every(r=>r.left>=board.left-1&&r.right<=board.right+1),
     sticky:getComputedStyle(document.querySelector('.aop-fs-lane-head')).position,
     names:[...document.querySelectorAll('.aop-fs-lane-name')].map(x=>x.value)};
 });
-if (result.cards !== 5 || !result.horizontal  || result.sticky !== 'sticky') failures.push('افزودن و پیمایش شبکه شکست خورد: '+JSON.stringify(result));
+if (result.cards !== 5 || result.horizontal || !result.vertical || !result.lanesInside || result.sticky !== 'sticky') failures.push('افزودن و پیمایش شبکه شکست خورد: '+JSON.stringify(result));
 // A single shared scroll frame moves both columns in lockstep (no delayed follower).
+// Vertical document flow is intentional on phones; only horizontal document
+// overflow is forbidden by the fit-phone contract.
 const shared = await page.evaluate(() => {
   const grid=document.querySelector('.aop-fs-scroll');
   grid.style.flex='0 0 180px';
@@ -237,9 +272,9 @@ const shared = await page.evaluate(() => {
   const before=cards.map(c=>c.getBoundingClientRect().top);
   grid.scrollTo({top:150,behavior:'instant'});
   const delta=cards.map((c,i)=>c.getBoundingClientRect().top-before[i]);
-  return {delta,hidden:getComputedStyle(grid).scrollbarWidth,overflow:document.documentElement.scrollHeight-innerHeight};
+  return {delta,hidden:getComputedStyle(grid).scrollbarWidth,overflowX:document.documentElement.scrollWidth-document.documentElement.clientWidth};
 });
-if(shared.delta[0]>=0 || shared.delta[0]!==shared.delta[1] || shared.hidden!=='none' || shared.overflow>1)failures.push('Shared smooth scroll failed: '+JSON.stringify(shared));
+if(shared.delta[0]>=0 || shared.delta[0]!==shared.delta[1] || shared.hidden!=='none' || shared.overflowX>1)failures.push('Shared smooth scroll failed: '+JSON.stringify(shared));
 await page.evaluate(()=>document.querySelector('.aop-fs-scroll').style.removeProperty('flex'));
 
 // Enter values and run a formula referencing a different column.
@@ -319,6 +354,13 @@ await page.waitForSelector('.aop-magic-cell.is-open');
 if(!await page.evaluate(()=>[...document.querySelectorAll('.aop-magic-cell.is-locked')].every(el=>el.textContent.trim()===''&&!!el.querySelector('svg'))))failures.push('Locked cells are not icon-only');
 await page.evaluate(()=>document.querySelector('.aop-magic-cell.is-open').click());
 await page.waitForSelector('[data-ref="C4"]');
+// Row alignment is a rectangular-grid invariant. The compatible lane view
+// intentionally wraps columns vertically on phones, so select this surface
+// explicitly instead of comparing cells from different wrapped rows.
+await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="view"]').click());
+await page.waitForSelector('.aop-ows-panel [data-aop-action="grid-view"]');
+if(!await page.$('.aop-ows-grid'))await page.evaluate(()=>document.querySelector('.aop-ows-panel [data-aop-action="grid-view"]').click());
+await page.waitForSelector('.aop-ows-grid');
 for(const width of [320,390,1280]){
  await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
  await new Promise(r=>setTimeout(r,250));
@@ -336,23 +378,21 @@ if(chrome.bar!=='none'||chrome.default!=='8')failures.push('Default corners/scro
 
 // The rectangular surface must use the outer scrollport for its sticky heads.
 // In particular, overflow:hidden on the grid itself makes column heads scroll
-// away even though the lane/cards view has working sticky headers.
+// away even though the lane/cards view has working sticky headers. On a phone
+// the fitted grid has no horizontal pan; vertical sticky behavior is the invariant.
 await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
 await page.waitForSelector('.aop-mb-desktop');
-await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="view"]').click());
-await page.waitForSelector('.aop-ows-panel [data-aop-action="grid-view"]');
-await page.evaluate(()=>document.querySelector('.aop-ows-panel [data-aop-action="grid-view"]').click());
 await page.waitForSelector('.aop-ows-grid');
 const sticky=await page.evaluate(()=>{
  const scroller=document.querySelector('.aop-fs-scroll'),head=document.querySelector('.aop-ows-colhead'),row=document.querySelector('.aop-ows-rowhead');
  const canScrollY=scroller.scrollHeight>scroller.clientHeight+1,canScrollX=scroller.scrollWidth>scroller.clientWidth+1;
- scroller.scrollTo({top:100,left:-100,behavior:'instant'});
+ scroller.scrollTo({top:100,left:0,behavior:'instant'});
  const sr=scroller.getBoundingClientRect(),hr=head.getBoundingClientRect(),rr=row.getBoundingClientRect();
  const result={canScrollY,canScrollX,top:scroller.scrollTop,headTop:hr.top,headBottom:hr.bottom,scrollTop:sr.top,scrollBottom:sr.bottom,rowRight:rr.right,scrollRight:sr.right};
  scroller.scrollTo({top:0,left:0,behavior:'instant'});
  return result;
 });
-if(!sticky.canScrollY||!sticky.canScrollX||sticky.top<1||sticky.headTop<sticky.scrollTop-1||sticky.headTop>sticky.scrollTop+2||sticky.headBottom>sticky.scrollBottom+1||Math.abs(sticky.rowRight-sticky.scrollRight)>2)
+if(!sticky.canScrollY||sticky.canScrollX||sticky.top<1||sticky.headTop<sticky.scrollTop-1||sticky.headTop>sticky.scrollTop+2||sticky.headBottom>sticky.scrollBottom+1||Math.abs(sticky.rowRight-sticky.scrollRight)>2)
  failures.push('Rectangular sticky headers do not stay in the scrollport: '+JSON.stringify(sticky));
 
 if (errors.length) failures.push(`خطای صفحه: ${errors[0]}`);

@@ -215,19 +215,18 @@ try {
       const first=document.querySelector('.aop-fs-lane').getBoundingClientRect();
       return {visible:first.left>=board.left-1&&first.right<=board.right+1,width:first.width,
         desktop:!!document.querySelector('.aop-mb-desktop'),mobile:!!document.querySelector('.aop-mb-mobile-primary'),
-        horizontal:grid.scrollWidth>grid.clientWidth,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+        horizontal:grid.scrollWidth>grid.clientWidth+1,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
     });
-    // Phones keep the desktop ribbon and fixed-width columns; two-dimensional
-    // panning is intentional for a spreadsheet, but the document must not overflow.
-    if(!fit.visible||!fit.desktop||fit.mobile||fit.width<180||fit.width>240||!fit.horizontal||fit.documentOverflow>1)
+    // Phones keep the desktop ribbon, but columns wrap into the available
+    // width instead of requiring a fixed-width horizontal canvas.
+    if(!fit.visible||!fit.desktop||fit.mobile||fit.width<120||fit.horizontal||fit.documentOverflow>1)
       throw new Error('Mobile column/reflow layout is wrong at '+width+': '+JSON.stringify(fit));
     const panned=await page.evaluate(()=>{
-      const grid=document.querySelector('.aop-fs-scroll'),before=grid.scrollLeft;
-      const left=getComputedStyle(grid).direction==='rtl'?-grid.scrollWidth:grid.scrollWidth;
-      grid.scrollTo({left,top:0,behavior:'instant'});
-      return {before,after:grid.scrollLeft,horizontal:grid.scrollWidth>grid.clientWidth};
+      const grid=document.querySelector('.aop-fs-scroll'),before=grid.scrollTop;
+      grid.scrollTo({top:grid.scrollHeight,behavior:'instant'});
+      return {before,after:grid.scrollTop,vertical:grid.scrollHeight>grid.clientHeight+1,horizontal:grid.scrollWidth>grid.clientWidth+1};
     });
-    if(panned.horizontal&&panned.before===panned.after)throw new Error('Additional columns cannot be reached at '+width+': '+JSON.stringify(panned));
+    if(panned.horizontal||(panned.vertical&&panned.before===panned.after))throw new Error('Additional columns cannot be reached vertically at '+width+': '+JSON.stringify(panned));
   }
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await input('#aop-fs-instruction',('متن بلند برای شرح دقیق درخواست\n').repeat(20));
