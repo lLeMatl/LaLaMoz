@@ -14,9 +14,12 @@ and rectangular grid, not as an executable dependency.
   the compatible lane/cards surface and the rectangular OpenWebSheet-style grid.
 - Up to 1200px the primary toolbar stays visible and the remaining controls open
   in a bounded, scrollable advanced drawer. Above that width the desktop ribbon
-  wraps without hiding controls. Rectangular rows use an independent 56px minimum;
-  formula results sit below the cell reference so they do not add another row,
-  and the lane editor keeps its saved card height.
+  wraps without hiding controls. On phones the canvas keeps desktop-style
+  fixed-width columns (180–240px) with horizontal scrolling inside the
+  spreadsheet, rather than collapsing to one viewport-wide column. The site
+  header and bottom navigation are unchanged. Rectangular rows use an
+  independent 56px minimum; formula results sit below the cell reference so
+  they do not add another row, and the lane editor keeps its saved card height.
 - Formatting supports safe font, color, alignment, number and border values.
   Merge metadata is presentation-only: covered cells and their formulas remain
   in the region. Structural edits clear stale merge ranges without deleting

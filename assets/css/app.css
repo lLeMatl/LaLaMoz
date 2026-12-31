@@ -3930,16 +3930,25 @@ html.aop-kb #aop-main.aop-main-fs-active #root>div>div{min-height:var(--aop-vh,1
 @media(max-width:600px){
   .aop-mb-mobile{display:flex;flex:0 1 auto;flex-direction:column;min-height:0}
   .aop-mb-mobile-advanced{flex:1 1 auto;min-height:0}
-  /* A phone shows one readable column at a time. The grid still has its own
-     horizontal scroll for additional columns; the document does not overflow. */
-  .aop-route-magicbox .aop-fs-page .aop-fs-canvas{--aop-lane-w:calc(100vw - 76px);padding:6px}
+  /* Keep the desktop canvas on phones: readable fixed-width columns instead
+     of squeezing every lane into one viewport. The outer scroller owns both
+     axes, so the site header and bottom navigation remain independent. */
+  .aop-route-magicbox .aop-fs-page .aop-fs-canvas{
+    --aop-lane-w:clamp(180px,52vw,240px);
+    padding:8px;
+  }
   .aop-route-magicbox .aop-fs-lanes{gap:8px}
-  .aop-route-magicbox .aop-fs-lane,.aop-route-magicbox .aop-fs-lane-new{flex-basis:calc(100vw - 76px);max-width:calc(100vw - 76px)}
-  .aop-route-magicbox .aop-mb-rowrail{flex-basis:28px}
-  .aop-route-magicbox .aop-fs-lane{padding:6px}
-  .aop-route-magicbox .aop-fs-lane-head{margin:-6px -6px 6px;padding:2px 5px}
-  .aop-route-magicbox .aop-fs-lane .aop-magic-card{padding:7px}
-  .aop-route-magicbox .aop-fs-lane .aop-magic-input{min-height:48px;padding:8px}
+  .aop-route-magicbox .aop-fs-lane,
+  .aop-route-magicbox .aop-fs-lane-new{
+    flex-basis:var(--aop-lane-w);
+    max-width:none;
+  }
+  .aop-route-magicbox .aop-mb-rowrail{flex-basis:44px}
+  .aop-route-magicbox .aop-fs-lane{padding:8px}
+  .aop-route-magicbox .aop-fs-lane-head{margin:-8px -8px 8px;padding:4px 8px}
+  .aop-route-magicbox .aop-fs-lane .aop-magic-card{padding:6px;gap:5px}
+  .aop-route-magicbox .aop-fs-lane .aop-magic-input{min-height:48px;padding:6px 7px}
+  .aop-route-magicbox .aop-fs-lane-foot{margin-top:6px;gap:4px}
 
   /* Keep the prompt and its submit action side by side instead of adding a
      second full-width row. The label remains associated with the textarea. */
