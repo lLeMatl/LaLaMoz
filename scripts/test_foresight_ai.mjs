@@ -208,9 +208,25 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-ref="C10"] .aop-magic-result')?.textContent.includes('۲۴'));
   for(const width of [320,390,540]){
     await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
+    await page.waitForSelector('.aop-mb-mobile-primary');
     await page.evaluate(()=>document.querySelector('.aop-fs-scroll').scrollTo({left:0,top:0,behavior:'instant'}));
-    const fit=await page.evaluate(()=>{const board=document.querySelector('.aop-fs-scroll').getBoundingClientRect();return [...document.querySelectorAll('.aop-fs-lane')].slice(0,2).every(el=>{const r=el.getBoundingClientRect();return r.left>=board.left-1&&r.right<=board.right+1;});});
-    if(!fit)throw new Error('First two columns not visible at '+width);
+    const fit=await page.evaluate(()=>{
+      const grid=document.querySelector('.aop-fs-scroll'),board=grid.getBoundingClientRect();
+      const first=document.querySelector('.aop-fs-lane').getBoundingClientRect();
+      return {visible:first.left>=board.left-1&&first.right<=board.right+1,width:first.width,
+        horizontal:grid.scrollWidth>grid.clientWidth,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+    });
+    // Phones use one readable column at a time; two-dimensional panning is
+    // intentional for a spreadsheet, but the document itself must not overflow.
+    if(!fit.visible||fit.width<Math.min(280,width-76)-1||!fit.horizontal||fit.documentOverflow>1)
+      throw new Error('Mobile column/reflow layout is wrong at '+width+': '+JSON.stringify(fit));
+    const panned=await page.evaluate(()=>{
+      const grid=document.querySelector('.aop-fs-scroll'),before=grid.scrollLeft;
+      const left=getComputedStyle(grid).direction==='rtl'?-grid.scrollWidth:grid.scrollWidth;
+      grid.scrollTo({left,top:0,behavior:'instant'});
+      return {before,after:grid.scrollLeft,horizontal:grid.scrollWidth>grid.clientWidth};
+    });
+    if(panned.horizontal&&panned.before===panned.after)throw new Error('Additional columns cannot be reached at '+width+': '+JSON.stringify(panned));
   }
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await input('#aop-fs-instruction',('متن بلند برای شرح دقیق درخواست\n').repeat(20));

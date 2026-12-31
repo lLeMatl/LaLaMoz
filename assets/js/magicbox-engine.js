@@ -8,6 +8,8 @@
    جابه‌جایی نسبی ارجاع‌ها و CSV) برگرفته از الگوهای متن‌بازِ:
    - gridcalc (MIT, Copyright © 2026 Festo Asango)
    - tiny-spreadsheet (MIT, Copyright © 2026 Mdeden1618)
+   - OpenWebSheet (MIT, Copyright © 2019 Siamand): only ribbon/grid interaction
+     patterns are referenced; its unsafe evaluator is not reused.
    با بازنویسی کامل و سازگار با شِما و امنیت LaLaMoz. جزئیات: THIRD_PARTY_NOTICES.md
 
    مدل کاغذ یک شبکهٔ ستون × سطر است: هر «ستون» (lane) نام و سطرهای خودش را
@@ -167,6 +169,28 @@ export function newBlock() {
 
 const NUM_FORMATS = new Set(["general", "number", "percent", "currency", "date"]);
 const ALIGNS = new Set(["start", "center", "end"]);
+const FONT_SIZES = new Set([12, 14, 16, 18, 20, 24, 28, 32]);
+const FONT_FAMILIES = new Set(["inherit", "Vazirmatn", "Vazir", "Arial", "Tahoma", "Lato", "monospace"]);
+const BORDER_STYLES = new Set(["none", "all", "top", "bottom", "left", "right", "horizontal", "vertical"]);
+
+function cleanColor(value) {
+  if (value === "transparent") return value;
+  if (typeof value !== "string") return null;
+  const color = value.trim().toLowerCase();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(color) ? color : null;
+}
+
+function cleanMerge(merge) {
+  if (!merge || typeof merge !== "object" || Array.isArray(merge)) return undefined;
+  const keys = ["c1", "r1", "c2", "r2"];
+  if (keys.some((k) => !Number.isSafeInteger(merge[k]))) return undefined;
+  const c1 = Math.min(merge.c1, merge.c2), c2 = Math.max(merge.c1, merge.c2);
+  const r1 = Math.min(merge.r1, merge.r2), r2 = Math.max(merge.r1, merge.r2);
+  if (c1 < 0 || c2 >= 200 || r1 < 1 || r2 > 5000 || c2 - c1 + 1 > 200 || r2 - r1 + 1 > 5000) return undefined;
+  if ((c2 - c1 + 1) * (r2 - r1 + 1) > MAGICBOX_MAX_SELECTION_CELLS) return undefined;
+  if (c1 === c2 && r1 === r2) return undefined;
+  return { c1, r1, c2, r2 };
+}
 
 export function cleanFormat(fmt) {
   if (!fmt || typeof fmt !== "object" || Array.isArray(fmt)) return undefined;
@@ -175,6 +199,15 @@ export function cleanFormat(fmt) {
   if (Number.isInteger(fmt.dec) && fmt.dec >= 0 && fmt.dec <= 6) out.dec = fmt.dec;
   if (ALIGNS.has(fmt.align)) out.align = fmt.align;
   if (fmt.bold === true) out.bold = true;
+  if (fmt.italic === true) out.italic = true;
+  if (fmt.underline === true) out.underline = true;
+  if (FONT_SIZES.has(fmt.fontSize)) out.fontSize = fmt.fontSize;
+  if (typeof fmt.fontName === "string" && FONT_FAMILIES.has(fmt.fontName)) out.fontName = fmt.fontName;
+  const color = cleanColor(fmt.color);
+  const background = cleanColor(fmt.background);
+  if (color) out.color = color;
+  if (background) out.background = background;
+  if (typeof fmt.border === "string" && BORDER_STYLES.has(fmt.border)) out.border = fmt.border;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -1201,8 +1234,18 @@ export function remapFormulas(lanes, before) {
   }));
 }
 
+function clearMerges(lanes) {
+  return lanes.map((lane) => ({
+    ...lane,
+    blocks: lane.blocks.map((block) => withoutMerge(block)),
+  }));
+}
+
 function remap(region, before) {
-  return { ...region, lanes: remapFormulas(region.lanes, before) };
+  // A merge is a presentation range, not a reason to leave stale coordinates
+  // behind after rows/columns move. Keep all cell data, but reset the visual
+  // merge; the user can merge the new selection again.
+  return { ...region, lanes: clearMerges(remapFormulas(region.lanes, before)) };
 }
 
 function replaceLane(region, li, blocks) {
@@ -1270,8 +1313,94 @@ export function patchBlock(region, blockId, patch) {
   if (!hit) return region;
   const clean = { ...patch };
   if ("fmt" in clean) clean.fmt = cleanFormat(clean.fmt);
+  if ("merge" in clean) {
+    const merged = cleanMerge(clean.merge);
+    if (merged) clean.merge = merged;
+    else clean.merge = undefined;
+  }
   const blocks = hit.lane.blocks.map((b, j) => (j === hit.ri ? { ...b, ...clean } : b));
   return { ...region, lanes: replaceLane(region, hit.li, blocks) };
+}
+
+/* Merge metadata belongs to the top-left block. Covered blocks remain in the
+   region (and in formula dependencies), so merging never deletes spreadsheet
+   data. The view uses these ranges to render a genuine spanning cell. */
+function mergeComplete(lanes, m) {
+  for (let c = m.c1; c <= m.c2; c++) {
+    for (let r = m.r1; r <= m.r2; r++) if (!lanes[c]?.blocks[r - 1]) return false;
+  }
+  return true;
+}
+
+function withoutMerge(block) {
+  if (!block.merge) return block;
+  const next = { ...block };
+  delete next.merge;
+  return next;
+}
+
+function sanitizeMerges(lanes) {
+  const accepted = [];
+  return lanes.map((lane, li) => ({
+    ...lane,
+    blocks: lane.blocks.map((block, ri) => {
+      const m = cleanMerge(block.merge);
+      if (!m) return withoutMerge(block);
+      const overlap = accepted.some((a) => !(a.c2 < m.c1 || a.c1 > m.c2 || a.r2 < m.r1 || a.r1 > m.r2));
+      if (li !== m.c1 || ri !== m.r1 - 1 || overlap || !mergeComplete(lanes, m)) return withoutMerge(block);
+      accepted.push(m);
+      return block;
+    }),
+  }));
+}
+
+export function mergeMap(region) {
+  const out = [];
+  const lanes = (region && region.lanes) || [];
+  lanes.forEach((lane, li) => lane.blocks.forEach((block, ri) => {
+    const m = cleanMerge(block.merge);
+    if (!m || li !== m.c1 || ri !== m.r1 - 1 || !mergeComplete(lanes, m)) return;
+    out.push({ id: block.id, ...m });
+  }));
+  return out;
+}
+
+export function hasMerges(region) {
+  return mergeMap(region).length > 0;
+}
+
+export function mergeRegion(region, selection) {
+  const b = selectionBounds(selection);
+  if (!b || (b.c1 === b.c2 && b.r1 === b.r2)) throw new Error("برای ادغام، یک بازهٔ چندخانه‌ای انتخاب کنید.");
+  const next = ensureCapacity(region, b.c2 + 1, b.r2);
+  const anchor = indexRefs(next.lanes).get(cellRef(b.c1, b.r1 - 1));
+  if (!anchor) throw new Error("گوشهٔ بالایی بازه پیدا نشد.");
+  const overlaps = mergeMap(next).find((m) => !(m.c2 < b.c1 || m.c1 > b.c2 || m.r2 < b.r1 || m.r1 > b.r2));
+  if (overlaps) throw new Error("این بازه با یک ادغام دیگر همپوشانی دارد؛ ابتدا آن را تفکیک کنید.");
+  return patchBlock(next, anchor, { merge: b });
+}
+
+export function unmergeRegion(region, selection) {
+  const b = selectionBounds(selection);
+  if (!b) return region;
+  const hit = mergeMap(region).find((m) => b.c1 >= m.c1 && b.c1 <= m.c2 && b.r1 >= m.r1 && b.r1 <= m.r2);
+  if (!hit) return region;
+  return patchBlock(region, hit.id, { merge: undefined });
+}
+
+export function mergeCoveredIds(region) {
+  const covered = new Set();
+  const refs = indexRefs(region.lanes);
+  for (const m of mergeMap(region)) {
+    for (let c = m.c1; c <= m.c2; c++) {
+      for (let r = m.r1; r <= m.r2; r++) {
+        if (c === m.c1 && r === m.r1) continue;
+        const id = refs.get(cellRef(c, r - 1));
+        if (id) covered.add(id);
+      }
+    }
+  }
+  return covered;
 }
 
 export function clearBlock(region, blockId) {
@@ -1423,6 +1552,7 @@ function cleanBlock(b, legacy) {
     formula: isValidFormula(formula) ? formula : "",
     value: b.value == null ? "" : String(b.value).slice(0, 4000),
     ...(cleanFormat(b.fmt) ? { fmt: cleanFormat(b.fmt) } : {}),
+    ...(cleanMerge(b.merge) ? { merge: cleanMerge(b.merge) } : {}),
   };
 }
 
@@ -1481,7 +1611,137 @@ export function normalizeRegion(data) {
     budget -= lane.blocks.length;
   }
   if (!lanes.length && data.lanes?.length !== 0) return newRegion();
+  lanes = sanitizeMerges(lanes);
   return { v: MAGICBOX_VERSION, kind: "future", lanes, links: cleanLinks(data.links, lanes), updatedAt: Number(data.updatedAt) || 0 };
+}
+
+/* ---------- OpenWebSheet .ows data boundary (JSON only, no evaluator) ----------
+   OpenWebSheet stores cells as plain JSON with _columnId/_rowId/_value and
+   colSpan/rowSpan. We read only those data fields; references and evaluated
+   values are never executed or trusted. */
+function owsRawValue(block) {
+  if (block.type === "formula" && isValidFormula(block.formula || "")) return "=" + block.formula;
+  const raw = String(block.raw ?? block.value ?? "");
+  // OpenWebSheet evaluates a leading '=' with eval. Never emit an untrusted
+  // text cell in that form, even when it came from a hand-edited JSON file.
+  return raw.startsWith("=") ? "'" + raw : raw;
+}
+
+function owsReference(cell, c, r, width, height) {
+  return {
+    colSpan: width, rowSpan: height, formattedValue: "", evaluatedValue: "",
+    _columnId: c, _rowId: r, _value: cell, reference: null,
+  };
+}
+
+function owsAppearance(fmt) {
+  if (!fmt || typeof fmt !== "object") return null;
+  const style = [fmt.bold ? "bold" : "", fmt.italic ? "italic" : "", fmt.underline ? "underline" : ""].filter(Boolean).join(" ");
+  const horizontal = fmt.border === "all" || fmt.border === "top" || fmt.border === "bottom" || fmt.border === "horizontal";
+  const vertical = fmt.border === "all" || fmt.border === "left" || fmt.border === "right" || fmt.border === "vertical";
+  return {
+    background: fmt.background || null,
+    fontName: fmt.fontName && fmt.fontName !== "inherit" ? fmt.fontName : "Lato",
+    fontSize: fmt.fontSize || 12,
+    horizontalBorder: horizontal ? { style: 0, color: fmt.color || "#000000" } : null,
+    verticalBorder: vertical ? { style: 0, color: fmt.color || "#000000" } : null,
+    text: fmt.color || null,
+    textAlign: fmt.align === "center" ? 2 : fmt.align === "end" ? 0 : 1,
+    textStyle: style,
+  };
+}
+
+export function regionToOws(region) {
+  const lanes = (region && region.lanes) || [];
+  const grid = evaluateGrid(lanes);
+  const merges = mergeMap(region);
+  const byAnchor = new Map(merges.map((m) => [m.id, m]));
+  const anchorByCell = new Map();
+  for (const m of merges) {
+    const anchor = lanes[m.c1]?.blocks[m.r1 - 1];
+    if (!anchor) continue;
+    for (let c = m.c1; c <= m.c2; c++) for (let r = m.r1; r <= m.r2; r++) anchorByCell.set(cellRef(c, r - 1), { m, anchor });
+  }
+  const data = lanes.map((lane, c) => lane.blocks.map((block, r) => {
+    const ref = cellRef(c, r), covered = anchorByCell.get(ref), own = byAnchor.get(block.id);
+    const raw = owsRawValue(block);
+    const result = grid.results[ref];
+    const evaluated = block.type === "formula"
+      ? result?.error ? formatErrorFa(result.error) : String(grid.typed[ref] ?? "")
+      : raw;
+    const width = own ? own.c2 - own.c1 + 1 : 1, height = own ? own.r2 - own.r1 + 1 : 1;
+    return {
+      colSpan: width, rowSpan: height, formattedValue: evaluated, evaluatedValue: evaluated,
+      _columnId: c, _rowId: r, _value: raw,
+      reference: covered && !(covered.m.c1 === c && covered.m.r1 === r + 1)
+        ? owsReference(owsRawValue(covered.anchor), covered.m.c1, covered.m.r1 - 1, covered.m.c2 - covered.m.c1 + 1, covered.m.r2 - covered.m.r1 + 1)
+        : null,
+    };
+  }));
+  const appearance = lanes.map((lane, c) => lane.blocks.map((block) => owsAppearance(block.fmt)));
+  return {
+    sheets: [{
+      title: "Sheet1", data, appearance,
+      columnAppearance: [], rowAppearance: [], rowHeight: [], columnWidth: [],
+      scrollX: 0, scrollY: 0,
+      selection: { left: 0, top: 0, right: 0, bottom: 0, rowId: 0, columnId: 0 },
+    }],
+    activeSheetIndex: 0,
+  };
+}
+
+function owsFormat(appearance) {
+  if (!appearance || typeof appearance !== "object" || Array.isArray(appearance)) return undefined;
+  const style = String(appearance.textStyle || "");
+  const color = typeof appearance.text === "string" && /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(appearance.text) ? appearance.text : undefined;
+  const background = typeof appearance.background === "string" && (/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(appearance.background) || appearance.background === "transparent") ? appearance.background : undefined;
+  return cleanFormat({
+    bold: /(^|\s)bold(\s|$)/.test(style), italic: /(^|\s)italic(\s|$)/.test(style), underline: /(^|\s)underline(\s|$)/.test(style),
+    fontName: typeof appearance.fontName === "string" ? appearance.fontName : undefined,
+    fontSize: appearance.fontSize,
+    color, background,
+    align: appearance.textAlign === 2 ? "center" : appearance.textAlign === 0 ? "end" : "start",
+    border: appearance.horizontalBorder || appearance.verticalBorder ? "all" : undefined,
+  });
+}
+
+export function regionFromOws(input) {
+  let data = input;
+  if (typeof input === "string") {
+    try { data = JSON.parse(input.replace(/^\uFEFF/, "")); } catch (_) { throw new Error("فایل OWS JSON معتبر نیست."); }
+  }
+  if (!data || typeof data !== "object" || !Array.isArray(data.sheets) || !data.sheets.length) throw new Error("سند OWS پیدا نشد.");
+  const index = Number.isSafeInteger(data.activeSheetIndex) ? Math.max(0, Math.min(data.activeSheetIndex, data.sheets.length - 1)) : 0;
+  const sheet = data.sheets[index];
+  if (!sheet || typeof sheet !== "object" || !Array.isArray(sheet.data)) throw new Error("برگهٔ OWS معتبر نیست.");
+  if (sheet.data.length > 200) throw new Error("تعداد ستون‌های فایل بیش از محدودهٔ امن است.");
+  let total = 0;
+  const lanes = sheet.data.map((column, c) => {
+    if (column == null) return newLane("ستون " + laneKey(c), 0);
+    if (!Array.isArray(column) || column.length > 5000) throw new Error("سطر‌های فایل OWS معتبر نیست.");
+    total += column.length;
+    if (total > MAGICBOX_MAX_SELECTION_CELLS * 2) throw new Error("حجم شبکهٔ فایل بیش از محدودهٔ امن است.");
+    const blocks = column.map((cell, r) => {
+      if (!cell || typeof cell !== "object" || Array.isArray(cell)) return newBlock();
+      const rawValue = cell._value != null ? cell._value : cell.value;
+      if (rawValue != null && !["string", "number", "boolean"].includes(typeof rawValue)) throw new Error("مقدار سلول OWS معتبر نیست.");
+      const raw = rawValue == null ? "" : String(rawValue);
+      let parsed;
+      try { parsed = parseCellInput(raw); } catch (_) { throw new Error("فرمول یا مقدار سلول OWS معتبر نیست."); }
+      const block = {
+        ...newBlock(), type: parsed.type, raw: parsed.raw || raw,
+        value: parsed.type === "text" ? parsed.value : "", formula: parsed.type === "formula" ? parsed.formula : "",
+      };
+      const fmt = owsFormat(sheet.appearance?.[c]?.[r]);
+      if (fmt) block.fmt = fmt;
+      const width = cell.colSpan == null ? 1 : cell.colSpan, height = cell.rowSpan == null ? 1 : cell.rowSpan;
+      if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 || width > 200 || height > 5000) throw new Error("اندازهٔ ادغام OWS معتبر نیست.");
+      if (width > 1 || height > 1) block.merge = { c1: c, r1: r + 1, c2: c + width - 1, r2: r + height };
+      return block;
+    });
+    return { id: newLaneId(), name: "ستون " + laneKey(c), blocks: renumberLane(blocks) };
+  });
+  return normalizeRegion({ v: MAGICBOX_VERSION, kind: "ows", lanes, links: [], updatedAt: 0 });
 }
 
 export function loadRegion(storage) {
@@ -1690,7 +1950,7 @@ export function sortRange(region, bounds, col, desc = false) {
     });
     return { ...lane, blocks: renumberLane(blocks) };
   });
-  return { ...region, lanes };
+  return { ...region, lanes: clearMerges(lanes) };
 }
 
 export function findInRegion(region, query) {

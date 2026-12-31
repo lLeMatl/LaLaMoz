@@ -3102,7 +3102,7 @@ header.sticky .aop-topbar .aop-ai-chip-icon{display:block;flex:0 0 auto}
   padding:8px 14px;
   border-bottom:1px solid rgba(var(--accent-rgb),.35);
   background:rgba(var(--accent-rgb),.08);
-  color:var(--t-on-accent);font-size:12.5px;line-height:1.8;
+  color:var(--t-ink);font-size:12.5px;line-height:1.8;
 }
 .aop-fs-linkbar .aop-fs-tool{margin-inline-start:auto}
 /* فاصلهٔ دور شبکه روی بوم است، نه روی کادر اسکرول، تا سرستونِ چسبان از لبهٔ بالا بچسبد */
@@ -3126,7 +3126,7 @@ header.sticky .aop-topbar .aop-ai-chip-icon{display:block;flex:0 0 auto}
 .aop-fs-lane-name{
   width:100%;min-width:0;height:44px;padding:0 8px;
   border:1px solid transparent;border-radius:8px;background:transparent;
-  color:var(--t-on-accent);font:inherit;font-size:14px;font-weight:800;
+  color:var(--t-ink);font:inherit;font-size:14px;font-weight:800;
 }
 .aop-fs-lane-name::placeholder{color:var(--t-faint)}
 .aop-fs-lane-name:hover{border-color:var(--t-line)}
@@ -3239,7 +3239,7 @@ header.sticky .aop-topbar .aop-ai-chip-icon{display:block;flex:0 0 auto}
 }
 .aop-magic-chip.is-dep{border-style:dashed;cursor:pointer}
 .aop-magic-chip.is-dep:hover,.aop-magic-chip.is-dep:focus-visible{border-color:var(--accent);color:var(--t-on-accent)}
-.aop-magic-chip.is-link{border-color:rgba(var(--accent-rgb),.6);color:var(--t-on-accent)}
+.aop-magic-chip.is-link{border-color:rgba(var(--accent-rgb),.6);color:var(--accent)}
 .aop-magic-chip button{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0 2px;line-height:1}
 .aop-magic-chip-go:hover,.aop-magic-chip-go:focus-visible{color:var(--accent)}
 .aop-magic-chip-x{color:var(--t-mute)}
@@ -3701,6 +3701,12 @@ section.aop-quest-filters .aop-chip-count{border-radius:0;font-size:12px}
    ============================================================ */
 /* Remove the app shell's spare bottom padding only while the grid is open. */
 main.aop-main-fs-active{min-height:0;padding-bottom:var(--aop-fs-bottom,0px)}
+/* While the on-screen keyboard is open, the shell must use the visual viewport
+   height too; otherwise its 100dvh minimum leaves a blank document below the
+   keyboard. The class is scoped to the Magic Box fullscreen route. */
+html.aop-kb #aop-main.aop-main-fs-active #root,
+html.aop-kb #aop-main.aop-main-fs-active #root>div,
+html.aop-kb #aop-main.aop-main-fs-active #root>div>div{min-height:var(--aop-vh,100dvh)}
 .aop-route-magicbox{display:block;min-width:0}
 .aop-route-magicbox .aop-magicbox{min-height:0;display:block}
 .aop-route-magicbox .aop-magicbox>.aop-magic-board{flex:none}
@@ -3905,6 +3911,52 @@ main.aop-main-fs-active{min-height:0;padding-bottom:var(--aop-fs-bottom,0px)}
 }
 @media(prefers-reduced-motion:reduce){
   .aop-mb-toolbar{scroll-behavior:auto}
+}
+
+/* Narrow-screen spreadsheet controls: keep the primary actions in one row and
+   move the less frequent editing commands into an explicit, labelled panel.
+   The desktop toolbar is rendered by the original toolbar() function. */
+.aop-mb-mobile{flex:0 0 auto;min-width:0;border-bottom:1px solid var(--t-line);background:var(--t-s2)}
+.aop-mb-mobile-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px 8px}
+.aop-mb-mobile-primary .aop-mb-btn{width:100%;min-width:0;padding:0 4px;font-size:12px}
+.aop-mb-mobile-primary .aop-mb-btn[data-aop-action="advanced"]{border-color:rgba(var(--accent-rgb),.45);color:var(--accent)}
+.aop-mb-mobile-advanced{max-height:min(42vh,320px);overflow-y:auto;padding:8px;border-top:1px solid var(--t-line);overscroll-behavior:contain}
+.aop-mb-toolgroup{min-width:0;margin:0 0 8px;padding:0;border:0}
+.aop-mb-toolgroup:last-child{margin-bottom:0}
+.aop-mb-toolgroup-label{padding:0 0 5px;color:var(--t-mute);font-size:12px;font-weight:700;line-height:1.6}
+.aop-mb-toolrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.aop-mb-toolrow .aop-mb-btn,.aop-mb-toolrow .aop-mb-select{width:100%;min-width:0;padding:0 4px;font-size:12px}
+
+@media(max-width:600px){
+  .aop-mb-mobile{display:flex;flex:0 1 auto;flex-direction:column;min-height:0}
+  .aop-mb-mobile-advanced{flex:1 1 auto;min-height:0}
+  /* A phone shows one readable column at a time. The grid still has its own
+     horizontal scroll for additional columns; the document does not overflow. */
+  .aop-route-magicbox .aop-fs-page .aop-fs-canvas{--aop-lane-w:calc(100vw - 76px);padding:6px}
+  .aop-route-magicbox .aop-fs-lanes{gap:8px}
+  .aop-route-magicbox .aop-fs-lane,.aop-route-magicbox .aop-fs-lane-new{flex-basis:calc(100vw - 76px);max-width:calc(100vw - 76px)}
+  .aop-route-magicbox .aop-mb-rowrail{flex-basis:28px}
+  .aop-route-magicbox .aop-fs-lane{padding:6px}
+  .aop-route-magicbox .aop-fs-lane-head{margin:-6px -6px 6px;padding:2px 5px}
+  .aop-route-magicbox .aop-fs-lane .aop-magic-card{padding:7px}
+  .aop-route-magicbox .aop-fs-lane .aop-magic-input{min-height:48px;padding:8px}
+
+  /* Keep the prompt and its submit action side by side instead of adding a
+     second full-width row. The label remains associated with the textarea. */
+  .aop-fs-composer{padding:7px 9px;margin-bottom:6px;max-height:40%}
+  .aop-fs-request{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .aop-fs-request>label{grid-column:1/-1;grid-row:1;font-size:12px;line-height:18px}
+  .aop-fs-request textarea{grid-column:1;grid-row:2;min-width:0;height:64px;padding:6px 10px}
+  .aop-fs-request-actions{grid-column:2;grid-row:2;min-width:0}
+  .aop-fs-request-actions .aop-fs-submit{min-width:88px;padding:0 8px;font-size:12px}
+
+  /* Sixteen-pixel inputs prevent mobile browsers from zooming on focus. */
+  .aop-mb-formbar{gap:6px;padding:5px 8px}
+  .aop-fs-namebox{flex-basis:68px;width:68px;padding:0 4px;font-size:16px}
+  .aop-mb-fx{font-size:13px}
+  .aop-fs-formulainput{padding:0 8px;font-size:16px}
+  .aop-mb-select,.aop-mb-findbar input{font-size:16px}
+  .aop-fs-status{gap:6px;padding:4px 8px;font-size:12px}
 }
 
 /* Optional global softness: default leaves the original design untouched.
@@ -5346,4 +5398,91 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
   #root .aop-chat button.aop-skill-starter:hover,
   #root .aop-chat button.aop-send:hover:not(:disabled),
   #root .aop-chat button.aop-send:active:not(:disabled) { transform: none; }
+}
+
+/* OpenWebSheet-inspired ribbon. LaLaMoz owns the palette, Persian RTL and all
+   editing behavior; the upstream evaluator is deliberately not included. */
+.aop-mb-desktop{flex:0 0 auto;min-width:0;border-bottom:1px solid var(--t-line);background:var(--t-s2)}
+.aop-ows-ribbon{flex:0 0 auto;min-width:0;background:var(--t-s1)}
+.aop-ows-tabs{display:flex;align-items:flex-end;gap:2px;min-height:36px;padding:3px 8px 0;overflow-x:auto;overscroll-behavior-inline:contain;background:var(--accent);scrollbar-width:none}
+.aop-ows-tabs::-webkit-scrollbar{display:none}
+.aop-ows-tab{flex:0 0 auto;min-width:44px;min-height:32px;padding:0 12px;border:0;border-radius:7px 7px 0 0;background:transparent;color:var(--t-on-accent);font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.aop-ows-tab:hover,.aop-ows-tab:focus-visible{outline:2px solid var(--t-on-accent);outline-offset:-2px}
+.aop-ows-tab.is-active{background:var(--t-s1);color:var(--accent)}
+.aop-ows-panel{min-width:0;padding:6px 8px;overflow-x:visible;overscroll-behavior-inline:contain;background:linear-gradient(to top,var(--t-s2),var(--t-s1));scrollbar-width:thin}
+.aop-ows-panel-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;min-width:0}
+.aop-ows-group{display:flex;flex:0 0 auto;flex-direction:column;gap:4px;min-width:0;padding:4px 7px;border:1px solid var(--t-line);border-radius:7px;background:var(--t-s1)}
+.aop-ows-group-wide{flex:1 1 auto}
+.aop-ows-group-label{display:block;color:var(--t-mute);font-size:12px;font-weight:700;line-height:16px;text-align:center}
+.aop-ows-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px}
+.aop-ows-button{min-width:44px;min-height:44px;padding:0 8px;font-size:12px}
+.aop-ows-button.is-active{border-color:var(--accent);background:rgba(var(--accent-rgb),.16);color:var(--accent)}
+.aop-ows-select{min-width:76px;min-height:44px;font-size:12px}
+.aop-ows-color{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:58px;color:var(--t-mute);font-size:12px;line-height:16px}
+.aop-ows-color input{box-sizing:border-box;width:44px;height:28px;min-height:28px;padding:2px;border:1px solid var(--t-line);border-radius:5px;background:var(--t-s1);cursor:pointer}
+.aop-ows-formula-grid{display:grid;grid-template-columns:repeat(4,minmax(64px,1fr));gap:5px;min-width:280px}
+.aop-ows-about{display:flex;flex-direction:column;gap:5px;min-width:260px;max-width:620px;color:var(--t-ink);font-size:12px;line-height:1.8}
+.aop-ows-about a{color:var(--accent);font-weight:700}
+.aop-mb-desktop>.aop-mb-toolbar{flex-wrap:wrap;overflow-x:visible;row-gap:6px;border-top:1px solid var(--t-line);border-bottom:0;background:var(--t-s2)}
+.aop-magic-card.is-merged{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.aop-magic-input,.aop-magic-result{box-sizing:border-box}
+
+@media(max-width:1200px){
+  /* The advanced ribbon is a drawer, not an inline panel that squeezes the
+     spreadsheet to a few pixels. It overlays the workspace and scrolls itself. */
+  .aop-mb-mobile{display:flex;flex:0 1 auto;flex-direction:column;min-height:0;position:relative;z-index:20}
+  .aop-mb-mobile-advanced{position:absolute;inset-inline:0;top:100%;z-index:30;max-height:min(62vh,420px);padding:8px;border:1px solid var(--t-line);border-radius:10px;background:var(--t-s1);box-shadow:0 18px 40px rgba(0,0,0,.38);overflow-y:auto;overflow-x:hidden}
+  .aop-mb-mobile-advanced .aop-ows-ribbon{border:1px solid var(--t-line);border-radius:8px;overflow:visible}
+  .aop-mb-mobile-advanced .aop-ows-tabs{padding-inline:4px}
+  .aop-mb-mobile-advanced .aop-ows-tab{min-height:44px;padding:0 9px;font-size:12px}
+  .aop-mb-mobile-advanced .aop-ows-panel{padding:6px;overflow-x:visible}
+  .aop-mb-mobile-advanced .aop-ows-panel-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:6px}
+  .aop-mb-mobile-advanced .aop-ows-group{min-width:0;padding:4px}
+  .aop-mb-mobile-advanced .aop-ows-group-wide{grid-column:1/-1}
+  .aop-mb-mobile-advanced .aop-ows-controls{justify-content:flex-start}
+  .aop-mb-mobile-advanced .aop-ows-group-label{font-size:12px}
+  .aop-mb-mobile-advanced .aop-ows-button,.aop-mb-mobile-advanced .aop-ows-select{min-height:44px;font-size:12px}
+  .aop-mb-mobile-advanced .aop-ows-color{font-size:12px}
+  .aop-mb-mobile-advanced .aop-ows-formula-grid{grid-template-columns:repeat(2,minmax(64px,1fr));min-width:0}
+  .aop-mb-mobile-advanced .aop-ows-about{min-width:0;max-width:none}
+}
+@media(max-width:360px){
+  .aop-mb-mobile-advanced .aop-ows-panel-row{grid-template-columns:minmax(0,1fr)}
+  .aop-mb-mobile-advanced .aop-ows-group-wide{grid-column:auto}
+}
+
+/* Rectangular optional surface used by the professional view and by merges. */
+.aop-ows-grid{--aop-ows-cell-min-h:56px;display:grid;width:max-content;min-width:100%;overflow:visible;border:1px solid var(--t-line);border-radius:8px;background:var(--t-s1)}
+.aop-ows-corner,.aop-ows-colhead,.aop-ows-rowhead{position:sticky;z-index:5;background:var(--t-s2);border:1px solid var(--t-line)}
+.aop-ows-corner{top:0;inset-inline-start:0;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:var(--t-mute);font-family:var(--font-tech);font-size:12px}
+.aop-ows-colhead{top:0;display:flex;align-items:center;gap:4px;min-width:0;padding:2px 4px}
+.aop-ows-colhead .aop-fs-colhead{flex:0 0 30px;min-height:34px;margin:0}
+.aop-ows-colhead .aop-fs-lane-name{height:34px;min-height:34px;padding:0 4px;font-size:12px}
+.aop-ows-rowhead{inset-inline-start:0;width:auto;min-width:44px;min-height:0;height:auto;padding:0;border-inline-end:1px solid var(--t-line)}
+.aop-ows-cell-wrap{display:flex;min-width:0;min-height:0}
+.aop-ows-cell-wrap>.aop-magic-step{display:flex;flex:1 1 auto;min-width:0;min-height:0}
+.aop-ows-cell-wrap .aop-magic-card{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:6px;row-gap:2px;flex:1 1 auto;width:100%;height:auto;min-height:var(--aop-ows-cell-min-h,56px);border-radius:0;padding:4px 6px}
+.aop-ows-cell-wrap.is-merged .aop-magic-card{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.aop-ows-cell-wrap .aop-magic-card-head{grid-column:1;grid-row:1 / span 2;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:2px;flex-wrap:nowrap}
+.aop-ows-cell-wrap .aop-magic-label{max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.aop-ows-cell-wrap .aop-magic-slot{min-width:28px;height:20px;padding:0 4px}
+.aop-ows-cell-wrap .aop-magic-input{grid-column:2;grid-row:1;flex:0 0 auto;width:100%;height:44px;min-height:44px;padding:4px 6px;font-size:14px;line-height:1.5;overflow:auto}
+.aop-ows-cell-wrap .aop-magic-result{grid-column:2;grid-row:2;font-size:12px;line-height:1.3}
+.aop-ows-cell-wrap .aop-magic-result.is-live{grid-row:1 / span 2;font-size:16px}
+/* A formula has both an editor and a result. Put the result below the cell
+   reference instead of adding a third row: the editor spans the two compact
+   rows, so a formula cannot make only its spreadsheet row taller. */
+.aop-ows-cell-wrap .aop-magic-card.is-formula{grid-template-columns:auto minmax(0,1fr);grid-template-rows:20px 16px;column-gap:6px;row-gap:2px}
+.aop-ows-cell-wrap .aop-magic-card.is-formula .aop-magic-card-head{grid-column:1;grid-row:1;min-width:0;max-width:54px;flex-direction:row;align-items:center;gap:4px}
+.aop-ows-cell-wrap .aop-magic-card.is-formula .aop-magic-input{grid-column:2;grid-row:1 / span 2;height:44px!important;min-height:44px!important}
+.aop-ows-cell-wrap .aop-magic-card.is-formula .aop-magic-result{grid-column:1;grid-row:2;max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px!important;line-height:1.3!important}
+.aop-ows-cell-wrap .aop-mb-rel{display:none}
+.aop-ows-cell-wrap .aop-mb-fillhandle{inset-inline-end:2px;bottom:2px}
+
+@media(max-width:600px){
+  .aop-ows-grid{--aop-ows-cell-min-h:56px}
+  .aop-ows-corner,.aop-ows-rowhead{min-width:36px}
+  .aop-ows-colhead .aop-fs-lane-name{display:none}
+  .aop-ows-cell-wrap .aop-magic-card{padding:4px 6px}
+  .aop-ows-cell-wrap .aop-magic-input{height:44px;min-height:44px;padding:4px 6px;font-size:16px}
 }
