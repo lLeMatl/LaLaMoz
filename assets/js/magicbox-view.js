@@ -281,11 +281,6 @@ export function AopMagicBoxView({
   const [region, setRegion] = React.useState(() => engine.loadRegion(SafeStore()));
   const [gridMode, setGridMode] = React.useState(() => engine.hasMerges(region));
   const [view, setView] = React.useState("board");
-  const [compact, setCompact] = React.useState(() => {
-    if (typeof globalThis.matchMedia !== "function") return false;
-    return globalThis.matchMedia("(max-width: 1200px)").matches;
-  });
-  const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [ribbonTab, setRibbonTab] = React.useState("home");
   const [busy, setBusy] = React.useState("");
   const [error, setError] = React.useState("");
@@ -377,20 +372,10 @@ export function AopMagicBoxView({
   }, []);
 
   React.useEffect(() => {
-    const media = typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(max-width: 1200px)") : null;
-    const fit = () => setCompact(!!media?.matches);
-    fit();
-    media?.addEventListener?.("change", fit);
-    if (typeof globalThis.addEventListener !== "function") return () => media?.removeEventListener?.("change", fit);
-    globalThis.addEventListener("resize", fit);
-    return () => { globalThis.removeEventListener("resize", fit); media?.removeEventListener?.("change", fit); };
-  }, []);
-
-  React.useEffect(() => {
     const fit = () => {
       const el = instructionRef.current;
       if (!el) return;
-      const base = compact ? 64 : 44;
+      const base = 44;
       el.style.height = base + "px";
       el.style.height = (el.value ? Math.min(80, Math.max(base, el.scrollHeight + 2)) : base) + "px";
     };
@@ -398,7 +383,7 @@ export function AopMagicBoxView({
     if (typeof globalThis.addEventListener !== "function") return undefined;
     globalThis.addEventListener("resize", fit);
     return () => globalThis.removeEventListener("resize", fit);
-  }, [view, compact]);
+  }, [view]);
 
   const hasLive = React.useMemo(() => region.lanes.some((l) => l.blocks.some((b) => b.type === "live")), [region.lanes]);
   React.useEffect(() => {
@@ -1162,52 +1147,6 @@ export function AopMagicBoxView({
       ));
   }
 
-  function toolGroup(title, controls) {
-    return AopH("fieldset", { className: "aop-mb-toolgroup" },
-      AopH("legend", { className: "aop-mb-toolgroup-label" }, title), controls);
-  }
-
-  function mobileToolbar() {
-    if (!compact) return toolbar();
-    const tool = (key, label, title, disabled, fn, extra = {}) => AopH("button", {
-      key, type: "button", className: "aop-mb-btn", "data-aop-action": key,
-      title, "aria-label": title, disabled: !!disabled, onClick: fn, ...extra,
-    }, label);
-    const activeFmt = activeBlock?.fmt || {};
-    return AopH("div", { className: "aop-mb-mobile" },
-      AopH("div", { className: "aop-mb-mobile-primary", role: "toolbar", "aria-label": "ابزارهای اصلی مینی اکسل" },
-        tool("undo", "↶ واگرد", "واگرد (Ctrl+Z)", !historyRef.current.canUndo, actions.undo),
-        tool("redo", "↷ بازگرد", "بازگرد (Ctrl+Y)", !historyRef.current.canRedo, actions.redo),
-        tool("find", "⌕ جستجو", "جستجو و جایگزینی", false, () => setFindOpen((v) => !v)),
-        tool("advanced", compact && !advancedOpen ? "⚙ ابزارها" : "× بستن",
-          compact && !advancedOpen ? "نمایش همهٔ ابزارهای مینی اکسل" : "بستن ابزارهای پیشرفته",
-          false, () => setAdvancedOpen((value) => !value), { "aria-expanded": advancedOpen, "aria-controls": "aop-mb-advanced-panel" })),
-      advancedOpen && AopH("div", { id: "aop-mb-advanced-panel", className: "aop-mb-mobile-advanced", role: "region", "aria-label": "ابزارهای پیشرفته مینی اکسل" },
-        ribbon(),
-        toolGroup("سطر و ستون", AopH("div", { className: "aop-mb-toolrow" },
-          tool("row-insert", "+ سطر", "درج سطر بالا", false, () => actions.rowOp("insert")),
-          tool("row-delete", "− سطر", "حذف سطر", false, () => actions.rowOp("delete")),
-          tool("col-insert", "+ ستون", "درج ستون چپ", false, () => actions.colOp("insert")),
-          tool("col-delete", "− ستون", "حذف ستون", false, () => actions.colOp("delete")))),
-        toolGroup("فرمت و مرتب‌سازی", AopH("div", { className: "aop-mb-toolrow" },
-          tool("bold", "B", "پررنگ کردن سلول‌های انتخاب‌شده", false, () => actions.format({ bold: !activeFmt.bold })),
-          AopH("select", { key: "align", className: "aop-mb-select", "aria-label": "تراز متن",
-            value: activeFmt.align || "start", onChange: (ev) => actions.format({ align: ev.target.value }) },
-            ALIGN_ORDER.map((k) => AopH("option", { key: k, value: k }, ALIGN_LABELS[k]))),
-          AopH("select", { key: "numfmt", className: "aop-mb-select", "aria-label": "قالب عددی",
-            value: activeFmt.num || "general", onChange: (ev) => actions.format({ num: ev.target.value }) },
-            Object.entries(NUM_LABELS).map(([k, v]) => AopH("option", { key: k, value: k }, v))),
-          tool("sort-asc", "↑ مرتب", "مرتب‌سازی صعودی ستون انتخاب‌شده", false, () => actions.sort(false)),
-          tool("sort-desc", "↓ مرتب", "مرتب‌سازی نزولی ستون انتخاب‌شده", false, () => actions.sort(true)))),
-        toolGroup("پرونده و راهنما", AopH("div", { className: "aop-mb-toolrow" },
-          tool("import", "واردات", "واردات فایل CSV/TSV/JSON", false, () => fileRef.current?.click()),
-          tool("export-csv", "CSV", "صادرات به CSV (مقادیر محاسبه‌شده)", false, () => actions.download(",", "csv")),
-          tool("export-tsv", "TSV", "صادرات به TSV برای اکسل", false, () => actions.download("\t", "tsv")),
-          tool("export-ows", "OWS", "صادرات سند OpenWebSheet", false, actions.downloadOws),
-          tool("guide", "؟ راهنما", "آموزش و میان‌برها", false, () => setView("guide")))))
-    );
-  }
-
   /* ---------- نوار فرمول و جعبهٔ نشانی ---------- */
   function formulaBar() {
     return AopH("div", { className: "aop-mb-formbar" },
@@ -1333,7 +1272,7 @@ export function AopMagicBoxView({
       className: "aop-fs-page" + (gridMode ? " aop-fs-grid-mode" : ""), ref: pageRef, "aria-label": "مینی اکسل", dir: "rtl", lang: "fa",
       style: { "--aop-lane-w": layout.width + "px", "--aop-cell-min-h": layout.height + "px" },
     },
-    mobileToolbar(),
+    toolbar(),
     formulaBar(),
     composer(),
     findBar(),
@@ -1462,7 +1401,7 @@ export function AopMagicBoxView({
           onChange: (ev) => {
             setInstruction(ev.target.value);
             const el = ev.target;
-            const base = compact ? 64 : 44;
+            const base = 44;
             el.style.height = base + "px";
             el.style.height = (el.value ? Math.min(80, Math.max(base, el.scrollHeight + 2)) : base) + "px";
           },
@@ -1536,7 +1475,7 @@ export function AopMagicBoxView({
     return AopH("div", {
       className: "aop-ows-grid", role: "grid", "aria-label": "شبکهٔ حرفه‌ای مینی اکسل",
       style: {
-        gridTemplateColumns: "44px repeat(" + Math.max(1, lanes.length) + ", minmax(120px, var(--aop-lane-w, 240px)))",
+        gridTemplateColumns: "44px repeat(" + Math.max(1, lanes.length) + ", var(--aop-lane-w, 240px))",
         gridTemplateRows: "44px repeat(" + maxRows + ", minmax(var(--aop-ows-cell-min-h, 56px), auto))",
       },
     }, cells);

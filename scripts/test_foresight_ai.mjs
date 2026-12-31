@@ -208,17 +208,18 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-ref="C10"] .aop-magic-result')?.textContent.includes('۲۴'));
   for(const width of [320,390,540]){
     await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
-    await page.waitForSelector('.aop-mb-mobile-primary');
+    await page.waitForSelector('.aop-mb-desktop');
     await page.evaluate(()=>document.querySelector('.aop-fs-scroll').scrollTo({left:0,top:0,behavior:'instant'}));
     const fit=await page.evaluate(()=>{
       const grid=document.querySelector('.aop-fs-scroll'),board=grid.getBoundingClientRect();
       const first=document.querySelector('.aop-fs-lane').getBoundingClientRect();
       return {visible:first.left>=board.left-1&&first.right<=board.right+1,width:first.width,
+        desktop:!!document.querySelector('.aop-mb-desktop'),mobile:!!document.querySelector('.aop-mb-mobile-primary'),
         horizontal:grid.scrollWidth>grid.clientWidth,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
     });
-    // Phones keep desktop-style fixed-width columns; two-dimensional panning is
-    // intentional for a spreadsheet, but the document itself must not overflow.
-    if(!fit.visible||fit.width<180||fit.width>240||!fit.horizontal||fit.documentOverflow>1)
+    // Phones keep the desktop ribbon and fixed-width columns; two-dimensional
+    // panning is intentional for a spreadsheet, but the document must not overflow.
+    if(!fit.visible||!fit.desktop||fit.mobile||fit.width<180||fit.width>240||!fit.horizontal||fit.documentOverflow>1)
       throw new Error('Mobile column/reflow layout is wrong at '+width+': '+JSON.stringify(fit));
     const panned=await page.evaluate(()=>{
       const grid=document.querySelector('.aop-fs-scroll'),before=grid.scrollLeft;
@@ -261,5 +262,5 @@ try {
   if(await page.$('.aop-magic-card'))throw new Error('Deleted cells resurrected after reload');
   await page.evaluate(()=>document.querySelector('.aop-fs-lane-new').click());
   await page.waitForSelector('.aop-magic-card');
-  console.log('PASS — prompt-only cells/grid/layout, invalid/stale/cancel protection and compact button ('+calls+' calls).');
+  console.log('PASS — prompt-only cells/grid/layout, invalid/stale/cancel protection and desktop ribbon ('+calls+' calls).');
 } finally {await browser.close();await new Promise(r=>server.close(r));}
