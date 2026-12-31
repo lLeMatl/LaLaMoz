@@ -160,8 +160,8 @@ const mobileControls=await page.evaluate(()=>{
     buttons:buttons.map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height,text:b.textContent};}),
     laneWidth:lane?.width,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
 });
-if(!mobileControls.primary||mobileControls.desktop||mobileControls.buttons.length!==4||mobileControls.buttons.some(b=>b.left<0||b.right>mobileControls.viewport||b.height<44)||mobileControls.laneWidth<280||mobileControls.documentOverflow>1)
-  failures.push('Mobile primary controls/readable column: '+JSON.stringify(mobileControls));
+if(!mobileControls.primary||mobileControls.desktop||mobileControls.buttons.length!==4||mobileControls.buttons.some(b=>b.left<0||b.right>mobileControls.viewport||b.height<44)||mobileControls.laneWidth<180||mobileControls.laneWidth>240||mobileControls.documentOverflow>1)
+  failures.push('Mobile primary controls/desktop-width column: '+JSON.stringify(mobileControls));
 await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]')?.click());
 await page.waitForSelector('.aop-mb-mobile-advanced');
 const advancedControls=await page.evaluate(()=>({groups:document.querySelectorAll('.aop-mb-toolgroup').length,

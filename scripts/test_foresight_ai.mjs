@@ -216,9 +216,9 @@ try {
       return {visible:first.left>=board.left-1&&first.right<=board.right+1,width:first.width,
         horizontal:grid.scrollWidth>grid.clientWidth,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
     });
-    // Phones use one readable column at a time; two-dimensional panning is
+    // Phones keep desktop-style fixed-width columns; two-dimensional panning is
     // intentional for a spreadsheet, but the document itself must not overflow.
-    if(!fit.visible||fit.width<Math.min(280,width-76)-1||!fit.horizontal||fit.documentOverflow>1)
+    if(!fit.visible||fit.width<180||fit.width>240||!fit.horizontal||fit.documentOverflow>1)
       throw new Error('Mobile column/reflow layout is wrong at '+width+': '+JSON.stringify(fit));
     const panned=await page.evaluate(()=>{
       const grid=document.querySelector('.aop-fs-scroll'),before=grid.scrollLeft;
