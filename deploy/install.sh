@@ -133,15 +133,24 @@ ln -sfn "$REL" "$BASE/current"
 ln -sfn "$BASE/shared/.env" "$BASE/current/backend/.env"
 
 echo "── ۷) migration و collectstatic ──"
-sudo -u "$APP_USER" bash -c "set -a; source '$BASE/shared/.env'; set +a; \
-  cd '$BASE/current/backend' && \
-  '$BASE/venv/bin/python' manage.py migrate --noinput && \
-  '$BASE/venv/bin/python' manage.py createcachetable django_cache --database default && \
-  '$BASE/venv/bin/python' manage.py collectstatic --noinput"
+# Load the environment as data, never as shell code.  The helper is part of the
+# release so a malicious value cannot execute during migration.
+[[ -f "$REL/deploy/ci/env_command.py" ]] || { echo "environment runner missing from release" >&2; exit 1; }
+run_with_env() {
+  sudo -u "$APP_USER" "$BASE/venv/bin/python" "$REL/deploy/ci/env_command.py" "$BASE/shared/.env" "$@"
+}
+(
+  cd "$BASE/current/backend" &&
+  run_with_env "$BASE/venv/bin/python" manage.py migrate --noinput &&
+  run_with_env "$BASE/venv/bin/python" manage.py createcachetable django_cache --database default &&
+  run_with_env "$BASE/venv/bin/python" manage.py collectstatic --noinput
+)
 
 if [[ -n "${DJANGO_SUPERUSER_USERNAME:-}" && -n "${DJANGO_SUPERUSER_PASSWORD:-}" ]]; then
-  sudo -u "$APP_USER" bash -c "set -a; source '$BASE/shared/.env'; set +a; \
-    cd '$BASE/current/backend' && '$BASE/venv/bin/python' manage.py createsuperuser --noinput || true"
+  (
+    cd "$BASE/current/backend" &&
+    run_with_env "$BASE/venv/bin/python" manage.py createsuperuser --noinput || true
+  )
 fi
 
 echo "── ۸) سرویس systemd ──"

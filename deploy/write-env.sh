@@ -17,6 +17,8 @@ set +x
 
 BASE=${AOP_BASE:-/opt/aop}
 ENVF="$BASE/shared/.env"
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ENV_COMMAND="$SCRIPT_DIR/ci/env_command.py"
 PAIRS=(); ALLOW=""; RESTART=0; USE_STDIN=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -29,14 +31,34 @@ while [[ $# -gt 0 ]]; do
 done
 [[ $EUID -eq 0 ]] || { echo "خطا: با root اجرا کنید"; exit 1; }
 [[ -f "$ENVF" ]] || { echo "✖ $ENVF پیدا نشد (نصب ناقص است)"; exit 1; }
+[[ -f "$ENV_COMMAND" ]] || { echo "environment runner missing from release" >&2; exit 1; }
 
 if [[ "$USE_STDIN" == "1" ]]; then
   # هر خط KEY=VALUE؛ خطوط خالی/نظر و بدون '=' نادیده گرفته می‌شوند
   while IFS= read -r line; do
     line="$(printf '%s' "$line" | tr -d '\r')"
     [[ -z "$line" || "$line" == \#* ]] && continue
-    [[ "$line" == *=* ]] && PAIRS+=("$line")
+    [[ "$line" == *=* ]] || { echo "invalid environment input" >&2; exit 2; }
+    PAIRS+=("$line")
   done
+fi
+
+# Validate every assignment before creating a backup or changing the live file.
+# Check the raw key here as well: stdin may contain export/whitespace syntax that
+# the general dotenv reader accepts, but this writer must not silently skip it.
+for pair in "${PAIRS[@]}"; do
+  [[ "$pair" == *=* && "$pair" != *$'\n'* && "$pair" != *$'\r'* ]] || {
+    echo "invalid environment assignment" >&2; exit 2;
+  }
+  key="${pair%%=*}"
+  [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || {
+    echo "invalid environment key" >&2; exit 2;
+  }
+done
+# The helper reads stdin so secret values never become command-line arguments.
+if ! printf '%s\n' "${PAIRS[@]}" | "$BASE/venv/bin/python" "$ENV_COMMAND" --validate >/dev/null 2>&1; then
+  echo "invalid or unsafe environment assignment" >&2
+  exit 2
 fi
 
 # ۰) مجوز و مالکیت: root مالک بماند، گروه aop فقط خواندن (همان چیزی که systemd لازم دارد)
@@ -100,10 +122,9 @@ fi
 # ۴) اعتبارسنجی: سرویس باید بتواند با این env بالا بیاید (بدون چاپ مقدار)
 chown root:aop "$ENVF" 2>/dev/null || chown root:root "$ENVF" 2>/dev/null || true
 chmod 640 "$ENVF"
-set -a; source "$ENVF"; set +a
 export DJANGO_SETTINGS_MODULE=config.settings.prod
 cd "$BASE/current/backend"
-if "$BASE/venv/bin/python" -c "import django;django.setup();print('env ok')" >/dev/null 2>&1; then
+if "$BASE/venv/bin/python" "$ENV_COMMAND" "$ENVF" "$BASE/venv/bin/python" -c "import django;django.setup();print('env ok')" >/dev/null 2>&1; then
   echo "✓ env با تنظیمات production سازگار است"
 else
   echo "✖ env با تنظیمات production سازگار نیست — پشتیبان: $BAK"

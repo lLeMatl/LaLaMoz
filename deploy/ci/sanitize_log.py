@@ -34,13 +34,13 @@ _ASSIGNMENT = re.compile(
     r"(?<![A-Za-z0-9_])(?P<key>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?P<value>[^\s;]+)"
 )
 _SENSITIVE_LABEL = re.compile(
-    r"(?i)\b(?:secret|token|password|passwd|api[_ -]?key|private[_ -]?key|"
+    r"(?i)\b(?:secret|token|password|passwd|pwd|pass|api[_ -]?key|private[_ -]?key|"
     r"authorization|cookie|sessionid|csrftoken|signature)\b\s*[:=]"
 )
 _SENSITIVE_VALUE = re.compile(
     r"(?i)(?:\bBearer\s+\S+|\bsha256=[0-9a-f]{16,}|"
-    r"(?:sessionid|csrftoken|token|key|secret|password)=[^\s&;]+|"
-    r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"
+    r"(?:sessionid|csrftoken|token|key|secret|password|pwd|pass)=[^\s&;]+|"
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----)"
 )
 # A URL userinfo component can contain credentials even when the surrounding
 # diagnostic field is allowlisted (for example, host=https://user:pass@host).
@@ -49,9 +49,10 @@ _SENSITIVE_WORD = re.compile(
     r"(?i)(?:api[_ -]?key|private[_ -]?key|password|passwd|secret|token|"
     r"cookie|authorization|sessionid|csrftoken)"
 )
+_PRIVATE_KEY_BEGIN = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
+_PRIVATE_KEY_END = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----")
 _PRIVATE_KEY_BLOCK = re.compile(
-    r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----.*?"
-    r"-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----",
+    _PRIVATE_KEY_BEGIN.pattern + r".*?" + _PRIVATE_KEY_END.pattern,
     re.DOTALL,
 )
 _LONG_TOKEN = re.compile(r"(?<![A-Za-z0-9])[A-Za-z0-9_-]{48,}(?![A-Za-z0-9])")
@@ -73,6 +74,11 @@ def _safe_assignment(key: str, value: str) -> bool:
 def sanitize_text(text: str) -> str:
     """Return text with credentials and unknown assignment values removed."""
     text = _PRIVATE_KEY_BLOCK.sub("[REDACTED PRIVATE KEY]", text)
+    # A truncated key block must not leak its following lines as ordinary
+    # diagnostics.  Keep only the safe prefix and fail closed from the marker.
+    incomplete_key = _PRIVATE_KEY_BEGIN.search(text)
+    if incomplete_key:
+        text = text[:incomplete_key.start()] + "[REDACTED PRIVATE KEY]\n"
     output: list[str] = []
     for original in text.splitlines():
         line = original

@@ -55,24 +55,27 @@ jobs:
           echo "==2 coarena from VPS =="
           curl -s -o /dev/null -w '%{http_code}\n' --max-time 8 https://coarena.ai/api/v1/models
           echo "==3 brain: deploy-user .env access =="
-          if [ -r /opt/aop/shared/.env ]; then
+          if [ -r /opt/aop/shared/.env ] && [ -f /opt/aop/current/deploy/ci/env_command.py ]; then
             echo "env_readable=yes (unusual — .env should be 600 root)"
             cd /opt/aop/current/backend 2>/dev/null || cd /opt/aop/current || { echo cd_fail; exit 0; }
-            set -a; . /opt/aop/shared/.env; set +a
             PY=/opt/aop/venv/bin/python
             [ -x "$PY" ] || PY=python3
-            "$PY" manage.py shell -c "from django.conf import settings; from apps.arman import brain; print('cfg', getattr(settings,'ARMAN_ENABLED',None), getattr(settings,'AI_PROXY_ENABLED',None), len(brain._keys()), brain.available())" 2>&1 | tail -3
-            echo "==4 one real brain call =="
-            "$PY" manage.py shell -c "from apps.arman import brain
-            try:
-                out = brain.complete('فقط کلمه سلام را برگردان.', [{'role':'user','content':'سلام'}], temperature=0)
-                print('brain_call OK', len(out))
-            except Exception as e:
-                print('brain_call FAIL', type(e).__name__)" 2>&1 | tail -3
+            if "$PY" /opt/aop/current/deploy/ci/env_command.py /opt/aop/shared/.env "$PY" manage.py shell -c "from apps.arman import brain; raise SystemExit(0 if brain.available() else 1)" >/dev/null 2>&1; then
+              echo "brain_available=yes"
+            else
+              echo "brain_available=no"
+            fi
+            echo "==4 one real brain call (output suppressed) =="
+            if "$PY" /opt/aop/current/deploy/ci/env_command.py /opt/aop/shared/.env "$PY" manage.py shell -c "from apps.arman import brain
+          out = brain.complete('فقط کلمه سلام را برگردان.', [{'role':'user','content':'سلام'}], temperature=0)
+          raise SystemExit(0 if isinstance(out, str) and out else 1)" >/dev/null 2>&1; then
+              echo "brain_call=ok"
+            else
+              echo "brain_call=failed"
+            fi
           else
-            echo "env_readable=no (expected: .env is 600 root)"
-            echo "-- brain status from root-written diag (arman-diag.log) --"
-            tail -8 /opt/aop/shared/arman-diag.log 2>&1 | cut -c1-220
+            echo "env_readable=no_or_safe_runner_missing"
+            if [ -f /opt/aop/shared/arman-diag.log ]; then echo "diag_log=present"; else echo "diag_log=missing"; fi
           fi
           echo "==5 recent arman log lines =="
           timeout 20 journalctl -u aop-gunicorn --since '-3 days' --no-pager 2>/dev/null | grep -aiE 'arman|brain' | tail -10 | cut -c1-200

@@ -33,12 +33,31 @@ TARBALL="$BASE/incoming/aop-release-latest.tar.gz"
 LOCK="$BASE/shared/.pull-latest.lock"
 
 # پیش‌فرض‌ها؛ با deploy-source.env (نوشته‌شده توسط setup-auto-pull.sh) بازنویسی می‌شوند.
+# This file is root-consumed configuration, not shell code.  Parse only the two
+# known keys and validate them before using them in URLs or Git commands.
 REPO="lLeMatl/LaLaMoz"
 BRANCH="main"
-[[ -f "$SOURCE_ENV" ]] && . "$SOURCE_ENV"
+if [[ -f "$SOURCE_ENV" ]]; then
+  REPO=""
+  BRANCH=""
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line=${line%$'\r'}
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    [[ "$line" == *=* ]] || { echo "invalid deploy source configuration" >&2; exit 1; }
+    key=${line%%=*}; value=${line#*=}
+    case "$key" in
+      REPO) REPO=$value ;;
+      BRANCH) BRANCH=$value ;;
+      *) echo "invalid deploy source key" >&2; exit 1 ;;
+    esac
+  done < "$SOURCE_ENV"
+fi
 # مقدار خالی را به پیش‌فرض برمی‌گرداند (اگر فایل چیزی را خالی گذاشته باشد).
 [[ -z "${REPO:-}" ]] && REPO="lLeMatl/LaLaMoz"
 [[ -z "${BRANCH:-}" ]] && BRANCH="main"
+[[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$REPO" != *..* ]] || { echo "invalid deploy repository" >&2; exit 1; }
+[[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ && "$BRANCH" != *..* && "$BRANCH" != /* && "$BRANCH" != *- ]] \
+  || { echo "invalid deploy branch" >&2; exit 1; }
 
 # ── تجزیهٔ آرگومان ──
 FROM_REQUEST=0

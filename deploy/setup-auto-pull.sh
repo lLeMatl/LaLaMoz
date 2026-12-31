@@ -24,6 +24,9 @@ set +x
 BASE=${AOP_BASE:-/opt/aop}
 REPO=${AOP_PULL_REPO:-lLeMatl/LaLaMoz}
 BRANCH=${AOP_PULL_BRANCH:-main}
+[[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$REPO" != *..* ]] || { echo "invalid repository name" >&2; exit 2; }
+[[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ && "$BRANCH" != *..* && "$BRANCH" != /* && "$BRANCH" != *- ]] \
+  || { echo "invalid branch name" >&2; exit 2; }
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 say()  { printf '\n\033[1;36m%s\033[0m\n' "$*"; }

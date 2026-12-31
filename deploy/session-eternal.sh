@@ -10,8 +10,8 @@
 #      مسیر فایل به مدیر نمایش داده می‌شود.
 # اجرا با root:  sudo bash /opt/aop/current/deploy/session-eternal.sh [--age SEC] [--adopt USER] [--quiet]
 set -euo pipefail
-# This script sources the production environment; inherited xtrace must not
-# expose its values in update.log or a terminal transcript.
+# This script loads the production environment as data; inherited xtrace must
+# not expose its values in update.log or a terminal transcript.
 set +x
 umask 077
 
@@ -34,7 +34,10 @@ done
 BASE=${AOP_BASE:-/opt/aop}
 ENVF="$BASE/shared/.env"
 PY="$BASE/venv/bin/python"
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+ENV_COMMAND="$SCRIPT_DIR/ci/env_command.py"
 [[ -f "$ENVF" ]] || { echo "✖ $ENVF پیدا نشد (نصب ناقص است)"; exit 1; }
+[[ -f "$ENV_COMMAND" ]] || { echo "environment runner missing from release" >&2; exit 1; }
 if [[ -n "$ADOPT" && ! "$ADOPT" =~ ^[A-Za-z0-9_.@-]+$ ]]; then
   echo "خطا: نام کاربر --adopt نامعتبر است" >&2
   exit 2
@@ -61,11 +64,11 @@ fi
 
 # ── ۲) تمدید نشست‌های موجود + ساخت نشست برای کاربران فعال ──
 cd "$BASE/current/backend"
-set -a; source "$ENVF"; set +a
 export DJANGO_SETTINGS_MODULE=config.settings.prod
 # --adopt <username>: فقط اگر بخواهید، یک نشست تازه برای همان کاربر ساخته و کوکی‌اش
 # را در فایل root-only ذخیره می‌کند؛ مقدار آن چاپ نمی‌شود.
-PYTHONPATH="$BASE/current/backend" "$PY" - "$AGE" "$ADOPT" <<'PYEOF'
+# The helper loads .env literally before exec'ing Django; no shell source/eval.
+PYTHONPATH="$BASE/current/backend" "$PY" "$ENV_COMMAND" "$ENVF" "$PY" - "$AGE" "$ADOPT" <<'PYEOF'
 import datetime as dt
 import os
 import sys
