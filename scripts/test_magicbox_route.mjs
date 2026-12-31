@@ -166,8 +166,10 @@ await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]')?.
 await page.waitForSelector('.aop-mb-mobile-advanced');
 const advancedControls=await page.evaluate(()=>({groups:document.querySelectorAll('.aop-mb-toolgroup').length,
   importButton:!!document.querySelector('.aop-mb-mobile-advanced [data-aop-action="import"]'),
-  closeButton:!!document.querySelector('[data-aop-action="advanced"]')}));
-if(advancedControls.groups!==3||!advancedControls.importButton||!advancedControls.closeButton)failures.push('Mobile advanced controls: '+JSON.stringify(advancedControls));
+  closeButton:!!document.querySelector('[data-aop-action="advanced"]'),
+  expanded:document.querySelector('[data-aop-action="advanced"]')?.getAttribute('aria-expanded'),
+  panelId:document.querySelector('.aop-mb-mobile-advanced')?.id}));
+if(advancedControls.groups!==3||!advancedControls.importButton||!advancedControls.closeButton||advancedControls.expanded!=='true'||advancedControls.panelId!=='aop-mb-advanced-panel')failures.push('Mobile advanced controls: '+JSON.stringify(advancedControls));
 await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]').click());
 await page.waitForFunction(()=>!document.querySelector('.aop-mb-mobile-advanced'));
 await page.evaluate(()=>document.querySelector('.vc-consent-dismiss')?.click());

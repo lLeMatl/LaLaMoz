@@ -868,6 +868,12 @@
       ]
     },
     {
+      "text": "ابزارهای پیشرفته مینی اکسل",
+      "sources": [
+        "assets/js/magicbox-view.js"
+      ]
+    },
+    {
       "text": "ابعاد شبکه بیش از محدودهٔ امن است.",
       "sources": [
         "assets/js/magicbox-engine.js"

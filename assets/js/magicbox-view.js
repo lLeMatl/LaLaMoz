@@ -283,7 +283,7 @@ export function AopMagicBoxView({
   const [view, setView] = React.useState("board");
   const [compact, setCompact] = React.useState(() => {
     if (typeof globalThis.matchMedia !== "function") return false;
-    return globalThis.matchMedia("(max-width: 600px)").matches;
+    return globalThis.matchMedia("(max-width: 1200px)").matches;
   });
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [ribbonTab, setRibbonTab] = React.useState("home");
@@ -377,7 +377,7 @@ export function AopMagicBoxView({
   }, []);
 
   React.useEffect(() => {
-    const media = typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(max-width: 600px)") : null;
+    const media = typeof globalThis.matchMedia === "function" ? globalThis.matchMedia("(max-width: 1200px)") : null;
     const fit = () => setCompact(!!media?.matches);
     fit();
     media?.addEventListener?.("change", fit);
@@ -1169,9 +1169,9 @@ export function AopMagicBoxView({
 
   function mobileToolbar() {
     if (!compact) return toolbar();
-    const tool = (key, label, title, disabled, fn) => AopH("button", {
+    const tool = (key, label, title, disabled, fn, extra = {}) => AopH("button", {
       key, type: "button", className: "aop-mb-btn", "data-aop-action": key,
-      title, "aria-label": title, disabled: !!disabled, onClick: fn,
+      title, "aria-label": title, disabled: !!disabled, onClick: fn, ...extra,
     }, label);
     const activeFmt = activeBlock?.fmt || {};
     return AopH("div", { className: "aop-mb-mobile" },
@@ -1181,8 +1181,8 @@ export function AopMagicBoxView({
         tool("find", "⌕ جستجو", "جستجو و جایگزینی", false, () => setFindOpen((v) => !v)),
         tool("advanced", compact && !advancedOpen ? "⚙ ابزارها" : "× بستن",
           compact && !advancedOpen ? "نمایش همهٔ ابزارهای مینی اکسل" : "بستن ابزارهای پیشرفته",
-          false, () => setAdvancedOpen((value) => !value))),
-      advancedOpen && AopH("div", { className: "aop-mb-mobile-advanced" },
+          false, () => setAdvancedOpen((value) => !value), { "aria-expanded": advancedOpen, "aria-controls": "aop-mb-advanced-panel" })),
+      advancedOpen && AopH("div", { id: "aop-mb-advanced-panel", className: "aop-mb-mobile-advanced", role: "region", "aria-label": "ابزارهای پیشرفته مینی اکسل" },
         ribbon(),
         toolGroup("سطر و ستون", AopH("div", { className: "aop-mb-toolrow" },
           tool("row-insert", "+ سطر", "درج سطر بالا", false, () => actions.rowOp("insert")),
@@ -1512,7 +1512,9 @@ export function AopMagicBoxView({
         const m = mergeById.get(block.id);
         const active = !!clampedSel && clampedSel.c1 === li && clampedSel.r1 === ri + 1 && clampedSel.c2 === li && clampedSel.r2 === ri + 1;
         const card = AopH(Card, {
-          key: "card-" + block.id, React, AopH, engine, a: actions, laneId: lane.id, minHeight: layout.height,
+          // The rectangular surface has its own compact row rhythm. Reusing
+          // the lane editor's saved height makes spreadsheet rows unnecessarily tall.
+          key: "card-" + block.id, React, AopH, engine, a: actions, laneId: lane.id, minHeight: 56,
           block, cellRef: ref, col: li, row: ri,
           label: block.label && !/^زمینهٔ /.test(block.label) ? block.label : "",
           resultText: res.text, resultOk: res.ok, busy: busy === block.id, editing: editing === block.id,
@@ -1535,7 +1537,7 @@ export function AopMagicBoxView({
       className: "aop-ows-grid", role: "grid", "aria-label": "شبکهٔ حرفه‌ای مینی اکسل",
       style: {
         gridTemplateColumns: "44px repeat(" + Math.max(1, lanes.length) + ", minmax(120px, var(--aop-lane-w, 240px)))",
-        gridTemplateRows: "44px repeat(" + maxRows + ", minmax(var(--aop-cell-min-h, 44px), auto))",
+        gridTemplateRows: "44px repeat(" + maxRows + ", minmax(var(--aop-ows-cell-min-h, 56px), auto))",
       },
     }, cells);
   }

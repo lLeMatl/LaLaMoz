@@ -5409,8 +5409,8 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
 .aop-ows-tab{flex:0 0 auto;min-width:44px;min-height:32px;padding:0 12px;border:0;border-radius:7px 7px 0 0;background:transparent;color:var(--t-on-accent);font:inherit;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
 .aop-ows-tab:hover,.aop-ows-tab:focus-visible{outline:2px solid var(--t-on-accent);outline-offset:-2px}
 .aop-ows-tab.is-active{background:var(--t-s1);color:var(--accent)}
-.aop-ows-panel{min-width:0;padding:6px 8px;overflow-x:auto;overscroll-behavior-inline:contain;background:linear-gradient(to top,var(--t-s2),var(--t-s1));scrollbar-width:thin}
-.aop-ows-panel-row{display:flex;align-items:stretch;gap:8px;min-width:max-content}
+.aop-ows-panel{min-width:0;padding:6px 8px;overflow-x:visible;overscroll-behavior-inline:contain;background:linear-gradient(to top,var(--t-s2),var(--t-s1));scrollbar-width:thin}
+.aop-ows-panel-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;min-width:0}
 .aop-ows-group{display:flex;flex:0 0 auto;flex-direction:column;gap:4px;min-width:0;padding:4px 7px;border:1px solid var(--t-line);border-radius:7px;background:var(--t-s1)}
 .aop-ows-group-wide{flex:1 1 auto}
 .aop-ows-group-label{display:block;color:var(--t-mute);font-size:12px;font-weight:700;line-height:16px;text-align:center}
@@ -5423,26 +5423,36 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
 .aop-ows-formula-grid{display:grid;grid-template-columns:repeat(4,minmax(64px,1fr));gap:5px;min-width:280px}
 .aop-ows-about{display:flex;flex-direction:column;gap:5px;min-width:260px;max-width:620px;color:var(--t-ink);font-size:12px;line-height:1.8}
 .aop-ows-about a{color:var(--accent);font-weight:700}
-.aop-mb-desktop>.aop-mb-toolbar{border-top:1px solid var(--t-line);border-bottom:0;background:var(--t-s2)}
+.aop-mb-desktop>.aop-mb-toolbar{flex-wrap:wrap;overflow-x:visible;row-gap:6px;border-top:1px solid var(--t-line);border-bottom:0;background:var(--t-s2)}
 .aop-magic-card.is-merged{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .aop-magic-input,.aop-magic-result{box-sizing:border-box}
 
-@media(max-width:600px){
-  .aop-mb-mobile-advanced .aop-ows-ribbon{border:1px solid var(--t-line);border-radius:8px;overflow:hidden}
+@media(max-width:1200px){
+  /* The advanced ribbon is a drawer, not an inline panel that squeezes the
+     spreadsheet to a few pixels. It overlays the workspace and scrolls itself. */
+  .aop-mb-mobile{display:flex;flex:0 1 auto;flex-direction:column;min-height:0;position:relative;z-index:20}
+  .aop-mb-mobile-advanced{position:absolute;inset-inline:0;top:100%;z-index:30;max-height:min(62vh,420px);padding:8px;border:1px solid var(--t-line);border-radius:10px;background:var(--t-s1);box-shadow:0 18px 40px rgba(0,0,0,.38);overflow-y:auto;overflow-x:hidden}
+  .aop-mb-mobile-advanced .aop-ows-ribbon{border:1px solid var(--t-line);border-radius:8px;overflow:visible}
   .aop-mb-mobile-advanced .aop-ows-tabs{padding-inline:4px}
   .aop-mb-mobile-advanced .aop-ows-tab{min-height:44px;padding:0 9px;font-size:12px}
-  .aop-mb-mobile-advanced .aop-ows-panel{padding:6px}
-  .aop-mb-mobile-advanced .aop-ows-panel-row{gap:6px}
-  .aop-mb-mobile-advanced .aop-ows-group{padding:4px}
+  .aop-mb-mobile-advanced .aop-ows-panel{padding:6px;overflow-x:visible}
+  .aop-mb-mobile-advanced .aop-ows-panel-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:6px}
+  .aop-mb-mobile-advanced .aop-ows-group{min-width:0;padding:4px}
+  .aop-mb-mobile-advanced .aop-ows-group-wide{grid-column:1/-1}
+  .aop-mb-mobile-advanced .aop-ows-controls{justify-content:flex-start}
   .aop-mb-mobile-advanced .aop-ows-group-label{font-size:12px}
   .aop-mb-mobile-advanced .aop-ows-button,.aop-mb-mobile-advanced .aop-ows-select{min-height:44px;font-size:12px}
   .aop-mb-mobile-advanced .aop-ows-color{font-size:12px}
   .aop-mb-mobile-advanced .aop-ows-formula-grid{grid-template-columns:repeat(2,minmax(64px,1fr));min-width:0}
   .aop-mb-mobile-advanced .aop-ows-about{min-width:0;max-width:none}
 }
+@media(max-width:360px){
+  .aop-mb-mobile-advanced .aop-ows-panel-row{grid-template-columns:minmax(0,1fr)}
+  .aop-mb-mobile-advanced .aop-ows-group-wide{grid-column:auto}
+}
 
 /* Rectangular optional surface used by the professional view and by merges. */
-.aop-ows-grid{display:grid;width:max-content;min-width:100%;overflow:visible;border:1px solid var(--t-line);border-radius:8px;background:var(--t-s1)}
+.aop-ows-grid{--aop-ows-cell-min-h:56px;display:grid;width:max-content;min-width:100%;overflow:visible;border:1px solid var(--t-line);border-radius:8px;background:var(--t-s1)}
 .aop-ows-corner,.aop-ows-colhead,.aop-ows-rowhead{position:sticky;z-index:5;background:var(--t-s2);border:1px solid var(--t-line)}
 .aop-ows-corner{top:0;inset-inline-start:0;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:var(--t-mute);font-family:var(--font-tech);font-size:12px}
 .aop-ows-colhead{top:0;display:flex;align-items:center;gap:4px;min-width:0;padding:2px 4px}
@@ -5451,13 +5461,21 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
 .aop-ows-rowhead{inset-inline-start:0;width:auto;min-width:44px;min-height:0;height:auto;padding:0;border-inline-end:1px solid var(--t-line)}
 .aop-ows-cell-wrap{display:flex;min-width:0;min-height:0}
 .aop-ows-cell-wrap>.aop-magic-step{display:flex;flex:1 1 auto;min-width:0;min-height:0}
-.aop-ows-cell-wrap .aop-magic-card{flex:1 1 auto;width:100%;height:100%;min-height:var(--aop-cell-min-h,44px);border-radius:0}
+.aop-ows-cell-wrap .aop-magic-card{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:6px;row-gap:2px;flex:1 1 auto;width:100%;height:auto;min-height:var(--aop-ows-cell-min-h,56px);border-radius:0;padding:4px 6px}
 .aop-ows-cell-wrap.is-merged .aop-magic-card{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.aop-ows-cell-wrap .aop-magic-card-head{flex:0 0 auto}
-.aop-ows-cell-wrap .aop-magic-input{flex:1 1 auto;height:auto;min-height:var(--aop-cell-min-h,44px)}
+.aop-ows-cell-wrap .aop-magic-card-head{grid-column:1;grid-row:1 / span 2;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:2px;flex-wrap:nowrap}
+.aop-ows-cell-wrap .aop-magic-label{max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.aop-ows-cell-wrap .aop-magic-slot{min-width:28px;height:20px;padding:0 4px}
+.aop-ows-cell-wrap .aop-magic-input{grid-column:2;grid-row:1;flex:0 0 auto;width:100%;height:44px;min-height:44px;padding:4px 6px;font-size:14px;line-height:1.5;overflow:auto}
+.aop-ows-cell-wrap .aop-magic-result{grid-column:2;grid-row:2;font-size:12px;line-height:1.3}
+.aop-ows-cell-wrap .aop-magic-result.is-live{grid-row:1 / span 2;font-size:16px}
+.aop-ows-cell-wrap .aop-mb-rel{display:none}
 .aop-ows-cell-wrap .aop-mb-fillhandle{inset-inline-end:2px;bottom:2px}
 
 @media(max-width:600px){
+  .aop-ows-grid{--aop-ows-cell-min-h:56px}
   .aop-ows-corner,.aop-ows-rowhead{min-width:36px}
   .aop-ows-colhead .aop-fs-lane-name{display:none}
+  .aop-ows-cell-wrap .aop-magic-card{padding:4px 6px}
+  .aop-ows-cell-wrap .aop-magic-input{height:44px;min-height:44px;padding:4px 6px;font-size:16px}
 }
