@@ -418,12 +418,6 @@
       ]
     },
     {
-      "text": "× بستن",
-      "sources": [
-        "assets/js/magicbox-view.js"
-      ]
-    },
-    {
       "text": "،",
       "sources": [
         "aop-entry.html",
@@ -856,19 +850,7 @@
       ]
     },
     {
-      "text": "ابزارهای اصلی مینی اکسل",
-      "sources": [
-        "assets/js/magicbox-view.js"
-      ]
-    },
-    {
       "text": "ابزارهای سریع مینی اکسل",
-      "sources": [
-        "assets/js/magicbox-view.js"
-      ]
-    },
-    {
-      "text": "ابزارهای پیشرفته مینی اکسل",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -3045,12 +3027,6 @@
         "assets/js/dialog-accessibility.js",
         "assets/js/voice-control.js",
         "assets/js/voice-vocabulary.js"
-      ]
-    },
-    {
-      "text": "بستن ابزارهای پیشرفته",
-      "sources": [
-        "assets/js/magicbox-view.js"
       ]
     },
     {
@@ -8239,12 +8215,6 @@
       ]
     },
     {
-      "text": "فرمت و مرتب‌سازی",
-      "sources": [
-        "assets/js/magicbox-view.js"
-      ]
-    },
-    {
       "text": "فرمول به سلول ناموجود اشاره می‌کند.",
       "sources": [
         "assets/js/magicbox-engine.js"
@@ -10213,12 +10183,6 @@
       ]
     },
     {
-      "text": "نمایش همهٔ ابزارهای مینی اکسل",
-      "sources": [
-        "assets/js/magicbox-view.js"
-      ]
-    },
-    {
       "text": "نمایش کمتر",
       "sources": [
         "assets/js/app.js"
@@ -11652,12 +11616,6 @@
     },
     {
       "text": "پرونده",
-      "sources": [
-        "assets/js/magicbox-view.js"
-      ]
-    },
-    {
-      "text": "پرونده و راهنما",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
@@ -13613,12 +13571,6 @@
     },
     {
       "text": "⌕ جستجو",
-      "sources": [
-        "assets/js/magicbox-view.js"
-      ]
-    },
-    {
-      "text": "⚙ ابزارها",
       "sources": [
         "assets/js/magicbox-view.js"
       ]
