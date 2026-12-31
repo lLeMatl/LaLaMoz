@@ -3913,23 +3913,10 @@ html.aop-kb #aop-main.aop-main-fs-active #root>div>div{min-height:var(--aop-vh,1
   .aop-mb-toolbar{scroll-behavior:auto}
 }
 
-/* Narrow-screen spreadsheet controls: keep the primary actions in one row and
-   move the less frequent editing commands into an explicit, labelled panel.
-   The desktop toolbar is rendered by the original toolbar() function. */
-.aop-mb-mobile{flex:0 0 auto;min-width:0;border-bottom:1px solid var(--t-line);background:var(--t-s2)}
-.aop-mb-mobile-primary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:6px 8px}
-.aop-mb-mobile-primary .aop-mb-btn{width:100%;min-width:0;padding:0 4px;font-size:12px}
-.aop-mb-mobile-primary .aop-mb-btn[data-aop-action="advanced"]{border-color:rgba(var(--accent-rgb),.45);color:var(--accent)}
-.aop-mb-mobile-advanced{max-height:min(42vh,320px);overflow-y:auto;padding:8px;border-top:1px solid var(--t-line);overscroll-behavior:contain}
-.aop-mb-toolgroup{min-width:0;margin:0 0 8px;padding:0;border:0}
-.aop-mb-toolgroup:last-child{margin-bottom:0}
-.aop-mb-toolgroup-label{padding:0 0 5px;color:var(--t-mute);font-size:12px;font-weight:700;line-height:1.6}
-.aop-mb-toolrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.aop-mb-toolrow .aop-mb-btn,.aop-mb-toolrow .aop-mb-select{width:100%;min-width:0;padding:0 4px;font-size:12px}
+/* The desktop ribbon is rendered at every width. Narrow-screen scrolling is
+   scoped to the Magic Box route below; there is no mobile drawer variant. */
 
 @media(max-width:600px){
-  .aop-mb-mobile{display:flex;flex:0 1 auto;flex-direction:column;min-height:0}
-  .aop-mb-mobile-advanced{flex:1 1 auto;min-height:0}
   /* Keep the desktop canvas on phones: readable fixed-width columns instead
      of squeezing every lane into one viewport. The outer scroller owns both
      axes, so the site header and bottom navigation remain independent. */
@@ -5436,30 +5423,6 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
 .aop-magic-card.is-merged{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .aop-magic-input,.aop-magic-result{box-sizing:border-box}
 
-@media(max-width:1200px){
-  /* The advanced ribbon is a drawer, not an inline panel that squeezes the
-     spreadsheet to a few pixels. It overlays the workspace and scrolls itself. */
-  .aop-mb-mobile{display:flex;flex:0 1 auto;flex-direction:column;min-height:0;position:relative;z-index:20}
-  .aop-mb-mobile-advanced{position:absolute;inset-inline:0;top:100%;z-index:30;max-height:min(62vh,420px);padding:8px;border:1px solid var(--t-line);border-radius:10px;background:var(--t-s1);box-shadow:0 18px 40px rgba(0,0,0,.38);overflow-y:auto;overflow-x:hidden}
-  .aop-mb-mobile-advanced .aop-ows-ribbon{border:1px solid var(--t-line);border-radius:8px;overflow:visible}
-  .aop-mb-mobile-advanced .aop-ows-tabs{padding-inline:4px}
-  .aop-mb-mobile-advanced .aop-ows-tab{min-height:44px;padding:0 9px;font-size:12px}
-  .aop-mb-mobile-advanced .aop-ows-panel{padding:6px;overflow-x:visible}
-  .aop-mb-mobile-advanced .aop-ows-panel-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:6px}
-  .aop-mb-mobile-advanced .aop-ows-group{min-width:0;padding:4px}
-  .aop-mb-mobile-advanced .aop-ows-group-wide{grid-column:1/-1}
-  .aop-mb-mobile-advanced .aop-ows-controls{justify-content:flex-start}
-  .aop-mb-mobile-advanced .aop-ows-group-label{font-size:12px}
-  .aop-mb-mobile-advanced .aop-ows-button,.aop-mb-mobile-advanced .aop-ows-select{min-height:44px;font-size:12px}
-  .aop-mb-mobile-advanced .aop-ows-color{font-size:12px}
-  .aop-mb-mobile-advanced .aop-ows-formula-grid{grid-template-columns:repeat(2,minmax(64px,1fr));min-width:0}
-  .aop-mb-mobile-advanced .aop-ows-about{min-width:0;max-width:none}
-}
-@media(max-width:360px){
-  .aop-mb-mobile-advanced .aop-ows-panel-row{grid-template-columns:minmax(0,1fr)}
-  .aop-mb-mobile-advanced .aop-ows-group-wide{grid-column:auto}
-}
-
 /* Rectangular optional surface used by the professional view and by merges. */
 .aop-ows-grid{--aop-ows-cell-min-h:56px;display:grid;width:max-content;min-width:100%;overflow:visible;border:1px solid var(--t-line);border-radius:8px;background:var(--t-s1)}
 .aop-ows-corner,.aop-ows-colhead,.aop-ows-rowhead{position:sticky;z-index:5;background:var(--t-s2);border:1px solid var(--t-line)}
@@ -5495,3 +5458,99 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
   .aop-ows-cell-wrap .aop-magic-card{padding:4px 6px}
   .aop-ows-cell-wrap .aop-magic-input{height:44px;min-height:44px;padding:4px 6px;font-size:16px}
 }
+
+/* Desktop spreadsheet chrome on narrow screens. The ribbon stays inline (not
+   a mobile drawer); its groups and the quick toolbar pan inside their own
+   scrollports so the grid keeps a useful height on a phone. */
+@media(max-width:1200px){
+  .aop-route-magicbox .aop-mb-desktop{
+    display:flex;flex:0 0 auto;flex-direction:column;min-width:0;
+  }
+  .aop-route-magicbox .aop-ows-ribbon{
+    display:flex;flex:0 0 auto;flex-direction:column;min-width:0;
+  }
+  .aop-route-magicbox .aop-ows-tabs{
+    flex:0 0 auto;max-width:100%;min-height:36px;overflow-x:auto;overflow-y:hidden;
+  }
+  .aop-route-magicbox .aop-ows-panel{
+    flex:0 1 auto;min-height:0;max-height:92px;padding:6px;
+    overflow:auto;overscroll-behavior:contain;
+  }
+  .aop-route-magicbox .aop-ows-panel-row{
+    display:flex;flex-wrap:nowrap;align-items:stretch;
+    width:max-content;min-width:100%;gap:6px;
+  }
+  .aop-route-magicbox .aop-ows-group{flex:0 0 auto;padding:4px 6px}
+  .aop-route-magicbox .aop-ows-controls{flex-wrap:nowrap;justify-content:flex-start}
+  .aop-route-magicbox .aop-ows-formula-grid{
+    display:grid;grid-template-columns:repeat(4,minmax(64px,1fr));min-width:280px;
+  }
+  .aop-route-magicbox .aop-mb-desktop>.aop-mb-toolbar{
+    flex:0 0 auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;
+    padding:6px 8px;row-gap:0;
+  }
+  .aop-route-magicbox .aop-mb-toolbar .aop-mb-btn,
+  .aop-route-magicbox .aop-mb-toolbar .aop-mb-select{min-height:44px}
+}
+
+/* Phone proportions: the site shell stays untouched. Only the spreadsheet
+   canvas pans in two dimensions; columns never shrink or clip each other. */
+@media(max-width:600px){
+  .aop-route-magicbox .aop-fs-page .aop-fs-canvas{
+    --aop-lane-w:clamp(180px,52vw,240px);
+    box-sizing:border-box;padding:8px;
+  }
+  .aop-route-magicbox .aop-fs-lanes{
+    width:max-content;min-width:100%;gap:8px;align-items:flex-start;
+  }
+  .aop-route-magicbox .aop-fs-lane,
+  .aop-route-magicbox .aop-fs-lane-new{
+    box-sizing:border-box;flex:0 0 var(--aop-lane-w);
+    min-width:var(--aop-lane-w);max-width:var(--aop-lane-w);
+  }
+  .aop-route-magicbox .aop-mb-rowrail{
+    flex:0 0 44px;min-width:44px;
+  }
+  .aop-route-magicbox .aop-fs-lane{padding:8px}
+  .aop-route-magicbox .aop-fs-lane-head{margin:-8px -8px 8px;padding:4px 8px}
+  .aop-route-magicbox .aop-fs-lane .aop-magic-card{padding:6px;gap:5px}
+  .aop-route-magicbox .aop-fs-lane .aop-magic-input{min-height:48px;padding:6px 7px}
+  .aop-route-magicbox .aop-fs-lane-foot{margin-top:6px;gap:4px}
+  .aop-route-magicbox .aop-fs-scroll{flex:1 1 0;min-height:0;overflow:auto}
+
+  /* Keep the desktop formula bar and AI composer in one compact row each. */
+  .aop-route-magicbox .aop-mb-formbar{gap:6px;padding:5px 8px;flex-wrap:nowrap}
+  .aop-route-magicbox .aop-fs-namebox{flex:0 0 76px;width:76px;padding:0 4px;font-size:16px}
+  .aop-route-magicbox .aop-fs-formulainput{min-width:0;padding:0 8px;font-size:16px}
+  .aop-route-magicbox .aop-fs-composer{padding:8px;margin-bottom:8px;max-height:120px}
+  .aop-route-magicbox .aop-fs-request{
+    grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;
+  }
+  .aop-route-magicbox .aop-fs-request>label{grid-column:1/-1;grid-row:1;font-size:12px;line-height:18px}
+  .aop-route-magicbox .aop-fs-request textarea{
+    grid-column:1;grid-row:2;min-width:0;height:44px;min-height:44px;max-height:80px;
+    /* Two wrapped placeholder lines must fit without clipping at 320px. */
+    padding:2px 8px;font-size:16px;line-height:20px;
+  }
+  .aop-route-magicbox .aop-fs-request-actions{grid-column:2;grid-row:2;min-width:0}
+  .aop-route-magicbox .aop-fs-request-actions .aop-fs-submit{
+    min-width:104px;height:44px;padding:0 10px;font-size:12px;
+  }
+
+  /* The rectangular grid uses the same fixed track width as the lane view. */
+  .aop-route-magicbox .aop-ows-grid{width:max-content;min-width:100%}
+  .aop-route-magicbox .aop-ows-colhead .aop-fs-lane-name{
+    display:block;height:34px;min-height:34px;padding:0 4px;font-size:12px;
+  }
+  .aop-route-magicbox .aop-ows-cell-wrap .aop-magic-card{padding:4px 6px}
+  .aop-route-magicbox .aop-ows-cell-wrap .aop-magic-input{
+    height:44px;min-height:44px;padding:4px 6px;font-size:16px;
+  }
+}
+
+/* Keyboard mode favors the active editor, not a tall ribbon. The controls
+   return as soon as the visual viewport grows again. Never hide the composer
+   while its own textarea is the active field. */
+html.aop-kb .aop-route-magicbox .aop-mb-desktop{display:none}
+html.aop-kb .aop-route-magicbox .aop-fs-page:has(.aop-magic-input:focus) .aop-fs-composer,
+html.aop-kb .aop-route-magicbox .aop-fs-page:has(.aop-mb-formbar input:focus) .aop-fs-composer{display:none}

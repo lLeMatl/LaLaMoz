@@ -152,26 +152,29 @@ const composerGeometry=await page.evaluate(()=>{
   return {height:c.getBoundingClientRect().height,buttonHeight:b.getBoundingClientRect().height,buttonWidth:b.getBoundingClientRect().width,removed:document.querySelectorAll('.aop-fs-selection,.aop-fs-scope,.aop-fs-composer-options').length};
 });
 if(composerGeometry.height>150||composerGeometry.buttonHeight!==44||composerGeometry.buttonWidth>180||composerGeometry.removed)failures.push('Prompt-only composer: '+JSON.stringify(composerGeometry));
-const mobileControls=await page.evaluate(()=>{
+const desktopControls=await page.evaluate(()=>{
   const primary=document.querySelector('.aop-mb-mobile-primary');
-  const buttons=primary?[...primary.querySelectorAll('button')]:[];
+  const quick=document.querySelector('.aop-mb-toolbar');
+  const ribbon=document.querySelector('.aop-ows-ribbon');
   const lane=document.querySelector('.aop-fs-lane')?.getBoundingClientRect();
-  return {primary:!!primary,desktop:!!document.querySelector('.aop-mb-toolbar'),viewport:innerWidth,
-    buttons:buttons.map(b=>{const r=b.getBoundingClientRect();return {left:r.left,right:r.right,height:r.height,text:b.textContent};}),
-    laneWidth:lane?.width,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
+  return {primary:!!primary,drawer:!!document.querySelector('.aop-mb-mobile-advanced'),
+    desktop:!!document.querySelector('.aop-mb-desktop'),quick:!!quick,ribbon:!!ribbon,viewport:innerWidth,
+    laneWidth:lane?.width,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+    quickScroll:quick?{client:quick.clientWidth,scroll:quick.scrollWidth}:null,
+    ribbonScroll:ribbon?{client:ribbon.clientWidth,scroll:ribbon.scrollWidth}:null};
 });
-if(!mobileControls.primary||mobileControls.desktop||mobileControls.buttons.length!==4||mobileControls.buttons.some(b=>b.left<0||b.right>mobileControls.viewport||b.height<44)||mobileControls.laneWidth<180||mobileControls.laneWidth>240||mobileControls.documentOverflow>1)
-  failures.push('Mobile primary controls/desktop-width column: '+JSON.stringify(mobileControls));
-await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]')?.click());
-await page.waitForSelector('.aop-mb-mobile-advanced');
-const advancedControls=await page.evaluate(()=>({groups:document.querySelectorAll('.aop-mb-toolgroup').length,
-  importButton:!!document.querySelector('.aop-mb-mobile-advanced [data-aop-action="import"]'),
-  closeButton:!!document.querySelector('[data-aop-action="advanced"]'),
-  expanded:document.querySelector('[data-aop-action="advanced"]')?.getAttribute('aria-expanded'),
-  panelId:document.querySelector('.aop-mb-mobile-advanced')?.id}));
-if(advancedControls.groups!==3||!advancedControls.importButton||!advancedControls.closeButton||advancedControls.expanded!=='true'||advancedControls.panelId!=='aop-mb-advanced-panel')failures.push('Mobile advanced controls: '+JSON.stringify(advancedControls));
-await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]').click());
-await page.waitForFunction(()=>!document.querySelector('.aop-mb-mobile-advanced'));
+if(!desktopControls.desktop||!desktopControls.quick||!desktopControls.ribbon||desktopControls.primary||desktopControls.drawer||
+  desktopControls.laneWidth<180||desktopControls.laneWidth>240||desktopControls.documentOverflow>1)
+  failures.push('Desktop controls/desktop-width column on phone: '+JSON.stringify(desktopControls));
+// The desktop ribbon is inline on a phone; its tabs do not open a drawer.
+await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="view"]').click());
+await page.waitForSelector('.aop-ows-panel [data-aop-action="grid-view"]');
+const ribbonControls=await page.evaluate(()=>({gridButton:!!document.querySelector('.aop-ows-panel [data-aop-action="grid-view"]'),
+  selected:document.querySelector('.aop-ows-tab[data-ows-tab="view"]')?.getAttribute('aria-selected'),
+  drawer:!!document.querySelector('.aop-mb-mobile-advanced')}));
+if(!ribbonControls.gridButton||ribbonControls.selected!=='true'||ribbonControls.drawer)failures.push('Inline desktop ribbon controls: '+JSON.stringify(ribbonControls));
+await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="home"]').click());
+await page.waitForSelector('.aop-ows-panel [data-aop-action="bold-ribbon"]');
 await page.evaluate(()=>document.querySelector('.vc-consent-dismiss')?.click());
 await dismissOverlays();
 // Simulate an overlay keyboard: visual viewport shrinks while layout viewport stays tall.
@@ -328,15 +331,11 @@ if(chrome.bar!=='none'||chrome.default!=='8')failures.push('Default corners/scro
 // In particular, overflow:hidden on the grid itself makes column heads scroll
 // away even though the lane/cards view has working sticky headers.
 await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
-await page.waitForSelector('.aop-mb-mobile-primary');
-await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]').click());
-await page.waitForSelector('.aop-mb-mobile-advanced [data-ows-tab="view"]');
-await page.evaluate(()=>document.querySelector('.aop-mb-mobile-advanced [data-ows-tab="view"]').click());
-await page.waitForSelector('.aop-mb-mobile-advanced [data-aop-action="grid-view"]');
-await page.evaluate(()=>document.querySelector('.aop-mb-mobile-advanced [data-aop-action="grid-view"]').click());
+await page.waitForSelector('.aop-mb-desktop');
+await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="view"]').click());
+await page.waitForSelector('.aop-ows-panel [data-aop-action="grid-view"]');
+await page.evaluate(()=>document.querySelector('.aop-ows-panel [data-aop-action="grid-view"]').click());
 await page.waitForSelector('.aop-ows-grid');
-await page.evaluate(()=>document.querySelector('[data-aop-action="advanced"]').click());
-await page.waitForFunction(()=>!document.querySelector('.aop-mb-mobile-advanced'));
 const sticky=await page.evaluate(()=>{
  const scroller=document.querySelector('.aop-fs-scroll'),head=document.querySelector('.aop-ows-colhead'),row=document.querySelector('.aop-ows-rowhead');
  const canScrollY=scroller.scrollHeight>scroller.clientHeight+1,canScrollX=scroller.scrollWidth>scroller.clientWidth+1;

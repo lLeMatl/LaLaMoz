@@ -140,7 +140,7 @@ test("رندر واقعی: انبار → جعبهٔ جادویی → مینی �
   // honour the hook inside the bundle (only for this test run)
   const app = readFileSync(APP, "utf8")
     .replace('import("./magicbox-engine.js?v=16")', 'window.__AOP_IMPORT__("./magicbox-engine.js?v=16")')
-    .replace('import("./magicbox-view.js?v=26")', 'window.__AOP_IMPORT__("./magicbox-view.js?v=26")');
+    .replace('import("./magicbox-view.js?v=27")', 'window.__AOP_IMPORT__("./magicbox-view.js?v=27")');
   w.eval(app);
   await new Promise((r) => setTimeout(r, 600));
   const d = w.document;
