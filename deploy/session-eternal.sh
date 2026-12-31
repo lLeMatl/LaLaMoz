@@ -5,12 +5,15 @@
 # نشست ۱۴ روزه منقضی شود، تنها راه ورود بسته می‌ماند. این اسکریپت:
 #   ۱) SESSION_COOKIE_AGE را در /opt/aop/shared/.env روی ۱۰ سال می‌گذارد (بدون ویرایش کد)،
 #   ۲) نشست‌های زندهٔ دیتابیس را — حتی با expire_date چهارده‌روزه — تمدید می‌کند،
-#   ۳) با کوکی نشستی که در لاگ Nginx دیده، همان نشست مرورگر خودمان را تمدید می‌کند
-#      (رمز حدس زده نمی‌شود)،
-#   ۴) فقط با --adopt <username> یک نشست تازه می‌سازد و مقدار کوکی را چاپ می‌کند تا اگر
-#      لازم شد روی گوشی ست شود؛ در حالت عادی هیچ کوکی چاپ نمی‌شود.
+#   ۳) فقط با --adopt <username> یک نشست تازه می‌سازد و مقدار کوکی را در فایل
+#      root-only با مجوز 0600 ذخیره می‌کند؛ مقدار کوکی هرگز در stdout، stderr یا لاگ چاپ نمی‌شود.
+#      مسیر فایل به مدیر نمایش داده می‌شود.
 # اجرا با root:  sudo bash /opt/aop/current/deploy/session-eternal.sh [--age SEC] [--adopt USER] [--quiet]
 set -euo pipefail
+# This script sources the production environment; inherited xtrace must not
+# expose its values in update.log or a terminal transcript.
+set +x
+umask 077
 
 AGE=315360000            # ۱۰ سال
 QUIET=0
@@ -31,8 +34,11 @@ done
 BASE=${AOP_BASE:-/opt/aop}
 ENVF="$BASE/shared/.env"
 PY="$BASE/venv/bin/python"
-ACCESS_LOG=${AOP_ACCESS_LOG:-/var/log/nginx/access.log}
 [[ -f "$ENVF" ]] || { echo "✖ $ENVF پیدا نشد (نصب ناقص است)"; exit 1; }
+if [[ -n "$ADOPT" && ! "$ADOPT" =~ ^[A-Za-z0-9_.@-]+$ ]]; then
+  echo "خطا: نام کاربر --adopt نامعتبر است" >&2
+  exit 2
+fi
 
 say() { [[ "$QUIET" == "1" ]] || echo "$@"; }
 
@@ -46,18 +52,22 @@ say "✓ SESSION_COOKIE_AGE=$AGE در $ENVF تنظیم شد"
 # اثبات از داخل خود فایل (این اسکریپت با root اجرا می‌شود؛ کاربر aopdeploy اجازهٔ خواندن
 # .env را ندارد، پس گزارش باید از همین‌جا بیاید و در update.log بماند).
 # عمداً echo (نه say): این خط باید حتی در حالت --quiet هم در update.log بماند.
-echo "env-file: $(grep -n '^SESSION_COOKIE_AGE=' "$ENVF" | tail -1)"
+if grep -q "^SESSION_COOKIE_AGE=${AGE}$" "$ENVF"; then
+  echo "env-file: SESSION_COOKIE_AGE=configured"
+else
+  echo "env-file: SESSION_COOKIE_AGE=verification_failed" >&2
+  exit 1
+fi
 
 # ── ۲) تمدید نشست‌های موجود + ساخت نشست برای کاربران فعال ──
 cd "$BASE/current/backend"
 set -a; source "$ENVF"; set +a
 export DJANGO_SETTINGS_MODULE=config.settings.prod
 # --adopt <username>: فقط اگر بخواهید، یک نشست تازه برای همان کاربر ساخته و کوکی‌اش
-# را چاپ می‌کند تا روی گوشی در حالت «همیشه وارد» ست شود. این کار رمزی حدس نمی‌زند.
-PYTHONPATH="$BASE/current/backend" "$PY" - "$AGE" "$ACCESS_LOG" "$ADOPT" <<'PYEOF'
+# را در فایل root-only ذخیره می‌کند؛ مقدار آن چاپ نمی‌شود.
+PYTHONPATH="$BASE/current/backend" "$PY" - "$AGE" "$ADOPT" <<'PYEOF'
 import datetime as dt
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -72,8 +82,7 @@ from django.contrib.sessions.models import Session
 from django.utils import timezone
 
 age = int(sys.argv[1])
-access_log = Path(sys.argv[2])
-adopt = (sys.argv[3] or "").strip()
+adopt = (sys.argv[2] or "").strip()
 
 now = timezone.now()
 exp = now + dt.timedelta(seconds=age)
@@ -87,30 +96,10 @@ n_live = live.count()
 live.update(expire_date=exp)
 print(f"renewed {n_live} live session row(s) -> {exp.date().isoformat()}")
 
-# ۲) آیا مرورگر خودمان اخیراً کوکی فرستاده؟ شناسه‌اش را از لاگ Nginx برمی‌داریم و
-#    (اگر ردیفش زنده باشد) تمدید می‌کنیم؛ نیازی به رمز نیست.
-latest = None
-if access_log.exists():
-    pat = re.compile(r"Cookie:.*?" + re.escape(name) + r"=([A-Za-z0-9_\-]{20,})")
-    try:
-        with access_log.open("r", errors="ignore") as fh:
-            for line in fh:
-                m = pat.search(line)
-                if m:
-                    latest = m.group(1)
-    except PermissionError:
-        print("(no permission for the nginx log; using the database only)")
+# ۲) از لاگ Nginx هیچ کوکی یا شناسهٔ نشست خوانده و منتشر نمی‌شود. لاگ‌های دسترسی
+#    ممکن است شامل توکن احراز هویت باشند و نباید به عنوان کانال بازگردانی نشست استفاده شوند.
 
-if latest:
-    store = SessionStore(session_key=latest)
-    if store.exists():
-        store.set_expiry(age)
-        store.save()
-        print(f"browser session {latest[:8]}… renewed (matched cookie seen in nginx log)")
-    else:
-        print(f"cookie {latest[:8]}… from the log is no longer valid (logged out or pruned)")
-
-# ۳) اختیاری: ساخت نشست برای کاربر مشخص و چاپ کوکی برای ست‌کردن روی گوشی
+# ۳) اختیاری: ساخت نشست برای کاربر مشخص و ذخیرهٔ کوکی در فایلی root-only.
 if adopt:
     from apps.accounts.models import User
 
@@ -124,8 +113,16 @@ if adopt:
         store["_auth_user_hash"] = user.get_session_auth_hash()
         store.set_expiry(age)
         store.save()
-        print(f"ADOPTED user={user.username}")
-        print(f"ADOPT_COOKIE {name}={store.session_key}")
+        # The caller is root, but a cookie in a journal/log is still a durable
+        # credential disclosure.  Write only to a root-owned file outside the
+        # served tree and report its path, never its contents.
+        output = Path("/root") / f"aop-adopt-{user.username}.cookie"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(output, flags, 0o600)
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(f"{name}={store.session_key}\n")
+        print(f"ADOPTED user={user.username}; cookie written to root-only file {output} (contents not logged)")
         print(f"ADOPT_EXPIRES {exp.date().isoformat()}")
 
 print(f"expired rows left in the table (harmless): {Session.objects.filter(expire_date__lte=now).count()}")

@@ -18,6 +18,8 @@
 #
 # ایمن برای اجرای تکراری (idempotent): بدون اثر مخرب، فقط وضعیت را به‌روز می‌کند.
 set -euo pipefail
+# This script provisions and handles secret files; do not inherit xtrace.
+set +x
 
 BASE=${AOP_BASE:-/opt/aop}
 REPO=${AOP_PULL_REPO:-lLeMatl/LaLaMoz}
@@ -30,6 +32,12 @@ warn() { printf '  \033[1;33m!\033[0m %s\n' "$*"; }
 die()  { printf '  \033[1;31m✖\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "این اسکریپت را با sudo اجرا کنید"
+umask 077
+# SECRET_FILE is needed by the final instructions block without expanding it in
+# this heredoc.  Keep it in the environment only for the local admin's command.
+SECRET_FILE="$BASE/shared/webhook-secret"
+export AOP_WEBHOOK_SETUP_SECRET_FILE="$SECRET_FILE"
+# Never put command output, shell trace, or process arguments in the log.
 
 say "۱) بررسی پیش‌نیازها"
 [[ -f "$BASE/shared/.env" ]] || die "$BASE/shared/.env نیست (اول write-env.sh را اجرا کنید)"
@@ -51,13 +59,14 @@ EOF
 chmod 644 "$BASE/shared/deploy-source.env"
 ok "deploy-source.env: repo=$REPO branch=$BRANCH"
 
-SECRET_FILE="$BASE/shared/webhook-secret"
-if [[ ! -f "$SECRET_FILE" ]]; then
-  python3 -c "import secrets;open('$SECRET_FILE','w').write(secrets.token_hex(32)+'\n')"
+if [[ ! -f "$SECRET_FILE" || -L "$SECRET_FILE" ]]; then
+  rm -f -- "$SECRET_FILE"
+  python3 -c 'import os,secrets; p=os.environ["AOP_WEBHOOK_SETUP_SECRET_FILE"]; fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600); os.write(fd,secrets.token_hex(32).encode()+b"\n"); os.close(fd)'
   chown aop:aop "$SECRET_FILE" 2>/dev/null || chown root:root "$SECRET_FILE"
   chmod 600 "$SECRET_FILE"
-  ok "webhook-secret تولید شد"
+  ok "webhook-secret تولید شد؛ مقدار آن چاپ نمی‌شود"
 else
+  chmod 600 "$SECRET_FILE"
   ok "webhook-secret موجود است"
 fi
 
@@ -114,7 +123,7 @@ cat <<EOF
     Repository → Settings → Webhooks → Add webhook
       Payload URL : https://<دامنه-یا-IP>/.well-known/aop-deploy
       Content type: application/json
-      Secret      : $(cat "$SECRET_FILE" 2>/dev/null | tr -d '\n')
+      Secret      : مقدار محرمانهٔ فایل webhook-secret (به‌ترتیب زیر یک‌بار به صورت امن واکشی کنید)
       SSL verification: فعال
       Events      : فقط «push»  (یا «Let me select → Push»)
       Active      : ✓
@@ -125,4 +134,6 @@ cat <<EOF
     sudo bash $BASE/current/deploy/pull-latest.sh --force
     sudo journalctl -u aop-deploy-webhook -f
     tail -f $BASE/shared/update.log
+    # مقدار secret را با کانال مدیریت محرمانهٔ امن دریافت کنید و در لاگ
+    # terminal، تاریخ shell یا درخواست GitHub Action چاپ نکنید.
 EOF

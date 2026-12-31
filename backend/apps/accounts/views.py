@@ -175,6 +175,7 @@ def login_by_phone(request):
                 ser.validated_data["display_name"],
                 password,
                 allow_create=settings.ALLOW_SIGNUP,
+                authenticated_user=request.user if request.user.is_authenticated else None,
             )
     except PhoneProfileBadCredentials:
         return Response(
@@ -182,7 +183,7 @@ def login_by_phone(request):
                 "detail": (
                     "شماره یا رمز درست نیست."
                     if preserve_name else
-                    "شماره یا رمز درست نیست. اگر حساب قدیمی داری، نام قبلی را وارد کن و یک رمز بگذار."
+                    "شماره یا رمز درست نیست. برای حساب قدیمی از نشست فعال یا بازیابی رمز استفاده کنید."
                 ),
                 "code": "bad_credentials",
             },

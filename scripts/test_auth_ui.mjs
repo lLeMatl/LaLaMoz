@@ -109,9 +109,11 @@ try {
   await page.waitForFunction(() => !document.querySelector('.aop-auth-err').hidden, { timeout: 3000 });
   assert.match(await page.$eval('.aop-auth-err', (e) => e.textContent), /شماره یا رمز/);
   assert.equal(await page.$eval('.aop-auth-submit', (el) => el.disabled), false, 'submit is restored after API errors');
+  assert.equal(await page.$eval('#aop-auth-password', (el) => el.value), '', 'password is cleared after API rejection');
   assert.equal(await page.evaluate(() => window.AOPAuthUI.isOpen()), true);
 
   await page.evaluate(() => { window.__authMode = 'success'; });
+  await page.$eval('#aop-auth-password', (el) => { el.value = 'S3cure-pass!'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.click('.aop-auth-submit');
   await page.waitForFunction(() => !window.AOPAuthUI.isOpen() && !document.querySelector('#aop-main').inert, { timeout: 5000 });
   const calls = await page.evaluate(() => window.__authCalls);

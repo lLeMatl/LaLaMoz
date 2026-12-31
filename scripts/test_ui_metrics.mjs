@@ -31,7 +31,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { extname, normalize, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const ROUTES = (process.env.ROUTES || 'home,quests,goals,player,health,ai,workout,skills,inventory,stats,settings,magicbox,mind').split(',');
@@ -70,13 +70,27 @@ const base = `http://127.0.0.1:${server.address().port}`;
    مرورگری نبود: SKIP با کد ۰ — در CI همان SKIP به‌عنوان شکست خوانده می‌شود، پس
    پوششِ بی‌صدا از دست نمی‌رود. */
 const tryImport = async (spec) => { try { const m = await import(spec); return m.default || m; } catch { return null; } };
-let puppeteer = await tryImport('puppeteer') || await tryImport('puppeteer-core');
-if (!puppeteer) {
-  for (const path of ['/tmp/node_modules/puppeteer/lib/esm/puppeteer/puppeteer.js', '/tmp/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer.js']) {
-    puppeteer = await tryImport(path);
-    if (puppeteer) break;
+/* NODE_PATH بر importهای ESM اثر نمی‌گذارد. برای محیط‌های external-test-tools
+   مسیرهای واقعی packageهای نصب‌شده را نیز امتحان کنید؛ مسیر lib/esm در
+   Puppeteer 26 وجود ندارد و باعث SKIP بی‌صدا می‌شد. */
+const externalRoots = [
+  ...(process.env.AOP_TEST_TOOLS ? [process.env.AOP_TEST_TOOLS] : []),
+  ...(process.env.NODE_PATH ? process.env.NODE_PATH.split(':').filter(Boolean) : []),
+  '/tmp/lalamoz-test-tools/node_modules',
+  '/tmp/node_modules',
+];
+const externalModule = async (name, relativePath) => {
+  for (const root of externalRoots) {
+    const path = `${root}/${name}/${relativePath}`;
+    if (!existsSync(path)) continue;
+    const loaded = await tryImport(pathToFileURL(path).href);
+    if (loaded) return loaded;
   }
-}
+  return null;
+};
+let puppeteer = await tryImport('puppeteer') || await tryImport('puppeteer-core');
+if (!puppeteer) puppeteer = await externalModule('puppeteer', 'lib/puppeteer/puppeteer.js');
+if (!puppeteer) puppeteer = await externalModule('puppeteer-core', 'lib/puppeteer/puppeteer.js');
 if (!puppeteer) { console.log('SKIP — puppeteer نصب نیست.'); server.close(); process.exit(0); }
 
 let executablePath = process.env.CHROME_PATH || null;

@@ -2,15 +2,17 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # LaLaMoz — ساخت کلید دیپلوی برای GitHub Actions (قابل انجام از گوشی با Termius)
 #
-#   sudo bash deploy/setup-deploy-key.sh            ← ساخت کلید + نمایش کلید خصوصی
+#   sudo bash deploy/setup-deploy-key.sh            ← ساخت کلید بدون نمایش آن
 #   sudo bash deploy/setup-deploy-key.sh --cleanup  ← پاک کردن کلید خصوصی از سرور
 #
 # چرا: workflow «Deploy to VPS» با SSH به سرور وصل می‌شود. SSH فعلی سرور شما فقط
 # با رمز root کار می‌کند و آن را نمی‌توان به GitHub Secret داد. این اسکریپت یک
-# کلید ed25519 می‌سازد، کلید عمومی را به کاربر aopdeploy می‌دهد و کلید خصوصی را
-# یک‌بار چاپ می‌کند تا در GitHub Secret بگذارید.
+# کلید ed25519 می‌سازد و کلید عمومی را به کاربر aopdeploy می‌دهد. کلید خصوصی هرگز
+# چاپ نمی‌شود؛ انتقال آن فقط باید از کانال مدیریت محرمانهٔ امن انجام شود.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
+# Key material is handled on disk only; inherited xtrace is unsafe.
+set +x
 
 [[ $EUID -eq 0 ]] || { echo "خطا: با root اجرا کنید: sudo bash deploy/setup-deploy-key.sh"; exit 1; }
 
@@ -52,13 +54,14 @@ echo "    Value: $(hostname -I 2>/dev/null | awk '{print $1}')"
 echo "    Name : VPS_USER"
 echo "    Value: aopdeploy"
 echo "    Name : VPS_SSH_KEY"
-echo "    Value: ← کلید خصوصی زیر (از BEGIN تا END، کامل کپی کنید)"
+echo "    Value: از کانال مدیریت محرمانهٔ امن دریافت کنید (هرگز در لاگ یا chat)"
 echo
-echo "────────────── کلید خصوصی (فقط یک‌بار نمایش داده می‌شود) ──────────────"
-cat "$KEY"
-echo "───────────────────────────────────────────────────────────────────────"
+echo "────────────── کلید خصوصی ──────────────"
+echo "   فایل فقط root-readable است: $KEY (مجوز 0600)"
+echo "   مقدار کلید در این اسکریپت چاپ نمی‌شود."
+echo "────────────────────────────────────────"
 echo
-echo "بعد از اینکه Secret را ذخیره کردید:"
+echo "بعد از اینکه Secret را از کانال امن ذخیره کردید:"
 echo "  • Deploy to VPS را دستی اجرا کنید (Actions → Deploy to VPS → Run workflow)"
 echo "  • اگر موفق بود، کلید خصوصی را از سرور پاک کنید:  sudo bash $0 --cleanup"
-echo "  • در ترمینال Termius تاریخچه/اسکرول را پاک کنید تا کلید نماند."
+echo "  • مقدار کلید را در تاریخچه/اسکرول terminal نگه ندارید."

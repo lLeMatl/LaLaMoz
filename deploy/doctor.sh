@@ -7,6 +7,10 @@
 #
 # خروجی: برای هر مورد OK / WARN / FAIL + دستور رفع. هیچ داده‌ای پاک نمی‌شود.
 set -uo pipefail
+# This diagnostic reads production configuration and may encounter credentials
+# in command output.  Never inherit xtrace or create shared temporary captures.
+set +x
+umask 077
 FIX=1
 DOMAIN=""
 while [[ $# -gt 0 ]]; do
@@ -33,6 +37,9 @@ http_code() {
   printf '%s' "${out:-000}"
 }
 
+CAPTURE_DIR=$(mktemp -d)
+trap 'rm -rf "$CAPTURE_DIR"' EXIT
+
 IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo "LaLaMoz doctor — $(date -u '+%Y-%m-%d %H:%M UTC')  |  IP=$IP  domain=${DOMAIN:-—}"
 
@@ -40,14 +47,15 @@ echo "LaLaMoz doctor — $(date -u '+%Y-%m-%d %H:%M UTC')  |  IP=$IP  domain=${D
 sec "۱) سرویس‌ها"
 for svc in postgresql nginx aop-gunicorn; do
   if systemctl is-active --quiet "$svc"; then ok "$svc فعال است"
-  else bad "$svc فعال نیست"; systemctl status "$svc" --no-pager -l 2>&1 | tail -6 | sed 's/^/       /'
+  else bad "$svc فعال نیست (raw status/journal output suppressed)"
   fi
 done
 
 # ───────────────────────── ۲) Nginx ─────────────────────────
 sec "۲) Nginx"
-if /usr/sbin/nginx -t >/tmp/aop-nginx-t 2>&1; then ok "پیکربندی nginx معتبر است"
-else bad "پیکربندی nginx خطا دارد"; sed 's/^/       /' /tmp/aop-nginx-t; fi
+if /usr/sbin/nginx -t >"$CAPTURE_DIR/nginx-test" 2>&1; then ok "پیکربندی nginx معتبر است"
+else bad "پیکربندی nginx خطا دارد (raw configuration output suppressed)"
+fi
 
 LISTEN80=$(ss -lntp 2>/dev/null | grep -c ':80 ')
 [[ "$LISTEN80" -gt 0 ]] && ok "پورت ۸۰ در حال شنیدن است" || bad "هیچ فرایندی روی پورت ۸۰ گوش نمی‌دهد"
@@ -102,10 +110,10 @@ grep -q 'location ~ \* ^/(backend|deploy|docs|scripts)' /etc/nginx/sites-availab
 
 # ───────────────────────── ۴) پاسخ HTTP محلی ─────────────────────────
 sec "۴) پاسخ HTTP از خود سرور"
-code_root=$(http_code "http://127.0.0.1/" /tmp/aop-body 8)
+code_root=$(http_code "http://127.0.0.1/" "$CAPTURE_DIR/root-body" 8)
 case "$code_root" in
-  200) ok "GET / → 200 ($(wc -c </tmp/aop-body) بایت)"
-       grep -qi '<html' /tmp/aop-body && ok "HTML سالم برمی‌گردد" || bad "پاسخ HTML نیست"
+  200) ok "GET / → 200 ($(wc -c <"$CAPTURE_DIR/root-body") بایت)"
+       grep -qi '<html' "$CAPTURE_DIR/root-body" && ok "HTML سالم برمی‌گردد" || bad "پاسخ HTML نیست"
        ;;
   000) bad "GET / پاسخی نداد (اتصال بسته شد) — nginx بالا نیست" ;;
   403) bad "GET / → 403 (مجوز فایل یا deny شدن مسیر) — خروجی ترکیب root/perm بالا را ببینید" ;;
@@ -114,18 +122,18 @@ case "$code_root" in
   *)   warn "GET / → $code_root" ;;
 esac
 
-code_api=$(http_code "http://127.0.0.1/api/v1/health/" /tmp/aop-api 10)
+code_api=$(http_code "http://127.0.0.1/api/v1/health/" /dev/null 10)
 case "$code_api" in
-  200) ok "GET /api/v1/health/ → 200: $({ head -c 200 /tmp/aop-api 2>/dev/null || echo "(بدون پاسخ)"; })";;
+  200) ok "GET /api/v1/health/ → 200 (health body suppressed)";;
   502) bad "GET /api/health → 502 (Gunicorn بالا نیست یا روی 8001 نیست)"
        ss -lntp 2>/dev/null | grep -q ':8001' && warn "پورت ۸۰۰۱ باز است اما پاسخ نمی‌دهد (crash در worker؟)" \
                                               || bad "پورت ۸۰۰۱ بسته است (gunicorn اجرا نشده)"
        echo "       → journalctl -u aop-gunicorn -n 60 --no-pager" ;;
-  500) bad "GET /api/health → 500"; { tail -c 400 /tmp/aop-api 2>/dev/null || echo "(بدون پاسخ)"; } | sed 's/^/       /'
+  500) bad "GET /api/health → 500 (response body suppressed)"
        echo "       → journalctl -u aop-gunicorn -n 60 --no-pager" ;;
-  400) warn "GET /api/health → 400 (معمولاً ALLOWED_HOSTS)"; { head -c 300 /tmp/aop-api 2>/dev/null || true; } | sed 's/^/       /' ;;
+  400) warn "GET /api/health → 400 (معمولاً ALLOWED_HOSTS; response body suppressed)" ;;
   000|502|504) : ;;
-  *)   warn "GET /api/health → $code_api"; { head -c 200 /tmp/aop-api 2>/dev/null || echo "(بدون پاسخ)"; } | sed 's/^/       /' ;;
+  *)   warn "GET /api/health → $code_api (response body suppressed)" ;;
 esac
 
 # تست واقعی فایل استاتیک
@@ -141,7 +149,11 @@ if [[ -f /opt/aop/shared/.env ]]; then
   ok ".env موجود است"
   grep -q '^DJANGO_ENV=production' /opt/aop/shared/.env || warn "DJANGO_ENV=production نیست"
   AH=$(sed -n 's/^DJANGO_ALLOWED_HOSTS=//p' /opt/aop/shared/.env)
-  echo "       ALLOWED_HOSTS=$AH"
+  if [[ -n "$AH" ]]; then
+    echo "       allowed_hosts=configured (value suppressed)"
+  else
+    echo "       allowed_hosts=missing"
+  fi
   if [[ -n "$IP" ]] && ! echo ",$AH," | grep -q ",$IP,"; then
     warn "IP فعلی ($IP) در ALLOWED_HOSTS نیست"
     if [[ $FIX -eq 1 ]]; then

@@ -16,5 +16,5 @@ sudo -u postgres pg_restore --clean --if-exists --no-owner -d aop "$DUMP"
 systemctl start aop-gunicorn
 
 sleep 2
-curl -fsS http://127.0.0.1/api/v1/health/ && echo
+curl -fsS -o /dev/null http://127.0.0.1/api/v1/health/ && echo "health check: ok"
 echo "✅ بازگردانی انجام شد."

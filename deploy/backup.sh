@@ -2,6 +2,10 @@
 # بکاپ PostgreSQL (فرمت فشردهٔ سفارشی pg_dump) + نگهداری نسخه‌ها + پایش دیسک.
 # اجرا با root (سیستم‌تایمر روزانه یا دستی):  sudo bash deploy/backup.sh [--tag NAME]
 set -euo pipefail
+# Backup commands can include connection details in diagnostics; never trace or
+# publish those diagnostics.
+set +x
+umask 077
 
 [[ $EUID -eq 0 ]] || { echo "خطا: با root اجرا کنید"; exit 1; }
 
@@ -39,13 +43,16 @@ else
   PG=()
 fi
 echo "backup: db=$DB client=$(pg_dump --version 2>/dev/null | awk '{print $3}') server=$("${PG[@]}" psql -tAc 'show server_version' 2>/dev/null | tr -d ' ')"
+ERR=$(mktemp)
+trap 'rm -f "$ERR"' EXIT
+: > "$ERR"
 # بکاپ همیشه با کاربر postgres تا به رمز/نقش اپ وابسته نباشد؛ در صورت شکست یک تلاش دوم
-if ! "${PG[@]}" pg_dump -Fc -d "$DB" > "$OUT" 2>/tmp/aop-backup-err || [[ ! -s "$OUT" ]]; then
-  echo "⚠️ تلاش اول pg_dump ناموفق بود:"; sed 's/^/   | /' /tmp/aop-backup-err
-  if ! "${PG[@]}" pg_dump -Fc --no-owner -d "$DB" > "$OUT" 2>>/tmp/aop-backup-err || [[ ! -s "$OUT" ]]; then
+if ! "${PG[@]}" pg_dump -Fc -d "$DB" > "$OUT" 2>"$ERR" || [[ ! -s "$OUT" ]]; then
+  echo "backup_attempt=failed (raw pg_dump diagnostics suppressed)"
+  if ! "${PG[@]}" pg_dump -Fc --no-owner -d "$DB" > "$OUT" 2>>"$ERR" || [[ ! -s "$OUT" ]]; then
     rm -f "$OUT"
-    echo "✖ بکاپ ناموفق. علت:"; tail -5 /tmp/aop-backup-err | sed 's/^/   | /'
-    echo "   بررسی: sudo -u postgres psql -l  و  systemctl status postgresql"
+    echo "backup=failed (raw pg_dump diagnostics suppressed)"
+    echo "   بررسی محلی: sudo -u postgres psql -l  و  systemctl status postgresql"
     exit 1
   fi
 fi

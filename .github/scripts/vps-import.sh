@@ -14,9 +14,14 @@
 #   6. merge into the working tree, commit, push to the current branch
 
 set -uo pipefail
+set +x
+# Transfer and diagnostic captures are private; never publish their raw contents.
+umask 077
+RAW_DIR=$(mktemp -d)
+trap 'rm -rf "$RAW_DIR"' EXIT
 
 WORKDIR="${WORKDIR:-$PWD}"
-IMPORT_DIR="${IMPORT_DIR:-/tmp/lalamoz-import}"
+IMPORT_DIR="${IMPORT_DIR:-$RAW_DIR/import}"
 REMOTE_PATH_INPUT="${REMOTE_PATH_INPUT:-}"
 BRANCH="${BRANCH:-}"
 MAX_TOTAL_MB="${MAX_TOTAL_MB:-900}"
@@ -59,12 +64,23 @@ PRIVATE_KEY="$(first_env VPS_SSH_PRIVATE VPS_SSH_PRIVATE_KEY VPS_SSH_KEY VPS_KEY
   VPS_DEPLOY_KEY LALAMOZ_SSH_KEY VPS_SSH_ID_RSA VPS_SSH_PRIVKEY || true)"
 PASSWORD="$(first_env VPS_SSH_PASSWORD VPS_PASSWORD VPS_PASS SSH_PASSWORD SSH_PASS \
   VPS_SSH_PASS VPS_ROOT_PASSWORD VPS_SSH_ROOT_PASSWORD || true)"
-HOST_KEY="$(first_env VPS_SSH_PUBLIC VPS_SSH_HOST_KEY VPS_HOST_KEY VPS_SSH_PUBKEY || true)"
-FINGERPRINT="$(first_env VPS_HOST_FINGERPRINTS VPS_SSH_FINGERPRINT VPS_FINGERPRINT \
-  VPS_SSH_HOST_FINGERPRINT || true)"
+HOST_KEY="$(first_env VPS_SSH_HOST_KEY VPS_HOST_KEY || true)"
+FINGERPRINT="$(printf '%s\n' "${VPS_HOST_FINGERPRINTS:-}" "${VPS_SSH_FINGERPRINT:-}" \
+  "${VPS_FINGERPRINT:-}" "${VPS_SSH_HOST_FINGERPRINT:-}")"
 REMOTE_PATH_INPUT="${REMOTE_PATH_INPUT:-}"
 REMOTE_PATH="$(first_env VPS_LALAMOZ_PATH LALAMOZ_PATH VPS_PROJECT_PATH VPS_PATH VPS_APP_PATH || true)"
 APP_DIR="$(first_env VPS_APP_DIR || true)"; APP_DIR="${APP_DIR:-/opt/aop}"
+if [ -n "$REMOTE_PATH_INPUT" ]; then REMOTE_PATH="$REMOTE_PATH_INPUT"; fi
+[[ "$APP_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$APP_DIR" != *..* ]] || die "invalid VPS app path"
+[[ "$MAX_TOTAL_MB" =~ ^[0-9]+$ && "$MAX_FILE_MB" =~ ^[0-9]+$ ]] || die "size limits must be non-negative integers"
+if [ -n "$BRANCH" ]; then
+  [[ "$BRANCH" =~ ^[A-Za-z0-9._/-]+$ && "$BRANCH" != *..* && "$BRANCH" != /* && "$BRANCH" != *- ]] \
+    || die "invalid target branch"
+fi
+[[ "$IMPORT_DIR" == /* && "$IMPORT_DIR" != "/" && "$IMPORT_DIR" != *..* && "$IMPORT_DIR" != "$WORKDIR" ]] \
+  || die "unsafe import directory"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 [ -n "$HOST" ] || die "no VPS host secret found (expected VPS_HOST)"
 say "target     : $USER_NAME@$HOST:$PORT"
@@ -77,69 +93,14 @@ say "Phase 2 - SSH host verification"
 
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 KNOWN_HOSTS="$HOME/.ssh/known_hosts"
-: > "$KNOWN_HOSTS"
-
-# Always look at what the live server presents; used for comparison only.
-SCANNED=""
-if ssh-keyscan -p "$PORT" -T 15 "$HOST" > /tmp/keyscan.txt 2>/tmp/keyscan.err && [ -s /tmp/keyscan.txt ]; then
-  SCANNED=yes
-  say "live host keys presented by $HOST:$PORT:"
-  ssh-keygen -lf /tmp/keyscan.txt 2>/dev/null | sed 's/^/     /'
-  summary "live host fingerprints: $(ssh-keygen -lf /tmp/keyscan.txt 2>/dev/null | awk '{print $2}' | tr '\n' ' ')"
-else
-  warn "ssh-keyscan produced no keys: $(tr '\n' ' ' < /tmp/keyscan.err | tail -c 200)"
-  summary "ssh-keyscan: failed (port $PORT unreachable or filtered)"
-fi
-
-if [ -n "$HOST_KEY" ]; then
-  case "$HOST_KEY" in
-    ssh-*|ecdsa-*|sk-*)
-      KEY_MATERIAL="$(printf '%s\n' "$HOST_KEY" | awk '{print $2}')"
-      if [ -n "$SCANNED" ] && grep -qF -- "$KEY_MATERIAL" /tmp/keyscan.txt; then
-        note "the public-key secret matches this server's live host key"
-        summary "host key secret: matches the live server key"
-      elif [ -n "$SCANNED" ]; then
-        note "the public-key secret does NOT match this server's live host key"
-        note "(it is probably a client/deploy public key, not the server host key)"
-        warn "pinning is unavailable: falling back to trust-on-first-use for this host"
-        summary "host key secret: does NOT match the live server key"
-      fi
-      ;;
-    *)
-      note "public-key secret is not an ssh public key line; ignoring it for host verification"
-      ;;
-  esac
-fi
-
-# Trust the live keys when we have them, otherwise fall back to the secret.
-if [ -n "$SCANNED" ]; then
-  cat /tmp/keyscan.txt >> "$KNOWN_HOSTS"
-elif [ -n "$HOST_KEY" ]; then
-  printf '[%s]:%s %s\n' "$HOST" "$PORT" "$HOST_KEY" >> "$KNOWN_HOSTS"
-else
-  die "cannot verify the host: no scannable key and no host-key secret"
-fi
-
-if [ -n "$FINGERPRINT" ]; then
-  # the secret may hold several fingerprints (newline / comma / space separated);
-  # a single match is enough to prove we are talking to the right machine
-  LIVE_FPS="$(ssh-keygen -lf "$KNOWN_HOSTS" 2>/dev/null | awk '{print $2}')"
-  MATCHED=0; CHECKED=0
-  while IFS= read -r fp; do
-    fp="$(printf '%s' "$fp" | tr -d '[:space:]')"
-    [ -n "$fp" ] || continue
-    CHECKED=$((CHECKED+1))
-    printf '%s\n' "$LIVE_FPS" | grep -qxF -- "$fp" && MATCHED=$((MATCHED+1))
-  done < <(printf '%s' "$FINGERPRINT" | tr ',;' '\n\n')
-  if [ "$MATCHED" -gt 0 ]; then
-    note "fingerprint pinning: $MATCHED of $CHECKED expected host key fingerprints matched"
-    summary "fingerprint pinning: matched ($MATCHED/$CHECKED)"
-  else
-    warn "none of the $CHECKED expected fingerprints matched the live host keys"
-    warn "continuing on the keys just scanned, but the fingerprint secret is stale"
-    summary "fingerprint pinning: NO match ($CHECKED checked)"
-  fi
-fi
+# Never trust a fresh keyscan by itself.  The helper retains only keys that
+# match the explicitly configured public key or fingerprint and fails closed.
+SSH_HOST_KEY="$HOST_KEY"
+SSH_HOST_FINGERPRINTS="$FINGERPRINT"
+export SSH_HOST_KEY SSH_HOST_FINGERPRINTS
+bash "$REPO_ROOT/deploy/ssh-host-key.sh" "$HOST" "$PORT" "$KNOWN_HOSTS" \
+  || die "SSH host pinning failed; configure VPS_SSH_HOST_KEY or VPS_HOST_FINGERPRINTS"
+summary "SSH host pinning: verified"
 
 say "Phase 2b - authentication"
 
@@ -156,13 +117,13 @@ SSH_TARGET="$USER_NAME@$HOST"
 SSH_CMD=(ssh "${SSH_OPTS[@]}")
 
 if [ -n "$PRIVATE_KEY" ]; then
-  KEY_FILE="$(mktemp)"
+  KEY_FILE="$RAW_DIR/login_key"
   printf '%s\n' "$PRIVATE_KEY" > "$KEY_FILE"
   chmod 600 "$KEY_FILE"
-  ssh-keygen -y -f "$KEY_FILE" > /tmp/key.pub 2>/dev/null \
+  ssh-keygen -y -f "$KEY_FILE" > $RAW_DIR/key.pub 2>/dev/null \
     || die "the private-key secret cannot be parsed by ssh-keygen (is it really a private key?)"
-  note "loaded private key: $(ssh-keygen -lf /tmp/key.pub 2>/dev/null | awk '{print $1" "substr($2,1,24)"..."}')"
-  summary "private key: parsed ($(ssh-keygen -lf /tmp/key.pub 2>/dev/null | awk '{print $2}'))"
+  note "loaded private key: $(ssh-keygen -lf $RAW_DIR/key.pub 2>/dev/null | awk '{print $1" "substr($2,1,24)"..."}')"
+  summary "private key: parsed ($(ssh-keygen -lf $RAW_DIR/key.pub 2>/dev/null | awk '{print $2}'))"
   SSH_OPTS+=(-i "$KEY_FILE" -o IdentitiesOnly=yes -o BatchMode=yes)
   SSH_CMD=(ssh "${SSH_OPTS[@]}")
 elif [ -n "$PASSWORD" ]; then
@@ -174,31 +135,19 @@ elif [ -n "$PASSWORD" ]; then
   SSH_CMD=(sshpass -e ssh "${SSH_OPTS[@]}")
   export SSHPASS="$PASSWORD"
 else
-  warn "no ssh private key and no password secret found in this repository"
-  PROBE_OUT="$("${SSH_CMD[@]}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-      -o BatchMode=yes -o PreferredAuthentications=none -o PubkeyAuthentication=no \
-      "$SSH_TARGET" true 2>&1 | tr -d '\r' | tail -n 3)"
-  note "auth probe reply: ${PROBE_OUT:-<empty>}"
-  METHODS="$(printf '%s' "$PROBE_OUT" | sed -n 's/.*Permission denied (\(.*\)).*/\1/p')"
-  if [ -n "$METHODS" ]; then
-    note "server is reachable and accepts these auth methods: $METHODS"
-    summary "VPS reachable on port $PORT, auth methods: $METHODS"
-  else
-    summary "VPS auth probe inconclusive"
-  fi
-  die "login credential missing: add the SSH private key as VPS_SSH_PRIVATE (its public half must be in the VPS authorized_keys) or a password as VPS_SSH_PASSWORD"
+  die "login credential missing: add an SSH private key or password secret; host verification will not be bypassed"
 fi
 
 run_remote() { "${SSH_CMD[@]}" "$SSH_TARGET" -- "$@"; }
 
-if ! run_remote 'echo VPS_OK; id -un; hostname; uname -sr' > /tmp/ping.txt 2>/tmp/ping.err; then
-  warn "ssh diagnostics: $(tr '\n' ' ' < /tmp/ping.err | tail -c 400)"
+if ! run_remote 'echo VPS_OK; id -un; hostname; uname -sr' > $RAW_DIR/ping.txt 2>$RAW_DIR/ping.err; then
+  warn "SSH authentication failed; raw diagnostics suppressed"
   summary "SSH login: failed"
   die "SSH authentication to $HOST:$PORT failed - check the credential and the allowed user"
 fi
-grep -q VPS_OK /tmp/ping.txt || die "unexpected SSH output"
+grep -q VPS_OK $RAW_DIR/ping.txt || die "unexpected SSH output"
 say "SSH works:"
-sed 's/^/     /' /tmp/ping.txt
+note "SSH identity probe completed; raw identity output suppressed"
 summary "SSH login: ok as $USER_NAME@$HOST:$PORT"
 
 # ---------------------------------------------------------------- phase 3
@@ -218,14 +167,13 @@ echo "@@ DONE"
 REMOTE
 )
 
-if ! printf '%s\n' "$DISCOVERY" | "${SSH_CMD[@]}" "$SSH_TARGET" -- bash -s > /tmp/discovery.txt 2>/tmp/discovery.err; then
-  warn "ssh diagnostics: $(tr '\n' ' ' < /tmp/discovery.err | tail -c 400)"
+if ! printf '%s\n' "$DISCOVERY" | "${SSH_CMD[@]}" "$SSH_TARGET" -- bash -s > $RAW_DIR/discovery.txt 2>$RAW_DIR/discovery.err; then
+  warn "remote discovery failed; raw diagnostics suppressed"
   die "remote discovery failed"
 fi
-say "remote candidates:"
-sed -n '/^@@ CANDIDATES$/,/^@@ DONE$/p' /tmp/discovery.txt | sed '1d;$d' | sed 's/^/     /'
+say "remote candidates collected; raw paths suppressed"
 
-CANDIDATES="$(awk '/^@@ CANDIDATES$/{f=1;next} /^@@ DONE$/{f=0} f' /tmp/discovery.txt | sed '/^$/d')"
+CANDIDATES="$(awk '/^@@ CANDIDATES$/{f=1;next} /^@@ DONE$/{f=0} f' $RAW_DIR/discovery.txt | sed '/^$/d')"
 
 # describe one path on the VPS
 EVAL_SCRIPT=$(cat <<'REMOTE'
@@ -262,6 +210,7 @@ fi
 
 while IFS= read -r cand; do
   [ -n "$cand" ] || continue
+  [[ "$cand" == /* && "$cand" =~ ^/[A-Za-z0-9_./-]+$ && "$cand" != *..* ]] || continue
   eval_out="$(evaluate "$cand")"
   case "$eval_out" in
     *"TYPE=dir"*) ;;
@@ -271,6 +220,7 @@ while IFS= read -r cand; do
   files="$(printf '%s\n' "$eval_out" | sed -n 's/^FILES=//p')"
   sigs="$(printf '%s\n' "$eval_out" | sed -n 's/^SIGNALS=//p')"
   top="$(printf '%s\n' "$eval_out" | sed -n 's/^TOPLEVEL=//p')"
+  [[ "$size" =~ ^[0-9]+$ && "$files" =~ ^[0-9]+$ ]] || continue
   score=0
   case "$cand" in
     /etc/*|/usr/*|/proc/*|/sys/*|/var/lib/*|/snap/*|/bin/*|/sbin/*|/lib*) score=$((score-1000)) ;;
@@ -311,6 +261,8 @@ if [ -z "$REMOTE_PATH" ]; then
   fi
   REMOTE_PATH="$BEST"
 fi
+[[ "$REMOTE_PATH" == /* && "$REMOTE_PATH" =~ ^/[A-Za-z0-9_./-]+$ && "$REMOTE_PATH" != *..* ]] \
+  || die "unsafe remote path; use an absolute path without shell metacharacters"
 say "selected remote path: $REMOTE_PATH"
 
 STATS=$(cat <<REMOTE
@@ -326,39 +278,90 @@ echo "@@ DONE"
 REMOTE
 )
 
-if ! printf '%s\n' "$STATS" | "${SSH_CMD[@]}" "$SSH_TARGET" -- bash -s > /tmp/stats.txt 2>/tmp/stats.err; then
-  warn "ssh diagnostics: $(tr '\n' ' ' < /tmp/stats.err | tail -c 400)"
+if ! printf '%s\n' "$STATS" | "${SSH_CMD[@]}" "$SSH_TARGET" -- bash -s > $RAW_DIR/stats.txt 2>$RAW_DIR/stats.err; then
+  warn "remote stats failed; raw diagnostics suppressed"
   die "remote path '$REMOTE_PATH' is not usable on the VPS"
 fi
 say "remote tree stats:"
-sed 's/^/     /' /tmp/stats.txt
+note "remote tree stats collected; raw file listing suppressed"
 
-TOTAL_MB="$(awk '/^@@ SIZE$/{getline; print; exit}' /tmp/stats.txt)"
+TOTAL_MB="$(awk '/^@@ SIZE$/{getline; print; exit}' $RAW_DIR/stats.txt)"
 TOTAL_MB="${TOTAL_MB:-0}"
+[[ "$TOTAL_MB" =~ ^[0-9]+$ ]] || die "invalid remote size; raw output suppressed"
 summary "remote path: $REMOTE_PATH (${TOTAL_MB} MB)"
 say "total size: ${TOTAL_MB} MB (guards: ${MAX_TOTAL_MB} MB total, ${MAX_FILE_MB} MB per file)"
 
 if [ "$TOTAL_MB" -gt "$MAX_TOTAL_MB" ] 2>/dev/null; then
   die "tree is ${TOTAL_MB} MB, above the ${MAX_TOTAL_MB} MB guard - raise the input deliberately if intended"
 fi
-if awk '/^@@ BIGFILES$/{f=1;next} /^@@ TOPLEVEL$/{f=0} f' /tmp/stats.txt | grep -q '[0-9]'; then
-  warn "files larger than ${MAX_FILE_MB} MB exist (listed above) - GitHub rejects single files over 100 MB"
+if awk '/^@@ BIGFILES$/{f=1;next} /^@@ TOPLEVEL$/{f=0} f' $RAW_DIR/stats.txt | grep -q '[0-9]'; then
+  warn "files larger than ${MAX_FILE_MB} MB exist; raw file listing suppressed - GitHub rejects single files over 100 MB"
 fi
 
 # ---------------------------------------------------------------- phase 4
 say "Phase 4 - transfer"
 
-rm -rf "$IMPORT_DIR" && mkdir -p "$IMPORT_DIR"
+# Do not recursively delete a caller-supplied directory.  Reuse only an empty
+# directory; otherwise stop before touching the destination.
+if [ -e "$IMPORT_DIR" ] && [ ! -d "$IMPORT_DIR" ]; then
+  die "import destination is not a directory"
+fi
+if [ -d "$IMPORT_DIR" ]; then
+  IMPORT_LEFTOVER=$(find "$IMPORT_DIR" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)
+  [ -z "$IMPORT_LEFTOVER" ] || die "import destination is not empty"
+fi
+mkdir -p "$IMPORT_DIR"
 
-REMOTE_TAR="cd '$REMOTE_PATH' && tar -cf - \
-  --exclude=./.git --exclude=./node_modules --exclude=./venv \
-  --exclude=./.venv --exclude=./__pycache__ --exclude=./.next --exclude=./dist \
-  --exclude=./build --exclude=./.cache --exclude=./.turbo --exclude=./.pytest_cache \
-  --exclude=.env --exclude=./.env --exclude=*/deploy/../.env --exclude=*.log ."
+# Never transfer credential files, private keys, databases, or request logs.
+# The post-transfer guard below is a second line of defense for nested paths.
+REMOTE_TAR=$(cat <<REMOTE
+cd '$REMOTE_PATH' && set -o pipefail && find . -type f \
+  -not -path './.git/*' -not -path '*/node_modules/*' -not -path '*/venv/*' \
+  -not -path '*/__pycache__/*' -not -path '*/.next/*' -not -path '*/dist/*' \
+  -not -path '*/build/*' -not -path '*/.cache/*' -not -path '*/.turbo/*' \
+  -not -path '*/.pytest_cache/*' -not -path '*/.ssh/*' \
+  -not -path '*/shared/requests/*' -not -path '*/env-backups/*' \
+  -not \( -name '.env' -o \( -name '.env.*' -not -name '.env.example' \) \) \
+  -not \( -name '*secret*' -not -path '*/deploy/ci/secret_inventory.py' \) \
+  -not -name '*credential*' \
+  -not \( -name '*.env' -o \( -name '*.env.*' -not -name '.env.example' \) \) \
+  -not -name '*.pem' -not -name '*.key' -not -name '*.p12' -not -name '*.pfx' \
+  -not -name 'id_rsa*' -not -name 'id_ed25519*' -not -name 'id_ecdsa*' -not -name 'id_dsa*' \
+  -not -name 'authorized_keys' -not -name '*.cookie' -not -name '*.bak' \
+  -not -name '*.old' -not -name '*.save' -not -name '*.sqlite*' \
+  -not -name '*.db*' -not -name '*.dump' -not -name '*.log' -not -name '*.pyc' \
+  -print0 | tar --null -cf - -T -
+REMOTE
+)
 
-if ! "${SSH_CMD[@]}" "$SSH_TARGET" -- "$REMOTE_TAR" | tar -xf - -C "$IMPORT_DIR" 2>/tmp/tar.err; then
-  warn "tar diagnostics: $(tr '\n' ' ' < /tmp/tar.err | tail -c 400)"
+if ! "${SSH_CMD[@]}" "$SSH_TARGET" -- "$REMOTE_TAR" | tar -xf - -C "$IMPORT_DIR" 2>$RAW_DIR/tar.err; then
+  warn "transfer failed; raw tar diagnostics suppressed"
   die "transfer failed"
+fi
+
+# Tar exclusions are not a security boundary by themselves.  Refuse links and
+# nested credential filenames before anything is merged.
+SYMLINK_FILE=$(find "$IMPORT_DIR" -type l -print -quit 2>/dev/null)
+if [ -n "$SYMLINK_FILE" ]; then
+  die "refusing to import symbolic links; raw path suppressed"
+fi
+SENSITIVE_FILE=$(find "$IMPORT_DIR" -type f \
+  \( -name '.env' -o \( -name '.env.*' -not -name '.env.example' \) \
+     -o \( -name '*.env' -o \( -name '*.env.*' -not -name '.env.example' \) \) \
+     -o \( -name '*secret*' -not -path '*/deploy/ci/secret_inventory.py' \) \
+     -o -name '*credential*' \
+     -o -name '*.pem' -o -name '*.key' -o -name '*.p12' -o -name '*.pfx' \
+     -o -name 'id_rsa*' -o -name 'id_ed25519*' -o -name 'id_ecdsa*' -o -name 'id_dsa*' \
+     -o -name 'authorized_keys' -o -name '*.cookie' -o -name '*.bak' -o -name '*.old' -o -name '*.save' \
+     -o -name '*.sqlite*' -o -name '*.db*' -o -name '*.dump' -o -name '*.log' -o -name '*.pyc' \
+     -o -path '*/shared/requests/*' -o -path '*/env-backups/*' \) \
+  -print -quit 2>/dev/null)
+if [ -n "$SENSITIVE_FILE" ]; then
+  die "refusing to import a credential-like file; raw filename suppressed"
+fi
+PRIVATE_KEY_FILE=$(grep -RIl -E -- '-----BEGIN [A-Z ]*PRIVATE KEY-----' "$IMPORT_DIR" 2>/dev/null | head -1)
+if [ -n "$PRIVATE_KEY_FILE" ]; then
+  die "refusing to import private-key material; raw filename suppressed"
 fi
 
 FILE_COUNT="$(find "$IMPORT_DIR" -type f | wc -l)"
@@ -417,8 +420,6 @@ fi
 git config user.name  "${GIT_AUTHOR_NAME:-lalamoz-import-bot}"
 git config user.email "${GIT_AUTHOR_EMAIL:-lalamoz-import-bot@users.noreply.github.com}"
 
-say "working tree status:"
-git status --short | head -60
 CHANGED="$(git status --porcelain | wc -l)"
 say "changed entries: $CHANGED"
 
@@ -435,6 +436,11 @@ say "commit created: $(git rev-parse --short HEAD)"
 
 TARGET_BRANCH="${BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"
 say "pushing to origin/${TARGET_BRANCH}"
-git push origin "HEAD:refs/heads/${TARGET_BRANCH}" || die "push failed"
+# Git can include a configured remote URL in its output; keep that raw output
+# private and report only the operation result.
+if ! git push origin "HEAD:refs/heads/${TARGET_BRANCH}" >"$RAW_DIR/git-push.log" 2>&1; then
+  die "push failed; raw Git output suppressed"
+fi
+note "push completed; raw Git output suppressed"
 summary "imported ${FILE_COUNT} files (${IMPORT_MB} MB) onto ${TARGET_BRANCH}"
 say "import complete"
