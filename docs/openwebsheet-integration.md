@@ -15,7 +15,8 @@ and rectangular grid, not as an executable dependency.
 - Up to 1200px the primary toolbar stays visible and the remaining controls open
   in a bounded, scrollable advanced drawer. Above that width the desktop ribbon
   wraps without hiding controls. Rectangular rows use an independent 56px minimum;
-  the lane editor keeps its saved card height.
+  formula results sit below the cell reference so they do not add another row,
+  and the lane editor keeps its saved card height.
 - Formatting supports safe font, color, alignment, number and border values.
   Merge metadata is presentation-only: covered cells and their formulas remain
   in the region. Structural edits clear stale merge ranges without deleting

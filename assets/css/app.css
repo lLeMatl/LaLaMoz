@@ -5464,11 +5464,18 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
 .aop-ows-cell-wrap .aop-magic-card{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:6px;row-gap:2px;flex:1 1 auto;width:100%;height:auto;min-height:var(--aop-ows-cell-min-h,56px);border-radius:0;padding:4px 6px}
 .aop-ows-cell-wrap.is-merged .aop-magic-card{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .aop-ows-cell-wrap .aop-magic-card-head{grid-column:1;grid-row:1 / span 2;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:2px;flex-wrap:nowrap}
-.aop-ows-cell-wrap .aop-magic-label{max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.aop-ows-cell-wrap .aop-magic-label{max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
 .aop-ows-cell-wrap .aop-magic-slot{min-width:28px;height:20px;padding:0 4px}
 .aop-ows-cell-wrap .aop-magic-input{grid-column:2;grid-row:1;flex:0 0 auto;width:100%;height:44px;min-height:44px;padding:4px 6px;font-size:14px;line-height:1.5;overflow:auto}
 .aop-ows-cell-wrap .aop-magic-result{grid-column:2;grid-row:2;font-size:12px;line-height:1.3}
 .aop-ows-cell-wrap .aop-magic-result.is-live{grid-row:1 / span 2;font-size:16px}
+/* A formula has both an editor and a result. Put the result below the cell
+   reference instead of adding a third row: the editor spans the two compact
+   rows, so a formula cannot make only its spreadsheet row taller. */
+.aop-ows-cell-wrap .aop-magic-card.is-formula{grid-template-columns:auto minmax(0,1fr);grid-template-rows:20px 16px;column-gap:6px;row-gap:2px}
+.aop-ows-cell-wrap .aop-magic-card.is-formula .aop-magic-card-head{grid-column:1;grid-row:1;min-width:0;max-width:54px;flex-direction:row;align-items:center;gap:4px}
+.aop-ows-cell-wrap .aop-magic-card.is-formula .aop-magic-input{grid-column:2;grid-row:1 / span 2;height:44px!important;min-height:44px!important}
+.aop-ows-cell-wrap .aop-magic-card.is-formula .aop-magic-result{grid-column:1;grid-row:2;max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px!important;line-height:1.3!important}
 .aop-ows-cell-wrap .aop-mb-rel{display:none}
 .aop-ows-cell-wrap .aop-mb-fillhandle{inset-inline-end:2px;bottom:2px}
 
