@@ -124,9 +124,12 @@ test("insert/delete row and column keep formulas and links consistent", () => {
   const idA1 = r.lanes[0].blocks[0].id, idB1 = r.lanes[1].blocks[0].id;
   r = E.addLink(r, idA1, idB1);
   assert.equal(E.findBlock(r, idB1).block.formula, "A1+1");
+  const rowsBeforeInsert = Math.max(...r.lanes.map((lane) => lane.blocks.length));
   r = E.insertRow(r, 1);
+  assert.ok(r.lanes.every((lane) => lane.blocks.length === rowsBeforeInsert + 1), "insertRow adds exactly one rectangular row");
   assert.equal(E.findBlock(r, idB1).block.formula, "A2+1");
   r = E.deleteRow(r, 1);
+  assert.ok(r.lanes.every((lane) => lane.blocks.length === rowsBeforeInsert), "deleteRow removes exactly one rectangular row");
   assert.equal(E.findBlock(r, idB1).block.formula, "A1+1");
   r = E.insertColumn(r, 0);
   assert.equal(E.findBlock(r, idB1).block.formula, "B1+1");
@@ -134,6 +137,11 @@ test("insert/delete row and column keep formulas and links consistent", () => {
   assert.equal(E.findBlock(r, idB1).block.formula, "A1+1");
   assert.equal(r.links.length, 1);
   assert.equal(E.evaluateGrid(r.lanes).values.B1, 3);
+
+  let uneven = E.resizeGrid(E.newRegion(), 2, 4);
+  uneven.lanes[1].blocks = uneven.lanes[1].blocks.slice(0, 2);
+  uneven = E.insertRow(uneven, 2);
+  assert.deepEqual(uneven.lanes.map((lane) => lane.blocks.length), [5, 5], "row insertion keeps a rectangular grid");
 });
 
 test("sortRange reorders values and shifts same-row formulas", () => {

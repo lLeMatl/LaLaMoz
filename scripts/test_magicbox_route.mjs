@@ -175,6 +175,13 @@ const ribbonControls=await page.evaluate(()=>({gridButton:!!document.querySelect
 if(!ribbonControls.gridButton||ribbonControls.selected!=='true'||ribbonControls.drawer)failures.push('Inline desktop ribbon controls: '+JSON.stringify(ribbonControls));
 await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="home"]').click());
 await page.waitForSelector('.aop-ows-panel [data-aop-action="bold-ribbon"]');
+// The phone-reachable quick-toolbar row action must insert one row, not pad
+// the rectangular grid and then insert another row.
+const rowCountBeforeToolbar = await page.evaluate(() => document.querySelectorAll('.aop-magic-card').length);
+await page.evaluate(() => document.querySelector('.aop-mb-toolbar [data-aop-action="row-insert"]').click());
+await page.waitForFunction(count => document.querySelectorAll('.aop-magic-card').length === count + 1, {}, rowCountBeforeToolbar);
+await page.evaluate(() => document.querySelector('.aop-mb-toolbar [data-aop-action="undo"]').click());
+await page.waitForFunction(count => document.querySelectorAll('.aop-magic-card').length === count, {}, rowCountBeforeToolbar);
 await page.evaluate(()=>document.querySelector('.vc-consent-dismiss')?.click());
 await dismissOverlays();
 // Simulate an overlay keyboard: visual viewport shrinks while layout viewport stays tall.
@@ -277,7 +284,7 @@ await input('[data-ref="A1"] textarea', '12');
 await page.waitForFunction(() => { const el = document.querySelector('[data-ref="A1"] textarea'); return el.value === '12' && el.clientHeight < 200 && el.scrollHeight <= el.clientHeight + 1; });
 // Existing saved formulas and links remain usable without the removed control strip.
 await page.evaluate(async()=>{
-  const E=await import('./assets/js/magicbox-engine.js?v=16');
+  const E=await import('./assets/js/magicbox-engine.js?v=17');
   let r=E.loadRegion(localStorage);
   r=E.patchBlock(r,r.lanes[1].blocks[0].id,{type:'formula',raw:'',formula:'A1+5'});
   r=E.addLink(r,r.lanes[0].blocks[0].id,r.lanes[1].blocks[0].id);
@@ -301,7 +308,7 @@ if (await page.$('.aop-magic-chip.is-link')) failures.push('اتصال ستون 
 
 // Rectangular spreadsheet: formula/error and long text share each row's height.
 await page.evaluate(async()=>{
- const E=await import('./assets/js/magicbox-engine.js?v=16');
+ const E=await import('./assets/js/magicbox-engine.js?v=17');
  let r=E.resizeGrid(E.newRegion(),3,4);
  r=E.patchBlock(r,r.lanes[0].blocks[0].id,{type:'formula',raw:'',formula:'(SUM(B2:B4)-SUM(C2:C4))*100/SUM(B2:B4)'});
  r=E.patchBlock(r,r.lanes[1].blocks[1].id,{raw:'متن بلند '.repeat(50),value:'متن بلند '.repeat(50)});
