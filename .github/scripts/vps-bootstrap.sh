@@ -46,7 +46,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 [ -n "$HOST" ] || die "no VPS host secret"
 [ -n "$PRIVATE_KEY" ] || die "no ssh private key secret"
 [[ "$APP_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$APP_DIR" != *..* ]] || die "invalid VPS app path"
-[[ "$REPO_SLUG" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "invalid repository slug"
+[[ "$REPO_SLUG" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ && "$REPO_SLUG" != *..* ]] || die "invalid repository slug"
 [[ "$BRANCH_NAME" =~ ^[A-Za-z0-9._/-]+$ && "$BRANCH_NAME" != *..* && "$BRANCH_NAME" != /* && "$BRANCH_NAME" != *- ]] \
   || die "invalid branch name"
 
@@ -134,7 +134,7 @@ REMOTE
 set -eu
 F="$APP_DIR/shared/deploy-source.env"
 T=\$(mktemp)
-printf '# GitHub source for the server-side self-update (pull-latest.sh sources this file).\nREPO=%s\nBRANCH=%s\n' "$REPO_SLUG" "$BRANCH_NAME" > "\$T"
+printf '# GitHub source for the server-side self-update (parsed as data, never sourced).\nREPO=%s\nBRANCH=%s\n' "$REPO_SLUG" "$BRANCH_NAME" > "\$T"
 install -m 644 -o root -g root "\$T" "\$F"
 rm -f "\$T"
 echo 'source_env=written'

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.request
@@ -27,6 +28,7 @@ class LogSanitizerTests(unittest.TestCase):
             "AI_API_KEY=fake-api-secret",
             "DATABASE_URL=postgres://user:fake-db-password@host/db",
             "Authorization: Bearer fake-bearer",
+            "pwd: fake-pwd",
             "Cookie: sessionid=fake-session",
             "https://example.test/reset?token=fake-url-token",
             "host=https://user:fake-url-password@example.test",
@@ -43,7 +45,7 @@ class LogSanitizerTests(unittest.TestCase):
         cleaned = sanitize_text(raw)
         for value in (
             "fake-api-secret", "fake-db-password", "fake-bearer",
-            "fake-session", "fake-url-token", "fake-url-password", "fake-private-key-material",
+            "fake-session", "fake-pwd", "fake-url-token", "fake-url-password", "fake-private-key-material",
         ):
             self.assertNotIn(value, cleaned)
         self.assertIn("app_dir=/opt/aop", cleaned)
@@ -52,6 +54,27 @@ class LogSanitizerTests(unittest.TestCase):
         self.assertIn("health_check=ok", cleaned)
         self.assertIn("normal status line", cleaned)
         self.assertNotIn("base_url", cleaned)
+
+    def test_private_key_variants_and_truncated_blocks_are_redacted(self):
+        complete = sanitize_text(
+            "normal status\n"
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----\n"
+            "fake-encrypted-material\n"
+            "-----END ENCRYPTED PRIVATE KEY-----\n"
+            "normal after\n"
+        )
+        self.assertNotIn("fake-encrypted-material", complete)
+        self.assertIn("normal after", complete)
+
+        truncated = sanitize_text(
+            "normal status\n"
+            "-----BEGIN DSA PRIVATE KEY-----\n"
+            "fake-dsa-material\n"
+            "normal after\n"
+        )
+        self.assertNotIn("fake-dsa-material", truncated)
+        self.assertNotIn("normal after", truncated)
+        self.assertIn("normal status", truncated)
 
     def test_file_output_is_private_and_does_not_follow_symlink(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -122,6 +145,124 @@ class ScalarProbeTests(unittest.TestCase):
         self.assertNotIn("fake-secret", cleaned)
         self.assertNotIn("fake-epoch", cleaned)
         self.assertEqual(parse_health_scalars("not json"), "health_parse=failed")
+
+
+class EnvCommandTests(unittest.TestCase):
+    def test_env_values_are_literal_and_never_executed_as_shell(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            marker = base / "must-not-exist"
+            env_file = base / ".env"
+            payload = f"$(touch {marker})"
+            env_file.write_text(
+                f"COMMAND_SUBSTITUTION={payload}\nQUOTED=\"literal value\"\n",
+                encoding="utf-8",
+            )
+            code = (
+                "import os; "
+                "print(os.environ['COMMAND_SUBSTITUTION']); "
+                "print(os.environ['QUOTED'])"
+            )
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "deploy" / "ci" / "env_command.py"),
+                 str(env_file), sys.executable, "-c", code],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(payload, result.stdout)
+            self.assertIn("literal value", result.stdout)
+            self.assertFalse(marker.exists())
+
+    def test_invalid_assignment_fails_before_command_execution(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            marker = base / "must-not-exist"
+            env_file = base / ".env"
+            env_file.write_text("BAD KEY=value\n", encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "deploy" / "ci" / "env_command.py"),
+                 str(env_file), sys.executable, "-c", f"from pathlib import Path; Path({str(marker)!r}).touch()"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(marker.exists())
+            self.assertNotIn("BAD KEY", result.stderr)
+
+    def test_loader_keys_from_file_fail_closed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            marker = base / "must-not-exist"
+            for key in ("PATH", "PYTHONPATH", "DJANGO_SETTINGS_MODULE", "LD_PRELOAD"):
+                with self.subTest(key=key):
+                    env_file = base / ".env"
+                    env_file.write_text(f"{key}=unsafe\n", encoding="utf-8")
+                    result = subprocess.run(
+                        [sys.executable, str(ROOT / "deploy" / "ci" / "env_command.py"),
+                         str(env_file), sys.executable, "-c",
+                         f"from pathlib import Path; Path({str(marker)!r}).touch()"],
+                        capture_output=True, text=True, check=False,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertFalse(marker.exists())
+
+    def test_trusted_parent_loader_settings_survive_without_inherited_bash_env(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            env_file = base / ".env"
+            env_file.write_text("SAFE_VALUE=literal\n", encoding="utf-8")
+            env = os.environ.copy()
+            env["PYTHONPATH"] = "trusted-parent-path"
+            env["DJANGO_SETTINGS_MODULE"] = "config.settings.prod"
+            env["BASH_ENV"] = str(base / "must-not-load")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "deploy" / "ci" / "env_command.py"),
+                 str(env_file), sys.executable, "-c",
+                 "import os; print(os.environ['SAFE_VALUE']); "
+                 "print(os.environ['PYTHONPATH']); "
+                 "print(os.environ['DJANGO_SETTINGS_MODULE']); "
+                 "print('BASH_ENV' in os.environ)"],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("literal\ntrusted-parent-path\nconfig.settings.prod\nFalse", result.stdout)
+
+    def test_validation_mode_rejects_malformed_and_unsafe_input(self):
+        helper = str(ROOT / "deploy" / "ci" / "env_command.py")
+        accepted = subprocess.run(
+            [sys.executable, helper, "--validate"], input="AI_API_KEY=literal$value\n",
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        for payload in ("not-an-assignment\n", "BAD KEY=value\n", "PATH=/tmp\n"):
+            with self.subTest(payload=payload):
+                rejected = subprocess.run(
+                    [sys.executable, helper, "--validate"], input=payload,
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertNotIn(payload.strip(), rejected.stderr)
+
+
+class PullLatestConfigTests(unittest.TestCase):
+    def test_deploy_source_is_parsed_without_shell_evaluation(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            shared = base / "shared"
+            shared.mkdir()
+            marker = base / "must-not-exist"
+            payload = f"$(touch {marker})"
+            (shared / "deploy-source.env").write_text(
+                f"REPO={payload}\nBRANCH=main\n", encoding="utf-8"
+            )
+            env = os.environ.copy()
+            env["AOP_BASE"] = str(base)
+            result = subprocess.run(
+                ["bash", str(ROOT / "deploy" / "pull-latest.sh"), "--status"],
+                env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse(marker.exists())
+            self.assertNotIn(payload, result.stderr)
 
 
 class WebhookSecretTests(unittest.TestCase):

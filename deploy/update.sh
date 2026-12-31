@@ -3,8 +3,8 @@
 # هیچ‌گاه دیتابیس پاک نمی‌شود. اجرا با root (توسط GitHub Actions یا دستی):
 #   sudo bash /opt/aop/current/deploy/update.sh /opt/aop/incoming/release.tar.gz
 set -euo pipefail
-# The updater sources shared/.env below.  Never inherit xtrace from a caller;
-# otherwise secret assignments would be copied into the deployment log.
+# The updater loads shared/.env as data below.  Never inherit xtrace from a
+# caller; otherwise secret assignments would be copied into the deployment log.
 set +x
 umask 077
 
@@ -22,6 +22,11 @@ install_pull_tooling() {
         && echo "installed $f" || true
     fi
   done
+  if [[ -f "$SRC/deploy/ci/env_command.py" ]]; then
+    mkdir -p /opt/aop/current/deploy/ci 2>/dev/null || true
+    install -m 644 -o root -g root "$SRC/deploy/ci/env_command.py" \
+      /opt/aop/current/deploy/ci/env_command.py 2>/dev/null || true
+  fi
   if [[ -d "$SRC/deploy/systemd" ]]; then
     for u in aop-pull-latest.path aop-pull-latest.service aop-pull-latest.timer aop-deploy-webhook.service; do
       if [[ -f "$SRC/deploy/systemd/$u" ]]; then
@@ -47,6 +52,11 @@ if [[ "${1:-}" == "--install-scripts" ]]; then
     install -m 755 -o root -g root "$SRC_DIR/$f" "$HERE/$f"
     echo "installed $f"
   done
+  if [[ -f "$SRC_DIR/ci/env_command.py" ]]; then
+    mkdir -p "$HERE/ci"
+    install -m 644 -o root -g root "$SRC_DIR/ci/env_command.py" "$HERE/ci/env_command.py"
+    echo "installed ci/env_command.py"
+  fi
   install_pull_tooling "$SRC_DIR"
   exit 0
 fi
@@ -102,7 +112,7 @@ on_exit() {
   fi
 }
 
-# Never enable xtrace in this script.  Several steps source shared/.env; xtrace
+# Never enable xtrace in this script.  Several steps load shared/.env; xtrace
 # would copy every AI key, database password, token and session setting into the
 # deploy log (and then into GitHub annotations/artifacts).
 step() { echo; echo "══ $* ══"; }
@@ -177,9 +187,18 @@ if ! "$BASE/venv/bin/pip" install -r "$REL/backend/requirements.txt"; then
 fi
 
 step "── migration ──"
-if ! bash -c "set -a; source '$BASE/shared/.env'; set +a; \
-    cd '$REL/backend' && '$BASE/venv/bin/python' manage.py migrate --noinput && \
-    '$BASE/venv/bin/python' manage.py createcachetable django_cache --database default"; then
+# Parse the environment as data; never source a file that may contain secrets
+# or shell substitutions into a root shell.
+ENV_COMMAND="$REL/deploy/ci/env_command.py"
+[[ -f "$ENV_COMMAND" ]] || { echo "environment runner missing from release" >&2; rollback_code; exit 1; }
+run_with_env() {
+  "$BASE/venv/bin/python" "$ENV_COMMAND" "$BASE/shared/.env" "$@"
+}
+if ! (
+  cd "$REL/backend" &&
+  run_with_env "$BASE/venv/bin/python" manage.py migrate --noinput &&
+  run_with_env "$BASE/venv/bin/python" manage.py createcachetable django_cache --database default
+); then
   rollback_code; exit 1
 fi
 
@@ -196,12 +215,16 @@ if [[ -f "$AIENV" ]]; then
   # اسکریپت باید از همین ریلیز اجرا شود (نسخهٔ روی مسیر canonical ممکن است قدیمی باشد
   # و write-env.sh را نداشته باشد). ست‌کردن .env باید پیش از ری‌استارت انجام شود.
   WRITER="$REL/deploy/write-env.sh"
-  [[ -f "$WRITER" ]] || WRITER="$BASE/current/deploy/write-env.sh"
-  echo "writer=$WRITER ai_file=$AIENV"
-  if bash "$WRITER" --stdin < "$AIENV"; then
-    echo "✅ اسرار AI در .env نوشته شد (فقط نام کلیدها بالا)"
+  if [[ -f "$WRITER" ]]; then
+    echo "writer=$WRITER ai_file=$AIENV"
+    if bash "$WRITER" --stdin < "$AIENV"; then
+      echo "✅ اسرار AI در .env نوشته شد (فقط نام کلیدها بالا)"
+    else
+      echo "⚠️ نوشتن اسرار AI ناموفق بود — دیپلوی ادامه می‌یابد"
+    fi
   else
-    echo "⚠️ نوشتن اسرار AI ناموفق بود — دیپلوی ادامه می‌یابد"
+    # Never fall back to an older writer that may source .env as shell code.
+    echo "⚠️ safe environment writer missing; AI env file was not applied"
   fi
   rm -f "$AIENV"
 fi
@@ -219,8 +242,10 @@ else
 fi
 
 step "── collectstatic ──"
-if ! bash -c "set -a; source '$BASE/shared/.env'; set +a; \
-    cd '$REL/backend' && '$BASE/venv/bin/python' manage.py collectstatic --noinput"; then
+if ! (
+  cd "$REL/backend" &&
+  run_with_env "$BASE/venv/bin/python" manage.py collectstatic --noinput
+); then
   rollback_code; exit 1
 fi
 
@@ -420,9 +445,8 @@ DIAG=$(
   echo "-- brain under prod env (scalar status only) --"
   if [[ -x /opt/aop/venv/bin/python && -r /opt/aop/shared/.env ]]; then
     if (
-      set -a; . /opt/aop/shared/.env; set +a
       cd /opt/aop/current/backend 2>/dev/null || cd /opt/aop/current 2>/dev/null || exit 1
-      /opt/aop/venv/bin/python manage.py shell -c "from apps.arman import brain; raise SystemExit(0 if brain.available() else 1)"
+      run_with_env /opt/aop/venv/bin/python manage.py shell -c "from apps.arman import brain; raise SystemExit(0 if brain.available() else 1)"
     ) >/dev/null 2>&1; then
       echo "brain_available=yes"
     else
@@ -430,9 +454,8 @@ DIAG=$(
     fi
     echo "-- one real brain call --"
     if (
-      set -a; . /opt/aop/shared/.env; set +a
       cd /opt/aop/current/backend 2>/dev/null || cd /opt/aop/current 2>/dev/null || exit 1
-      /opt/aop/venv/bin/python manage.py shell -c "from apps.arman import brain
+      run_with_env /opt/aop/venv/bin/python manage.py shell -c "from apps.arman import brain
 out = brain.complete('فقط کلمه سلام را برگردان.', [{'role':'user','content':'سلام'}], temperature=0)
 raise SystemExit(0 if isinstance(out, str) and out else 1)"
     ) >/dev/null 2>&1; then
