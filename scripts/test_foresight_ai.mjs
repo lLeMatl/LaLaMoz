@@ -206,27 +206,31 @@ try {
   await page.waitForFunction(()=>document.querySelector('[data-ref="C10"] .aop-magic-result')?.textContent.includes('۲۰'));await idle();
   await input('[data-ref="A10"] textarea','12');
   await page.waitForFunction(()=>document.querySelector('[data-ref="C10"] .aop-magic-result')?.textContent.includes('۲۴'));
-  for(const width of [320,390,540]){
+  for(const width of [320,360,390,540]){
     await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
     await page.waitForSelector('.aop-mb-desktop');
     await page.evaluate(()=>document.querySelector('.aop-fs-scroll').scrollTo({left:0,top:0,behavior:'instant'}));
     const fit=await page.evaluate(()=>{
       const grid=document.querySelector('.aop-fs-scroll'),board=grid.getBoundingClientRect();
-      const first=document.querySelector('.aop-fs-lane').getBoundingClientRect();
+      const lanes=[...document.querySelectorAll('.aop-fs-lane')].map(el=>el.getBoundingClientRect());
+      const first=lanes[0];
       return {visible:first.left>=board.left-1&&first.right<=board.right+1,width:first.width,
+        allVisible:lanes.every(r=>r.left>=board.left-1&&r.right<=board.right+1),
+        lanesSideBySide:lanes.length>1&&lanes.every(r=>Math.abs(r.top-lanes[0].top)<=1),
         desktop:!!document.querySelector('.aop-mb-desktop'),mobile:!!document.querySelector('.aop-mb-mobile-primary'),
+        desktopViewport:document.documentElement.classList.contains('aop-magicbox-desktop'),
         horizontal:grid.scrollWidth>grid.clientWidth+1,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth};
     });
-    // Phones keep the desktop ribbon, but columns wrap into the available
-    // width instead of requiring a fixed-width horizontal canvas.
-    if(!fit.visible||!fit.desktop||fit.mobile||fit.width<120||fit.horizontal||fit.documentOverflow>1)
-      throw new Error('Mobile column/reflow layout is wrong at '+width+': '+JSON.stringify(fit));
+    // On a phone the region is deliberately in desktop mode: fixed tracks
+    // pan inside the spreadsheet instead of fitting every lane on the phone.
+    if(!fit.lanesSideBySide||!fit.desktop||fit.mobile||!fit.desktopViewport||fit.width<120||!fit.horizontal||fit.documentOverflow>1)
+      throw new Error('Desktop region column/layout is wrong at '+width+': '+JSON.stringify(fit));
     const panned=await page.evaluate(()=>{
       const grid=document.querySelector('.aop-fs-scroll'),before=grid.scrollTop;
       grid.scrollTo({top:grid.scrollHeight,behavior:'instant'});
       return {before,after:grid.scrollTop,vertical:grid.scrollHeight>grid.clientHeight+1,horizontal:grid.scrollWidth>grid.clientWidth+1};
     });
-    if(panned.horizontal||(panned.vertical&&panned.before===panned.after))throw new Error('Additional columns cannot be reached vertically at '+width+': '+JSON.stringify(panned));
+    if((!fit.desktopViewport&&panned.horizontal)||(panned.vertical&&panned.before===panned.after))throw new Error('Spreadsheet cannot be scrolled vertically at '+width+': '+JSON.stringify(panned));
   }
   await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
   await input('#aop-fs-instruction',('متن بلند برای شرح دقیق درخواست\n').repeat(20));
