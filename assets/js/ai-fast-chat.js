@@ -710,6 +710,12 @@
               root.AOPArman.open(); /* کارت تأیید عملیات در پنل آرمان */
             }
           } catch (_) {}
+          /* پاسخ آرمان باید مثل هر پاسخ چت به TTS برسد؛ تکراری‌ها را patch خودش حذف می‌کند */
+          try {
+            root.dispatchEvent(new CustomEvent('aop:ai-reply', {
+              detail: { text: data.reply, lang: 'fa', source: 'arman' },
+            }));
+          } catch (_) {}
           var armanResp = syntheticResponse(data.reply);
           try { armanResp.headers.set('X-AI-Source', 'arman'); } catch (_) {}
           return armanResp;
