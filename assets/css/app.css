@@ -5587,7 +5587,7 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
     position:absolute;inset-inline-start:0;top:0;bottom:0;
     flex:none;width:28px;min-width:28px;
   }
-  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-rowhead{font-size:11px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-rowhead{font-size:12px}
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane,
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane-new{
     box-sizing:border-box;min-width:0;max-width:none;
@@ -5601,7 +5601,7 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
   }
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-colhead{
     flex:0 0 32px;width:32px;min-width:32px;height:32px;min-height:32px;
-    margin:0;padding:0;font-size:11px;
+    margin:0;padding:0;font-size:12px;
   }
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane-name{
     flex:0 0 auto;width:100%;height:40px;min-height:40px;
@@ -5622,7 +5622,7 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
     flex-basis:28px;width:28px;min-width:28px;height:28px;min-height:28px;
   }
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name{
-    height:30px;min-height:30px;padding:0 1px;font-size:11px !important;
+    height:30px;min-height:30px;padding:0 1px;font-size:12px !important;
     white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
   }
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name:focus{
@@ -5631,20 +5631,20 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-card{padding:3px;gap:3px}
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-card-head{gap:2px;min-height:20px}
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-slot{
-    min-width:24px;height:20px;padding:0 2px;font-size:10px;
+    min-width:24px;height:20px;padding:0 2px;font-size:12px;
   }
-  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-label{font-size:10px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-label{font-size:12px}
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-input{
     min-height:44px;padding:3px 4px;line-height:1.4;
   }
-  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-result{font-size:11px}
-  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-mb-rel{font-size:10px;gap:2px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-result{font-size:12px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-mb-rel{font-size:12px;gap:2px}
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-foot{margin-top:4px;gap:3px}
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-add{
-    padding:0 1px;font-size:10px;white-space:nowrap;
+    padding:0 1px;font-size:12px;white-space:nowrap;
   }
   .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-del{
-    padding:0 1px;font-size:10px;white-space:normal;overflow-wrap:anywhere;
+    padding:0 1px;font-size:12px;white-space:normal;overflow-wrap:anywhere;
   }
 
   /* Fit mode uses equal fractional tracks. The add button gets a new row,
@@ -5742,7 +5742,7 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
     gap:0;margin:-3px -3px 0;padding:0 2px;
   }
   #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name{
-    min-width:0;padding:0 2px;font-size:10px !important;
+    min-width:0;padding:0 2px;font-size:12px !important;
   }
   #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-card{
     padding:1px 2px 2px;gap:0;
@@ -5751,7 +5751,7 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
     min-height:14px;gap:1px;
   }
   #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-slot{
-    height:14px;min-width:20px;padding:0 2px;font-size:9px;
+    height:14px;min-width:20px;padding:0 2px;font-size:12px;
   }
 }
 
@@ -5763,7 +5763,7 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
     margin:-3px -3px 0;padding:0 2px;
   }
   #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name{
-    width:100%;padding:0 2px;font-size:10px !important;
+    width:100%;padding:0 2px;font-size:12px !important;
   }
 }
 
