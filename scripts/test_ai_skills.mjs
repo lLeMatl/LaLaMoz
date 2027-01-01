@@ -36,7 +36,7 @@ assert.equal(api.discover('سلام').filter((x) => x.matched).length, 0);
 const skillIndex = index.indexOf('assets/js/ai-skills.js');
 const appScript = index.match(/<script src="\.\/assets\/js\/app\.js\?v=\d+"/);
 const appIndex = appScript ? index.indexOf(appScript[0]) : -1;
-const fastChatIndex = index.indexOf('<script src="./assets/js/ai-fast-chat.js?v=14"');
+const fastChatIndex = index.indexOf('<script src="./assets/js/ai-fast-chat.js?v=15"');
 assert.ok(skillIndex >= 0 && skillIndex < appIndex && appIndex < fastChatIndex, 'registry loads before UI and AI request routing');
 assert.ok(appSource.includes('if(allowed&&!allowed.includes(t))'), 'tool executor rejects calls outside the active skill');
 assert.ok(appSource.includes('Zx(p.function.name,k,n,skill&&skill.tools)'), 'the skill allowlist reaches real tool execution');

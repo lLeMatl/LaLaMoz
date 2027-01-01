@@ -115,10 +115,17 @@
       return 'fa';
     };
 
+    /* app.js و پل آرمان هر دو ممکن است همان پاسخ را منتشر کنند؛ یک بار پخش شود */
+    let lastReply = '';
+    let lastReplyAt = 0;
     window.addEventListener('aop:ai-reply', (event) => {
       const text = event.detail && event.detail.text;
       const settings = cfg();
       if (!text || settings.ttsEnabled === false || settings.ttsAutoPlay === false) return;
+      const now = Date.now();
+      if (text === lastReply && now - lastReplyAt < 4000) return;
+      lastReply = text;
+      lastReplyAt = now;
       const requested = String(event.detail && event.detail.lang || 'fa').trim().toLowerCase();
       const lang = /^[a-z]{2}(?:-[a-z]{2})?$/.test(requested) ? requested.split('-')[0] : 'fa';
       // پاسخ فارسی پیش‌فرض است؛ زبان دیگر فقط از درخواست صریح همراه همان پاسخ می‌آید.
