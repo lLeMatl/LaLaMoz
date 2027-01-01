@@ -15,12 +15,15 @@ and rectangular grid, not as an executable dependency.
 - The desktop ribbon and quick toolbar are used at every width, including
   phones; there is no compact mobile toolbar or advanced drawer. Below 1200px
   the ribbon groups and quick actions pan inside bounded inline scrollports so
-  the spreadsheet keeps a useful height. On phones the canvas keeps
-  desktop-style fixed-width columns (180–240px) with horizontal scrolling inside
-  the spreadsheet, rather than collapsing to one viewport-wide column. The site
-  header and bottom navigation are unchanged. Rectangular rows use an
-  independent 56px minimum; formula results sit below the cell reference so
-  they do not add another row, and the lane editor keeps its saved card height.
+  the spreadsheet keeps a useful height. On phones, entering the Mini Excel
+  region temporarily switches the document viewport to a 1280px desktop layout
+  at scale 1; the visual viewport pans horizontally instead of shrinking the
+  desktop layout. The Magic Box board and guide remain in the normal
+  device-width viewport, and leaving the region restores the original viewport
+  meta value. The normal phone lane/card rules remain in effect outside that
+  region. Rectangular rows use an independent 56px minimum; formula results sit
+  below the cell reference so they do not add another row, and the lane editor
+  keeps its saved card height.
 - Formatting supports safe font, color, alignment, number and border values.
   Merge metadata is presentation-only: covered cells and their formulas remain
   in the region. Structural edits clear stale merge ranges without deleting

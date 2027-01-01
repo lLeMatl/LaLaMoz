@@ -5571,6 +5571,109 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
   .aop-route-magicbox .aop-fs-lane .aop-magic-input{min-height:48px;padding:6px 7px}
   .aop-route-magicbox .aop-fs-lane-foot{margin-top:6px;gap:4px}
 
+  /* Normal phone lane view. The site shell, desktop and rectangular grid
+     keep their existing rules. In the lane view, one to four columns share
+     the available row; the add-column action is the only item that wraps. */
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-canvas{
+    --aop-lane-w:clamp(160px,46vw,220px);box-sizing:border-box;
+    width:100%;min-width:0;max-width:100%;padding:6px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes{
+    position:relative;display:flex;flex-wrap:wrap;
+    width:100%;min-width:0;max-width:100%;gap:5px;
+    padding-inline-start:28px;box-sizing:border-box;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-mb-rowrail{
+    position:absolute;inset-inline-start:0;top:0;bottom:0;
+    flex:none;width:28px;min-width:28px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-rowhead{font-size:11px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane,
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane-new{
+    box-sizing:border-box;min-width:0;max-width:none;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane{padding:5px}
+  /* Column letter above the editable name, as in the reference card view.
+     Flex-start follows RTL, so the letter stays on the right edge. */
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane-head{
+    display:flex;flex-direction:column;align-items:flex-start;gap:3px;
+    margin:-5px -5px 5px;padding:3px 4px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-colhead{
+    flex:0 0 32px;width:32px;min-width:32px;height:32px;min-height:32px;
+    margin:0;padding:0;font-size:11px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane-name{
+    flex:0 0 auto;width:100%;height:40px;min-height:40px;
+    padding:0 3px;font-size:13px !important;text-align:center;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane .aop-magic-card{padding:5px;gap:4px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane .aop-magic-input{min-height:44px;padding:5px 6px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lane-foot{margin-top:5px;gap:3px}
+
+  /* Three and four columns are necessarily compact on a phone. Keep the
+     editing controls in the DOM, but remove decorative height and let long
+     names ellipsize instead of pushing the cards outside their column. */
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane{padding:3px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-head{
+    gap:2px;margin:-3px -3px 3px;padding:2px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-colhead{
+    flex-basis:28px;width:28px;min-width:28px;height:28px;min-height:28px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name{
+    height:30px;min-height:30px;padding:0 1px;font-size:11px !important;
+    white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name:focus{
+    font-size:16px !important;text-align:start;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-card{padding:3px;gap:3px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-card-head{gap:2px;min-height:20px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-slot{
+    min-width:24px;height:20px;padding:0 2px;font-size:10px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-label{font-size:10px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-input{
+    min-height:44px;padding:3px 4px;line-height:1.4;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-result{font-size:11px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-mb-rel{font-size:10px;gap:2px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-foot{margin-top:4px;gap:3px}
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-add{
+    padding:0 1px;font-size:10px;white-space:nowrap;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-del{
+    padding:0 1px;font-size:10px;white-space:normal;overflow-wrap:anywhere;
+  }
+
+  /* Fit mode uses equal fractional tracks. The add button gets a new row,
+     while every existing column stays on the same horizontal row. */
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"] .aop-fs-lane{
+    flex:1 1 0;min-width:0;max-width:none;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"] .aop-fs-lane-new{
+    flex:1 0 100%;min-width:0;max-width:none;align-self:stretch;
+  }
+
+  /* More than four columns: readable fixed tracks, with horizontal panning
+     owned only by .aop-fs-scroll. The row rail remains sticky in RTL. */
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode):has(.aop-fs-lanes[data-lane-layout="scroll"]) .aop-fs-canvas{
+    width:max-content;min-width:100%;max-width:none;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="scroll"]{
+    flex-wrap:nowrap;width:max-content;min-width:100%;max-width:none;
+    padding-inline-start:0;gap:6px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="scroll"] .aop-mb-rowrail{
+    position:sticky;inset-inline-start:0;top:auto;bottom:auto;
+    flex:0 0 36px;width:36px;min-width:36px;
+  }
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="scroll"] .aop-fs-lane,
+  .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="scroll"] .aop-fs-lane-new{
+    flex:0 0 var(--aop-lane-w);min-width:var(--aop-lane-w);max-width:var(--aop-lane-w);
+  }
+
   /* Keep the desktop formula bar and AI composer in one compact row each. */
   .aop-route-magicbox .aop-mb-formbar{gap:6px;padding:5px 8px;flex-wrap:nowrap}
   .aop-route-magicbox .aop-fs-namebox{flex:0 0 68px;width:68px;padding:0 4px;font-size:16px}
@@ -5608,6 +5711,59 @@ html[dir="rtl"] #root .aop-chat button.aop-send svg {
   .aop-route-magicbox .aop-ows-cell-wrap .aop-magic-slot{min-width:24px;padding:0 2px}
   .aop-route-magicbox .aop-ows-cell-wrap .aop-magic-input{
     height:44px;min-height:44px;padding:4px 3px;font-size:16px;
+  }
+}
+
+/* Compact phone viewport: the ribbon stays wrapped and reachable without
+   horizontal panning, while its own panels scroll vertically. The spreadsheet
+   receives the remaining height instead of pushing the status bar away. */
+@media(max-width:600px){
+  .aop-route-magicbox .aop-ows-panel{
+    flex:0 1 auto;min-height:0;max-height:96px;
+    overflow-x:visible;overflow-y:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  .aop-route-magicbox .aop-mb-desktop>.aop-mb-toolbar{
+    flex:0 1 auto;min-height:0;max-height:124px;
+    overflow-x:visible;overflow-y:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;
+  }
+  .aop-route-magicbox .aop-fs-page{height:var(--aop-fs-h,100dvh);min-height:0}
+  .aop-route-magicbox .aop-fs-scroll{flex:1 1 0;min-height:0;overflow:auto}
+
+  /* The global phone button minimum otherwise overrides the fitted card
+     header's compact column selector. Keep this decorative header compact;
+     the actual cell editors and ribbon controls retain their touch sizes. */
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-colhead{
+    height:28px;min-height:28px;
+  }
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-head{
+    display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;
+    gap:0;margin:-3px -3px 0;padding:0 2px;
+  }
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name{
+    min-width:0;padding:0 2px;font-size:10px !important;
+  }
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-card{
+    padding:1px 2px 2px;gap:0;
+  }
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-card-head{
+    min-height:14px;gap:1px;
+  }
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-magic-slot{
+    height:14px;min-width:20px;padding:0 2px;font-size:9px;
+  }
+}
+
+/* Narrow phones need the full name track for editable text. Use the compact
+   horizontal header only when the fitted lane is wide enough for it. */
+@media(max-width:389px){
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-head{
+    display:flex;flex-direction:column;align-items:flex-start;gap:1px;
+    margin:-3px -3px 0;padding:0 2px;
+  }
+  #root .aop-route-magicbox .aop-fs-page:not(.aop-fs-grid-mode) .aop-fs-lanes[data-lane-layout="fit"]:is([data-lane-count="3"],[data-lane-count="4"]) .aop-fs-lane-name{
+    width:100%;padding:0 2px;font-size:10px !important;
   }
 }
 

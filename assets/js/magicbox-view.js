@@ -838,6 +838,45 @@ export function AopMagicBoxView({
   React.useEffect(() => {
     if (view !== "region") return undefined;
     const g = typeof globalThis !== "undefined" ? globalThis : {};
+    const doc = g.document;
+    const root = doc && doc.documentElement;
+    if (!root || typeof g.matchMedia !== "function" || !g.matchMedia("(max-width: 600px)").matches) return undefined;
+
+    /* Emulate a desktop site only for the mini spreadsheet. Keep scale 1:
+       the desktop layout pans horizontally instead of shrinking to the phone.
+       The original viewport is restored when the region closes or unmounts. */
+    let meta = doc.querySelector('meta[name="viewport"]');
+    const createdMeta = !meta;
+    if (!meta) {
+      meta = doc.createElement("meta");
+      meta.setAttribute("name", "viewport");
+      doc.head.appendChild(meta);
+    }
+    const originalContent = createdMeta ? null : meta.getAttribute("content");
+    const hadClass = root.classList.contains("aop-magicbox-desktop");
+    root.classList.add("aop-magicbox-desktop");
+    const directives = String(originalContent || "").split(",")
+      .map((part) => part.trim())
+      .filter((part) => part && !/^(width|initial-scale)\s*=/i.test(part));
+    directives.unshift("width=1280", "initial-scale=1");
+    meta.setAttribute("content", directives.join(", "));
+    if (typeof g.dispatchEvent === "function" && typeof g.Event === "function") {
+      g.dispatchEvent(new g.Event("aop:viewport-change"));
+    }
+    return () => {
+      if (createdMeta) meta.remove();
+      else if (originalContent === null) meta.removeAttribute("content");
+      else meta.setAttribute("content", originalContent);
+      if (!hadClass) root.classList.remove("aop-magicbox-desktop");
+      if (typeof g.dispatchEvent === "function" && typeof g.Event === "function") {
+        g.dispatchEvent(new g.Event("aop:viewport-change"));
+      }
+    };
+  }, [view]);
+
+  React.useEffect(() => {
+    if (view !== "region") return undefined;
+    const g = typeof globalThis !== "undefined" ? globalThis : {};
     const measure = () => {
       const el = pageRef.current;
       if (!el || typeof el.getBoundingClientRect !== "function") return;
@@ -1292,7 +1331,7 @@ export function AopMagicBoxView({
       },
     },
     AopH("div", { className: "aop-fs-canvas" },
-      gridMode ? spreadsheetGrid() : AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ مینی اکسل" },
+      gridMode ? spreadsheetGrid() : AopH("div", { className: "aop-fs-lanes", role: "group", "aria-label": "شبکهٔ مینی اکسل", "data-lane-layout": lanes.length > 4 ? "scroll" : "fit", "data-lane-count": lanes.length },
         AopH("div", { className: "aop-mb-rowrail", role: "group", "aria-label": "شمارهٔ ردیف‌ها" },
           AopH("div", { className: "aop-mb-railhead", "aria-hidden": "true" }, "#"),
           Array.from({ length: maxRows }, (_, i) => AopH("button", {

@@ -115,6 +115,13 @@ if (board.cellCount !== 20) failures.push(`شبکه باید ۲۰ خانه با�
 if (board.nestedScrollers) failures.push(`${board.nestedScrollers} اسکرول تو‌در‌تو داخل مسیر`);
 if (board.scrollX > 1) failures.push(`اسکرول افقی ${board.scrollX}px`);
 if (!/#\/?magicbox/.test(board.hash)) failures.push(`hash مسیر درست نیست: ${board.hash}`);
+const normalViewport = await page.evaluate(() => ({
+  meta: document.querySelector('meta[name="viewport"]')?.getAttribute('content'),
+  width: innerWidth,
+  desktop: document.documentElement.classList.contains('aop-magicbox-desktop'),
+}));
+if (normalViewport.desktop || normalViewport.width !== 390 || !normalViewport.meta?.includes('width=device-width'))
+  failures.push('Magic Box board must stay in the normal phone viewport: ' + JSON.stringify(normalViewport));
 
 // Re-selecting Magic Box from AOP NAVIGATION must reset its internal subpage.
 await page.evaluate(() => document.querySelector('.aop-magic-cell.is-open').click());
@@ -123,12 +130,34 @@ await page.evaluate(() => window.dispatchEvent(new Event('aop:menu')));
 await page.waitForSelector('.aop-menu-item[aria-label="رفتن به جعبهٔ جادویی"]');
 await page.evaluate(() => document.querySelector('.aop-menu-item[aria-label="رفتن به جعبهٔ جادویی"]').click());
 await page.waitForSelector('.aop-magic-board');
+const returnedViewport = await page.evaluate(() => ({
+  meta: document.querySelector('meta[name="viewport"]')?.getAttribute('content'),
+  width: innerWidth,
+  desktop: document.documentElement.classList.contains('aop-magicbox-desktop'),
+}));
+if (returnedViewport.desktop || returnedViewport.width !== 390 || returnedViewport.meta !== normalViewport.meta)
+  failures.push('Leaving Mini Excel did not restore the normal viewport: ' + JSON.stringify(returnedViewport));
 if(await page.$('.aop-fs-page'))failures.push('Navigation retained foresight instead of the Magic Box board');
 if(await page.$('.aop-menu-layer'))failures.push('Navigation menu did not close');
 
-// Enter the region and exercise its real grid.
+// The guide is not the Mini Excel region and must remain in normal mode.
+await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.innerText.includes('آموزش کامل'))?.click());
+await page.waitForSelector('.aop-magic-guide');
+const guideViewport = await page.evaluate(() => ({
+  meta: document.querySelector('meta[name="viewport"]')?.getAttribute('content'),
+  width: innerWidth,
+  desktop: document.documentElement.classList.contains('aop-magicbox-desktop'),
+}));
+if (guideViewport.desktop || guideViewport.width !== 390 || guideViewport.meta !== normalViewport.meta)
+  failures.push('Magic Box guide must stay in the normal phone viewport: ' + JSON.stringify(guideViewport));
+await page.evaluate(() => window.dispatchEvent(new Event('aop:magicbox-board')));
+await page.waitForSelector('.aop-magic-board');
+
+// Enter the region and exercise its real grid. On a phone this is the one
+// route-scoped transition to a 1280px desktop layout at scale 1.
 await page.evaluate(() => document.querySelector('.aop-magic-cell.is-open')?.click());
 await page.waitForSelector('.aop-fs-page', {timeout:10000});
+await page.waitForFunction(() => document.documentElement.classList.contains('aop-magicbox-desktop') && innerWidth === 1280);
 const fs = await page.evaluate(() => ({
   inside: !!document.querySelector('#aop-main .aop-fs-page'),
   lanes: document.querySelectorAll('.aop-fs-lane').length,
@@ -143,9 +172,15 @@ const fs = await page.evaluate(() => ({
   addColumn: !!document.querySelector('.aop-fs-lane-new'),
   overflow: getComputedStyle(document.querySelector('.aop-fs-scroll')).overflow,
   scrollX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  desktop: document.documentElement.classList.contains('aop-magicbox-desktop'),
+  layoutWidth: innerWidth,
+  visualWidth: visualViewport?.width,
+  scale: visualViewport?.scale,
 }));
 if (!fs.inside || fs.lanes !== 1 || fs.cards !== 3 || fs.colpick || fs.removed || !fs.addColumn || (Math.abs(fs.boardBottom-fs.pageBottom) > 2 || fs.boardTop <= fs.pageTop) || /MAGIC BOX · FUTURESIGHT|کپی خلاصه|شروع دوباره|آموزش/.test(fs.pageText) || fs.overflow !== 'auto' || fs.scrollX > 1)
   failures.push('چیدمان اولیهٔ شبکه درست نیست: ' + JSON.stringify(fs));
+if (!fs.desktop || fs.layoutWidth !== 1280 || fs.visualWidth > 600 || fs.scale !== 1)
+  failures.push('Mini Excel region did not enter the scale-1 desktop viewport: ' + JSON.stringify(fs));
 if(!await page.evaluate(()=>[...document.querySelectorAll('.aop-magic-card textarea')].every(el=>el.value===''&&el.placeholder==='')&&!document.querySelector('.aop-magic-card .aop-magic-label')))failures.push('Empty cells contain default text');
 const composerGeometry=await page.evaluate(()=>{
   const c=document.querySelector('.aop-fs-composer'),b=c.querySelector('button[type=submit]');
@@ -167,12 +202,12 @@ if(!desktopControls.desktop||!desktopControls.quick||!desktopControls.ribbon||de
   desktopControls.laneWidth<120||desktopControls.documentOverflow>1||
   desktopControls.quickScroll.scroll>desktopControls.quickScroll.client+1||
   desktopControls.ribbonScroll.scroll>desktopControls.ribbonScroll.client+1)
-  failures.push('Desktop controls must fit the phone without horizontal panning: '+JSON.stringify(desktopControls));
+  failures.push('Desktop controls must fit the desktop layout without internal overflow: '+JSON.stringify(desktopControls));
 
-// Every ribbon tab and the quick toolbar must be reachable without a hidden
-// horizontal scrollport at phone, tablet and desktop widths. Check actual
-// element rectangles too: a scrollWidth equality alone can hide clipped content.
-for(const width of [320,390,700,1280]){
+// The region remains in its desktop viewport until it is exited. Check every
+// ribbon tab at the full desktop layout width; the normal phone board/guide
+// viewport was checked above. Element rectangles catch clipped controls too.
+for(const width of [1280]){
   await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
   for(const tab of ['home','formulas','data','view','about']){
     await page.evaluate(name=>document.querySelector('.aop-ows-tab[data-ows-tab="'+name+'"]').click(),tab);
@@ -190,7 +225,9 @@ for(const width of [320,390,700,1280]){
         gridOverflow:grid.scrollWidth-grid.clientWidth,
         panelOutside:outside(panel,pr),quickOutside:outside(quick,qr)};
     });
-    if(fit.documentOverflow>1||fit.panelOverflow>1||fit.quickOverflow>1||fit.gridOverflow>1||fit.panelOutside.length||fit.quickOutside.length)
+    // The spreadsheet itself may pan horizontally; the document, ribbon and
+    // quick toolbar must still stay inside the route.
+    if(fit.documentOverflow>1||fit.panelOverflow>1||fit.quickOverflow>1||fit.panelOutside.length||fit.quickOutside.length)
       failures.push('Fit-phone layout failed at '+width+'/'+tab+': '+JSON.stringify(fit));
   }
 }
@@ -240,7 +277,7 @@ await page.waitForFunction(()=>!document.documentElement.classList.contains('aop
 await page.evaluate(()=>document.querySelector('[data-ref="A1"] textarea').focus({preventScroll:true}));
 await page.setViewport({width:390,height:470,isMobile:true,hasTouch:true});
 await page.waitForFunction(()=>document.documentElement.classList.contains('aop-kb'));
-await new Promise(r=>setTimeout(r,150));
+await new Promise(r=>setTimeout(r));
 if(!await page.evaluate(()=>document.querySelector('.aop-fs-scroll').getBoundingClientRect().bottom<=innerHeight+1))failures.push('Resized keyboard covers grid');
 await page.evaluate(()=>document.activeElement.blur());
 await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
@@ -250,17 +287,17 @@ await page.waitForFunction(() => document.querySelectorAll('.aop-magic-card').le
 await page.evaluate(() => document.querySelector('.aop-fs-lane-new').click());
 await page.waitForFunction(() => document.querySelectorAll('.aop-fs-lane').length === 2);
 const result = await page.evaluate(() => {
-  const scroll = document.querySelector('.aop-fs-scroll'),board=scroll.getBoundingClientRect();
+  const scroll = document.querySelector('.aop-fs-scroll');
   scroll.scrollTop = scroll.scrollHeight;
   const lanes=[...document.querySelectorAll('.aop-fs-lane')].map(el=>el.getBoundingClientRect());
   return {cards:document.querySelectorAll('.aop-magic-card').length,
     horizontal:scroll.scrollWidth > scroll.clientWidth+1,
     vertical:scroll.scrollHeight > scroll.clientHeight,
-    lanesInside:lanes.every(r=>r.left>=board.left-1&&r.right<=board.right+1),
+    lanesSideBySide:lanes.length>1&&lanes.every(r=>Math.abs(r.top-lanes[0].top)<=1),
     sticky:getComputedStyle(document.querySelector('.aop-fs-lane-head')).position,
     names:[...document.querySelectorAll('.aop-fs-lane-name')].map(x=>x.value)};
 });
-if (result.cards !== 5 || result.horizontal || !result.vertical || !result.lanesInside || result.sticky !== 'sticky') failures.push('افزودن و پیمایش شبکه شکست خورد: '+JSON.stringify(result));
+if (result.cards !== 5 || result.horizontal || !result.vertical || !result.lanesSideBySide || result.sticky !== 'sticky') failures.push('افزودن و پیمایش شبکه شکست خورد: '+JSON.stringify(result));
 // A single shared scroll frame moves both columns in lockstep (no delayed follower).
 // Vertical document flow is intentional on phones; only horizontal document
 // overflow is forbidden by the fit-phone contract.
@@ -354,9 +391,8 @@ await page.waitForSelector('.aop-magic-cell.is-open');
 if(!await page.evaluate(()=>[...document.querySelectorAll('.aop-magic-cell.is-locked')].every(el=>el.textContent.trim()===''&&!!el.querySelector('svg'))))failures.push('Locked cells are not icon-only');
 await page.evaluate(()=>document.querySelector('.aop-magic-cell.is-open').click());
 await page.waitForSelector('[data-ref="C4"]');
-// Row alignment is a rectangular-grid invariant. The compatible lane view
-// intentionally wraps columns vertically on phones, so select this surface
-// explicitly instead of comparing cells from different wrapped rows.
+// Row alignment is a rectangular-grid invariant. The normal phone lane view
+// is side-by-side; select the rectangular surface explicitly for this check.
 await page.evaluate(()=>document.querySelector('.aop-ows-tab[data-ows-tab="view"]').click());
 await page.waitForSelector('.aop-ows-panel [data-aop-action="grid-view"]');
 if(!await page.$('.aop-ows-grid'))await page.evaluate(()=>document.querySelector('.aop-ows-panel [data-aop-action="grid-view"]').click());
@@ -378,8 +414,9 @@ if(chrome.bar!=='none'||chrome.default!=='8')failures.push('Default corners/scro
 
 // The rectangular surface must use the outer scrollport for its sticky heads.
 // In particular, overflow:hidden on the grid itself makes column heads scroll
-// away even though the lane/cards view has working sticky headers. On a phone
-// the fitted grid has no horizontal pan; vertical sticky behavior is the invariant.
+// away even though the lane/cards view has working sticky headers. In the
+// phone region's desktop mode, horizontal panning is allowed inside the grid;
+// vertical sticky behavior and keeping the row head inside remain invariant.
 await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
 await page.waitForSelector('.aop-mb-desktop');
 await page.waitForSelector('.aop-ows-grid');
@@ -388,12 +425,71 @@ const sticky=await page.evaluate(()=>{
  const canScrollY=scroller.scrollHeight>scroller.clientHeight+1,canScrollX=scroller.scrollWidth>scroller.clientWidth+1;
  scroller.scrollTo({top:100,left:0,behavior:'instant'});
  const sr=scroller.getBoundingClientRect(),hr=head.getBoundingClientRect(),rr=row.getBoundingClientRect();
- const result={canScrollY,canScrollX,top:scroller.scrollTop,headTop:hr.top,headBottom:hr.bottom,scrollTop:sr.top,scrollBottom:sr.bottom,rowRight:rr.right,scrollRight:sr.right};
+ const result={canScrollY,canScrollX,desktop:document.documentElement.classList.contains('aop-magicbox-desktop'),top:scroller.scrollTop,headTop:hr.top,headBottom:hr.bottom,scrollTop:sr.top,scrollBottom:sr.bottom,rowRight:rr.right,scrollRight:sr.right,rowInside:rr.right<=sr.right+1&&rr.left>=sr.left-1};
  scroller.scrollTo({top:0,left:0,behavior:'instant'});
  return result;
 });
-if(!sticky.canScrollY||sticky.canScrollX||sticky.top<1||sticky.headTop<sticky.scrollTop-1||sticky.headTop>sticky.scrollTop+2||sticky.headBottom>sticky.scrollBottom+1||Math.abs(sticky.rowRight-sticky.scrollRight)>2)
+const stickyRowAligned=sticky.desktop?sticky.rowInside:Math.abs(sticky.rowRight-sticky.scrollRight)<=2;
+if(!sticky.canScrollY||(!sticky.desktop&&sticky.canScrollX)||sticky.top<1||sticky.headTop<sticky.scrollTop-1||sticky.headTop>sticky.scrollTop+2||sticky.headBottom>sticky.scrollBottom+1||!stickyRowAligned)
  failures.push('Rectangular sticky headers do not stay in the scrollport: '+JSON.stringify(sticky));
+
+// The adaptive phone contract has a second branch: five lanes keep readable
+// tracks and pan inside the spreadsheet instead of wrapping or overflowing the
+// document. Use a fresh saved region so this check cannot disturb earlier
+// persistence assertions.
+await page.evaluate(async()=>{
+ const E=await import('./assets/js/magicbox-engine.js?v=17');
+ E.saveRegion(localStorage,E.resizeGrid(E.newRegion(),5,2));
+});
+await page.reload({waitUntil:'networkidle2'});await dismissOverlays();
+await page.waitForSelector('.aop-magic-cell.is-open',{timeout:20000});
+await page.evaluate(()=>document.querySelector('.aop-magic-cell.is-open').click());
+await page.waitForSelector('.aop-fs-page');
+await page.setViewport({width:390,height:844,isMobile:true,hasTouch:true});
+await new Promise(r=>setTimeout(r,200));
+const adaptive=await page.evaluate(()=>{
+ const grid=document.querySelector('.aop-fs-scroll'),lanes=[...document.querySelectorAll('.aop-fs-lane')].map(el=>el.getBoundingClientRect());
+ return {layout:document.querySelector('.aop-fs-lanes').dataset.laneLayout,count:lanes.length,
+  desktop:document.documentElement.classList.contains('aop-magicbox-desktop'),
+  horizontal:grid.scrollWidth>grid.clientWidth+1,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+  sideBySide:lanes.length===5&&lanes.every(r=>Math.abs(r.top-lanes[0].top)<=1),trackWidths:lanes.map(r=>r.width)};
+});
+if(adaptive.layout!=='scroll'||adaptive.count!==5||!adaptive.desktop||!adaptive.horizontal||adaptive.documentOverflow>1||!adaptive.sideBySide||adaptive.trackWidths.some(w=>w<150))
+ failures.push('Five-lane phone layout did not switch to spreadsheet panning: '+JSON.stringify(adaptive));
+const adaptivePan=await page.evaluate(()=>{
+ const grid=document.querySelector('.aop-fs-scroll'),before=grid.scrollLeft,distance=Math.max(1,grid.scrollWidth-grid.clientWidth);
+ grid.scrollTo({left:getComputedStyle(grid).direction==='rtl'?-distance:distance,behavior:'instant'});
+ const after=grid.scrollLeft;grid.scrollTo({left:0,behavior:'instant'});return {before,after};
+});
+if(adaptivePan.before===adaptivePan.after)failures.push('Five-lane columns cannot be panned into view: '+JSON.stringify(adaptivePan));
+
+// A four-column region on a phone also uses the desktop layout. Its fixed
+// tracks pan inside the spreadsheet; the document itself must not overflow.
+// Check descendant overflow as well as the lane-only rectangles.
+await page.evaluate(async()=>{
+ const E=await import('./assets/js/magicbox-engine.js?v=17');
+ E.saveRegion(localStorage,E.resizeGrid(E.newRegion(),4,3));
+});
+await page.reload({waitUntil:'networkidle2'});await dismissOverlays();
+await page.waitForSelector('.aop-magic-cell.is-open',{timeout:20000});
+await page.evaluate(()=>document.querySelector('.aop-magic-cell.is-open').click());
+await page.waitForSelector('.aop-fs-page');
+for(const width of [320,360,390]){
+ await page.setViewport({width,height:844,isMobile:true,hasTouch:true});
+ await new Promise(r=>setTimeout(r,200));
+ const fit=await page.evaluate(()=>{
+  const grid=document.querySelector('.aop-fs-scroll');
+  const lanes=[...document.querySelectorAll('.aop-fs-lane')].map(el=>el.getBoundingClientRect());
+  const descendants=[...document.querySelectorAll('.aop-fs-lane, .aop-fs-lane *')];
+  return {layout:document.querySelector('.aop-fs-lanes').dataset.laneLayout,count:lanes.length,
+   desktop:document.documentElement.classList.contains('aop-magicbox-desktop'),
+   horizontal:grid.scrollWidth>grid.clientWidth+1,documentOverflow:document.documentElement.scrollWidth-document.documentElement.clientWidth,
+   sideBySide:lanes.length===4&&lanes.every(r=>Math.abs(r.top-lanes[0].top)<=1),
+   descendantOverflow:descendants.some(el=>el.scrollWidth>el.clientWidth+1)};
+ });
+ if(fit.layout!=='fit'||fit.count!==4||!fit.desktop||!fit.horizontal||fit.documentOverflow>1||!fit.sideBySide||fit.descendantOverflow)
+  failures.push('Four-lane desktop region layout failed at '+width+': '+JSON.stringify(fit));
+}
 
 if (errors.length) failures.push(`خطای صفحه: ${errors[0]}`);
 delete fs.pageText;

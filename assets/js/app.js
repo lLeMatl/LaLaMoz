@@ -1615,7 +1615,7 @@ window.React=xe;window.ReactDOM=Af;window.AOP=Object.assign(window.AOP||{},{stor
 var AopMagicBoxMods=null;
 function AopMagicBoxLoaded(){return(new Promise(function(res,rej){
   if(AopMagicBoxMods)return res(AopMagicBoxMods);
-  Promise.all([import("./magicbox-engine.js?v=17"),import("./magicbox-view.js?v=28")]).then(function(m){
+  Promise.all([import("./magicbox-engine.js?v=17"),import("./magicbox-view.js?v=31")]).then(function(m){
     AopMagicBoxMods={engine:m[0],view:m[1]};res(AopMagicBoxMods);
   },rej);
 }))}
