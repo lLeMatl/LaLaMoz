@@ -185,9 +185,9 @@ jobs:
           trap 'rm -f "$AI_ENV"' EXIT
           # فیلتر: فقط نام‌های مجاز + پاک‌سازی Ahura/Coarena. مقدار هرگز در لاگ نمی‌آید.
           if ! python3 deploy/ci/ai_env_filter.py > "$AI_ENV"; then
-            # کد 3/4 یعنی سیکرت خالی یا بدون کلید معتبر: سرور دست‌نخورده می‌ماند
-            echo "::notice title=ai::اسرار AI اعمال نشد (سیکرت AI_ENV_FILE خالی یا نامعتبر)"
-            exit 0
+            # بدون سیکرت معتبر، دیپلوی متوقف می‌شود تا کلید قدیمی Ahura در سرور primary نماند.
+            echo "::error title=ai::سیکرت AI_ENV_FILE خالی یا بدون کلید معتبر است؛ دیپلوی متوقف شد"
+            exit 1
           fi
           # اطمینان: فقط خطوط KEY=VALUE تک‌خطی
           if grep -qv -E '^[A-Za-z_][A-Za-z0-9_]*=' "$AI_ENV"; then
