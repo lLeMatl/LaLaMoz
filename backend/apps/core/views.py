@@ -68,28 +68,39 @@ def _ai_key_health():
         return {"total": 0, "ready": 0, "items": []}
 
 
-def _ai_model_chain():
-    """مدل ترجیحی + زنجیرهٔ پشتیبان (حداکثر ۶ مورد برای خوانایی)."""
+def _ai_providers_health() -> list[dict]:
+    """زنجیرهٔ ارائه‌دهندگان — فقط نام/نشانی/مدل/شمارش کلید؛ هرگز خود کلید."""
     try:
-        from apps.aiproxy.keys import default_model_chain
+        from apps.aiproxy.views import _configured_providers
 
-        preferred = (
-            getattr(settings, "AI_MODEL", "")
-            or getattr(settings, "AI_PREFERRED_MODEL", "")
-            or ""
-        )
-        explicit = list(getattr(settings, "AI_MODEL_FALLBACKS", []) or [])
-        chain = ([preferred] if preferred else []) + (explicit or [])
-        if not explicit:
-            chain = default_model_chain(preferred)
+        return [provider.describe() for provider in _configured_providers()]
+    except Exception:  # noqa: BLE001  (health هرگز نباید ۵۰۰ بدهد)
+        return []
+
+
+def _ai_model_chain() -> dict:
+    """مدل ترجیحی زنجیره + مدل‌های پشتیبان (حداکثر ۶ مورد برای خوانایی)."""
+    empty = {"preferred": "", "strict": False, "chain": [], "chain_total": 0, "providers": []}
+    try:
+        from apps.aiproxy.views import _configured_providers
+
+        providers = _configured_providers()
+        if not providers:
+            return empty
+        chain: list[str] = []
+        for provider in providers:
+            for model in provider.models:
+                if model.lower() not in {item.lower() for item in chain}:
+                    chain.append(model)
         return {
-            "preferred": preferred,
+            "preferred": providers[0].primary_model,
             "strict": bool(getattr(settings, "AI_MODEL_STRICT", False)),
             "chain": chain[:6],
-            "chain_total": len(default_model_chain(preferred)) if not explicit else len(chain),
+            "chain_total": len(chain),
+            "providers": [provider.name for provider in providers],
         }
     except Exception:  # noqa: BLE001
-        return {"preferred": "", "strict": False, "chain": [], "chain_total": 0}
+        return empty
 
 
 def get_onboarding_epoch() -> str:
@@ -144,30 +155,24 @@ def health(request):
             cur.fetchone()
     except Exception:  # noqa: BLE001
         db_ok = False
+    provider_chain = _ai_providers_health()
+    first_provider = provider_chain[0] if provider_chain else {}
     payload = {
         "status": "ok" if db_ok else "degraded",
         "db": db_ok,
         "version": SERVICE_VERSION,
         "auth": "required",
-        "ai_proxy": bool(
-            settings.AI_PROXY_ENABLED
-            and (
-                getattr(settings, "AI_API_KEY", "")
-                or getattr(settings, "AI_UPSTREAM_KEYS", [])
-                or settings.AI_UPSTREAM_KEY
-            )
-        ),
+        "ai_proxy": bool(settings.AI_PROXY_ENABLED and provider_chain),
         # تعداد کلیدهای استخر و چندتا «گرم» هستند (فقط عدد و ۴ کاراکتر آخر، هرگز کلید کامل)
         "ai_keys": _ai_key_health(),
+        # زنجیرهٔ ارائه‌دهندگان (نام، نشانی، مدل‌ها، شمارش کلید — بدون افشای کلید)
+        "ai_providers": provider_chain,
         "ai_provider": {
-            "configured": bool(
-                getattr(settings, "AI_API_KEY", "")
-                and getattr(settings, "AI_BASE_URL", "")
-                and getattr(settings, "AI_MODEL", "")
-            ),
-            "base_url": getattr(settings, "AI_BASE_URL", ""),
-            "model": getattr(settings, "AI_MODEL", ""),
-            "auth_scheme": getattr(settings, "AI_AUTH_SCHEME", "bearer"),
+            "configured": bool(first_provider),
+            "name": first_provider.get("name", ""),
+            "base_url": first_provider.get("base_url", ""),
+            "model": (first_provider.get("models") or [""])[0],
+            "auth_scheme": first_provider.get("auth_scheme", ""),
         },
         # زنجیرهٔ مدل‌هایی که به‌ترتیب امتحان می‌شوند (برای بازبینی و پشتیبانی)
         "ai_models": _ai_model_chain(),

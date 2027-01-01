@@ -30,15 +30,7 @@ OPTIONAL = [
     ("secret", "VPS_FINGERPRINT", "نام قدیمی اثر انگشت؛ فقط در صورت مطابقت با کلید میزبان"),
     ("secret", "VPS_SSH_HOST_FINGERPRINT", "نام قدیمی اثر انگشت میزبان"),
     ("variable", "VPS_APP_DIR", "مسیر نصب (پیش‌فرض /opt/aop)"),
-    ("secret", "AI_API_KEY", "کلید ارائه‌دهندهٔ اصلی Ahura، فقط سمت سرور"),
-    ("secret", "COARENA_API_KEY", "کلید پشتیبان اول بعد از Ahura، فقط سمت سرور"),
-    ("variable", "AI_BASE_URL", "قدیمی؛ دیپلوی Production روی Ahura ثابت است"),
-    ("variable", "AI_MODEL", "قدیمی؛ دیپلوی Production روی puta ثابت است"),
-    ("variable", "AI_AUTH_SCHEME", "طرح احراز هویت، معمولاً bearer"),
-    ("variable", "AI_MODEL_FALLBACKS", "مدل‌های جایگزین ارائه‌دهنده"),
-    ("secret", "AI_UPSTREAM_KEYS", "استخر کلیدهای پشتیبان Coarena و ارائه‌دهنده‌های قدیمی"),
-    ("secret", "AI_UPSTREAM_KEY", "کلید پشتیبان تکی قدیمی — فقط سمت سرور"),
-    ("variable", "AI_UPSTREAM_BASE", "قدیمی؛ دیپلوی Production روی Coarena ثابت است"),
+    ("secret", "AI_ENV_FILE", "کل کلیدهای ارائه‌دهندهٔ AI در یک سیکرت (Ahura/Coarena حذف شده‌اند)"),
     ("variable", "AI_PROXY_ENABLED", "1 تا پروکسی AI فعال شود"),
 ]
 

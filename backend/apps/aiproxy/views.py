@@ -22,6 +22,8 @@ from . import cache as ai_cache
 from . import ratelimit
 from apps.core.fa_policy import PERSIAN_LANGUAGE_POLICY, with_persian_policy
 from .keys import KEY_FAILURE_STATUSES, has_next_model, is_key_failure, pool
+from . import providers
+from .providers import Provider
 
 logger = logging.getLogger(__name__)
 
@@ -123,35 +125,35 @@ def _client_key(request):
     return ""
 
 
+def _setting_get(name, default=""):
+    """پل به settings برای `providers.effective_providers`."""
+    return getattr(settings, name, default)
+
+
 def _server_keys():
     """کلیدهای سرور — منبع واحد حقیقت برای پروکسی و /health.
 
-    استخر (`AI_UPSTREAM_KEYS`/`_FILE`) در settings ساخته می‌شود و تک‌کلید قدیمی
-    (`AI_UPSTREAM_KEY`) هم همان‌جا و با حذف تکرار به آن اضافه می‌شود؛ اینجا فقط خوانده
-    می‌شود تا هیچ‌وقت کلید تکراری/ناشناخته به استخر اضافه نشود.
+    اتحاد کلیدهای همهٔ ارائه‌دهندگان زنجیره؛ هرگز کلید تکراری/ناشناخته
+    برگردانده نمی‌شود.
     """
-    return [k for k in (getattr(settings, "AI_UPSTREAM_KEYS", []) or []) if k]
+    keys: list[str] = []
+    for provider in _configured_providers():
+        for key in provider.keys:
+            if key and key not in keys:
+                keys.append(key)
+    return keys
 
 
-def _auth_headers_with(key):
+def _auth_headers_with(key, scheme: str = "Bearer"):
     headers = {"Accept": "application/json"}
     if key:
-        headers["Authorization"] = f"Bearer {key}"
+        headers["Authorization"] = f"{scheme} {key}"
     return headers
 
 
-def _configured_server_provider():
-    """ارائه‌دهندهٔ اختصاصی OpenAI-compatible؛ مستقل از استخر Coarena."""
-    key = str(getattr(settings, "AI_API_KEY", "") or "").strip()
-    base = _secure_ai_base(getattr(settings, "AI_BASE_URL", ""))
-    model = str(getattr(settings, "AI_MODEL", "") or "").strip()
-    scheme = str(getattr(settings, "AI_AUTH_SCHEME", "bearer") or "bearer").strip()
-    if not (key and base and model):
-        return None
-    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9._~-]{0,31}", scheme):
-        logger.error("AI provider auth scheme is invalid; configured provider disabled")
-        return None
-    return key, base, model, scheme.capitalize()
+def _configured_providers() -> list[Provider]:
+    """زنجیرهٔ مؤثر ارائه‌دهندگان (منبع واحد: `providers.effective_providers`)."""
+    return providers.effective_providers(_setting_get)
 
 
 def _configured_provider_models(primary):
@@ -242,7 +244,7 @@ def _send_once(client, method, url, body, headers):
         raise
 
 
-def _attempt_plan(payload, keys, client_key):
+def _attempt_plan(payload, keys, client_key, providers=None, client_base="", path="chat/completions"):
     """(کلید، مدل) به ترتیب: اول همهٔ کلیدها با مدل ترجیحی، بعد مدل بعدی.
 
     منطق: اگر کلید ۱ سهمیه‌اش تمام شده، *همان مدل* باید با کلید ۲ امتحان شود؛ مدل عوض
@@ -252,7 +254,12 @@ def _attempt_plan(payload, keys, client_key):
     شود — چون مدل را رابط کاربری انتخاب کرده (پیش‌فرض gemini-3-8-flash)، نه خودش، و
     403 بالادست برای یک مدلِ غیرمجاز نباید کل چت را با پیام گمراه‌کنندهٔ «کلید نامعتبر»
     بکشد. بودجه پیش‌فرض: ۴ مدل (قابل تنظیم با AI_MAX_ATTEMPTS).
+
+    اگر `providers` داده شود، مسیر زنجیرهٔ چندارائه‌دهنده‌ای (`_chain_plan`) با
+    چهارتایی‌های (کلید، مدل، نشانی، ارائه‌دهنده) برمی‌گردد.
     """
+    if providers is not None:
+        return _chain_plan(payload, providers, client_key, client_base, path)
     models = _model_candidates(payload) if payload else []
     if not models:
         models = [None]                  # مدل خواستهٔ کلاینت دست‌نخورده می‌ماند
@@ -275,9 +282,75 @@ def _attempt_plan(payload, keys, client_key):
     return plan[: max(limit, 1)]
 
 
-def _send_headers(key: str, model, body: bytes):
+def _chain_plan(payload, providers, client_key, client_base, path):
+    """(کلید، مدل، نشانی، ارائه‌دهنده) برای زنجیرهٔ چندارائه‌دهنده‌ای.
+
+    ترتیب: هر ارائه‌دهنده به‌نوبت، و در داخلش همهٔ کلیدها با مدل نخست، بعد مدل
+    بعدی (همان منطق `_attempt_plan`). بودجهٔ تلاش هم مثل مسیر قدیمی با تعداد
+    کلیدها مقیاس می‌بخشد تا یک پیام کاربر در بدترین حالت دقیقه‌ها ضع نکند.
+    """
+    if client_key:
+        models = _model_candidates(payload) or [None]
+        cap = int(getattr(settings, "AI_MAX_ATTEMPTS", 0) or 4)
+        url = f"{client_base}/{path}" if client_base else ""
+        return [(client_key, model, url, "client") for model in models[: max(cap, 1)]]
+
+    wanted = ""
+    if isinstance(payload, dict):
+        raw = payload.get("model")
+        if isinstance(raw, str) and raw.strip():
+            wanted = raw.strip()
+    strict = bool(getattr(settings, "AI_MODEL_STRICT", False))
+    chat = _is_chat(payload)
+    explicit = int(getattr(settings, "AI_MAX_ATTEMPTS", 0) or 0)
+    total_keys = sum(max(1, len(p.keys)) for p in providers)
+    if explicit:
+        budget = explicit
+    elif chat:
+        budget = max(total_keys, int(getattr(settings, "AI_CHAT_MAX_ATTEMPTS", 4) or 4))
+    else:
+        budget = total_keys * _DEFAULT_MODEL_TRIES
+
+    routes: list[tuple[str, str, str, str]] = []
+    for provider in providers:
+        if strict:
+            # مدل کلاینت دست‌نخورده می‌ماند؛ اگر کلاینت مدلی نفرستاده باشد،
+            # همان «تعویض نکن» اعمال می‌شود (رفتار قبلی AI_MODEL_STRICT).
+            models = [wanted] if wanted else [None]
+        else:
+            models = list(provider.models)
+            if wanted and provider.respect_client_model:
+                models = [wanted] + [m for m in models if m.lower() != wanted.lower()]
+        if not models:
+            continue
+        ordered = pool.order(list(provider.keys))
+        if not ordered:
+            continue
+        url = f"{provider.base_url}/{path}"
+        per_provider = explicit or max(
+            len(ordered) * _DEFAULT_MODEL_TRIES,
+            len(ordered) if chat else 0,
+        )
+        if chat and not explicit:
+            per_provider = min(
+                per_provider,
+                max(len(ordered), int(getattr(settings, "AI_CHAT_MAX_ATTEMPTS", 4) or 4)),
+            )
+        used = 0
+        for model in _cap_chain(models, len(ordered)):
+            for key in ordered:
+                if used >= per_provider or len(routes) >= budget:
+                    break
+                routes.append((key, model, url, provider.name))
+                used += 1
+            if used >= per_provider or len(routes) >= budget:
+                break
+    return routes[: max(budget, 1)]
+
+
+def _send_headers(key: str, model, body: bytes, scheme: str = "Bearer"):
     """سرآیند و بدنهٔ یک تلاش — مشترک بین مسیر عادی و مسیر موازی."""
-    headers = _auth_headers_with(key)
+    headers = _auth_headers_with(key, scheme)
     send_body = body
     headers["Content-Type"] = "application/json"
     if model:
@@ -289,7 +362,7 @@ def _key_label(key: str) -> str:
     return f"key…{key[-4:]}" if key else "no-key"
 
 
-def _parallel_chat_race(client, method, url, body, keys, models, *, hedge_after_ms):
+def _parallel_chat_race(client, method, url, body, keys, models, *, hedge_after_ms, scheme="Bearer"):
     """مسابقهٔ موازی چند کلید برای **گفت‌وگوی آزاد** (اولین پاسخ برنده است).
 
     چرا: در حالت صف، اگر کلید اول ۴۲۹ بدهد یا کند باشد، کاربر تا پایان مهلتِ
@@ -320,7 +393,7 @@ def _parallel_chat_race(client, method, url, body, keys, models, *, hedge_after_
             connections.close_all()
             return {"key": key, "model": model, "busy": True}
         try:
-            headers, send_body = _send_headers(key, model, body)
+            headers, send_body = _send_headers(key, model, body, scheme)
             try:
                 response, content = _send_once(client, method, url, send_body, headers)
                 # پاسخ کامل خوانده شده است؛ فقط SSE تا بسته‌شدن جریان رزرو را نگه می‌دارد.
@@ -511,7 +584,8 @@ def _proxy(request, path: str, method: str):
                 )
             cache_token = ai_cache.make_token(cache_label, path, body)
 
-    keys = _server_keys() if base else []
+    providers = _configured_providers()
+    keys = _server_keys()
     client_key = _client_key(request)
     if client_key and not base:
         return JsonResponse(
@@ -522,18 +596,17 @@ def _proxy(request, path: str, method: str):
     denied = ratelimit.check_global(uses_server_key=not client_key)
     if denied:
         return denied
-    server_provider = _configured_server_provider()
-    if raw_legacy_base and not base and not server_provider:
+    if raw_legacy_base and not base and not providers:
         return JsonResponse(
             {"detail": "اتصال AI فقط با HTTPS مجاز است؛ نشانی HTTP ناامن است.", "code": "ai_insecure_upstream"},
             status=503,
         )
-    if not client_key and not keys and not server_provider and method == "POST":
+    if not client_key and not keys and not providers and method == "POST":
         return JsonResponse(
             {"detail": "هیچ کلید بالادستی روی سرور تنظیم نشده است.", "code": "ai_no_keys"},
             status=503,
         )
-    if not keys and not server_provider and method == "GET":
+    if not keys and not providers and method == "GET":
         return JsonResponse(
             {"detail": "هیچ کلید بالادستی روی سرور تنظیم نشده است.", "code": "ai_no_keys"},
             status=503,
@@ -564,127 +637,26 @@ def _proxy(request, path: str, method: str):
     else:
         total = float(settings.AI_PROXY_TIMEOUT)
     timeout = httpx.Timeout(total, connect=15.0)
-    plan = _attempt_plan(payload, keys, client_key) if method == "POST" else [(k, None) for k in pool.order(keys)]
+    schemes = {p.name: p.auth_scheme for p in providers}
+    if method == "POST":
+        plan = _attempt_plan(
+            payload, keys, client_key,
+            providers=providers or None, client_base=base, path=path,
+        )
+    else:
+        plan = [
+            (key, None, f"{provider.base_url}/{path}", provider.name)
+            for provider in providers
+            for key in pool.order(list(provider.keys))
+        ]
+        if not plan:
+            plan = [(key, None, url, "legacy") for key in pool.order(keys)]
     started_at = time.monotonic()
+    # نشانی مسیر سریع (مسابقه) همان نشانی ارائه‌دهندهٔ نخست است.
+    race_url = plan[0][2] if plan else url
+    race_scheme = schemes.get(plan[0][3], "Bearer") if plan else "Bearer"
 
-    # ترتیب قطعی: puta (AI_MODEL) همیشه اول؛ سپس AI_MODEL_FALLBACKS؛ بعد استخر Coarena.
-    # مدل ارسالی مرورگر اجازهٔ جلو زدن از مدل اصلی را ندارد.
-    primary_error = None
-    if server_provider and not client_key:
-        provider_key, provider_base, provider_model, auth_scheme = server_provider
-        provider_url = f"{provider_base}/{path}"
-        provider_headers = {
-            "Accept": "application/json",
-            "Authorization": f"{auth_scheme} {provider_key}",
-        }
-        provider_models = _configured_provider_models(provider_model) if method == "POST" and path == "chat/completions" else [provider_model]
-        for candidate_model in provider_models:
-            provider_body = body
-            if method == "POST":
-                provider_headers["Content-Type"] = "application/json"
-                if path == "chat/completions":
-                    provider_body = _with_model(body, candidate_model)
-
-            provider_lease = pool.reserve(
-                provider_key,
-                max_inflight=min(2, max(1, int(getattr(settings, "AI_KEY_MAX_CONCURRENT", 2) or 2))),
-                lease_seconds=total + 10.0,
-            )
-            if provider_lease is None:
-                primary_error = ("response", 503, b'{"detail":"AI provider is busy","code":"ai_provider_busy"}',
-                                 "application/json")
-                logger.warning("primary AI provider concurrency limit reached")
-                break
-
-            provider_client = _client_for(timeout)
-            try:
-                provider_upstream, provider_content = _send_once(
-                    provider_client, method, provider_url, provider_body, provider_headers
-                )
-            except httpx.TimeoutException:
-                pool.release(provider_lease)
-                pool.penalize(provider_key, 504, cooldown=settings.AI_KEY_COOLDOWN,
-                              cap=settings.AI_KEY_COOLDOWN_MAX)
-                primary_error = ("timeout",)
-                logger.warning("primary AI provider timed out on model %s", candidate_model)
-                continue
-            except httpx.HTTPError:
-                pool.release(provider_lease)
-                pool.penalize(provider_key, 502, cooldown=settings.AI_KEY_COOLDOWN,
-                              cap=settings.AI_KEY_COOLDOWN_MAX)
-                primary_error = ("connect",)
-                logger.warning("primary AI provider connection failed on model %s", candidate_model)
-                continue
-
-            provider_status = provider_upstream.status_code
-            provider_ctype = provider_upstream.headers.get("content-type", "application/json")
-            if provider_content is None and 200 <= provider_status < 300:
-                pool.reward(provider_key)
-                def stream_primary_provider():
-                    try:
-                        for chunk in provider_upstream.iter_bytes(chunk_size=4096):
-                            if not pool.renew(provider_lease, lease_seconds=total + 10.0):
-                                raise RuntimeError("AI provider concurrency lease was lost")
-                            yield chunk
-                    finally:
-                        provider_upstream.close()
-                        pool.release(provider_lease)
-
-                response = StreamingHttpResponse(
-                    stream_primary_provider(), status=provider_status, content_type=provider_ctype
-                )
-                response["Cache-Control"] = "no-cache"
-                response["X-Accel-Buffering"] = "no"
-                response["X-AI-Provider"] = "configured"
-                if path == "chat/completions":
-                    response["X-AI-Model"] = candidate_model
-                return response
-
-            pool.release(provider_lease)
-            if 200 <= provider_status < 300:
-                pool.reward(provider_key)
-                provider_upstream.close()
-                response = HttpResponse(provider_content, status=provider_status,
-                                         content_type=provider_ctype)
-                response["X-AI-Provider"] = "configured"
-                if path == "chat/completions":
-                    response["X-AI-Model"] = candidate_model
-                response["X-AI-Time-Ms"] = str(int((time.monotonic() - started_at) * 1000))
-                if cache_token and provider_content and ai_cache.store(
-                    cache_token, provider_content, label=cache_label
-                ):
-                    response["X-AI-Cache"] = "STORE"
-                return response
-
-            provider_error_body = (
-                provider_content if provider_content is not None else provider_upstream.read()
-            )
-            provider_upstream.close()
-            if is_key_failure(provider_status):
-                pool.penalize(provider_key, provider_status,
-                              cooldown=settings.AI_KEY_COOLDOWN,
-                              cap=settings.AI_KEY_COOLDOWN_MAX)
-            primary_error = ("response", provider_status, provider_error_body, provider_ctype)
-            logger.warning(
-                "primary AI provider returned status %s for model %s; trying next model/provider",
-                provider_status, candidate_model,
-            )
-
-    # اگر استخر قدیمی تنظیم نشده، خطای provider اصلی را شفاف برگردان؛ درخواست بی‌صدا گم نشود.
-    if not client_key and not keys and primary_error:
-        if primary_error[0] == "response":
-            _kind, status, error_body, error_type = primary_error
-            return HttpResponse(error_body, status=status, content_type=error_type)
-        if primary_error[0] == "timeout":
-            return JsonResponse({"detail": "سرویس هوش مصنوعی پاسخ نداد؛ دوباره تلاش کن.",
-                                 "code": "ai_timeout"}, status=504)
-        if primary_error[0] == "connect":
-            return JsonResponse({"detail": "اتصال به سرویس هوش مصنوعی برقرار نشد.",
-                                 "code": "ai_upstream_error"}, status=502)
-        return JsonResponse({"detail": "سرویس هوش مصنوعی موقتاً مشغول است.",
-                             "code": "ai_provider_busy"}, status=503)
-
-    # اگر provider اصلی زمان مصرف کرده، فقط زمان باقی‌مانده به مسیر پشتیبان داده شود.
+    # اگر ارائه‌دهندهٔ نخست زمان مصرف کرده، فقط زمان باقی‌مانده به مسیر پشتیبان داده شود.
     remaining_timeout = max(0.1, total - (time.monotonic() - started_at))
     timeout = httpx.Timeout(remaining_timeout, connect=min(15.0, remaining_timeout))
     # ── مسیر سریع چت: مسابقهٔ موازی کلیدها (به‌جای صف) ──
@@ -692,12 +664,16 @@ def _proxy(request, path: str, method: str):
     race_enabled = (method == "POST" and not client_key and _is_chat(payload)
                     and int(getattr(settings, "AI_PARALLEL_KEYS", 2) or 0) > 1)
     if race_enabled:
+        # مسابقه فقط میان کلیدهای *همان* ارائه‌دهندهٔ نخست معنا دارد (نشانی یکی)؛
+        # در غیر این صورت کلید ارائه‌دهندهٔ دوم به نشانی اشتباه فرستاده می‌شد.
+        first_url = plan[0][2] if plan else ""
+        same_provider = [route for route in plan if route[2] == first_url]
         race_keys = []
-        for key, _model in plan:
+        for key, _model, _url, _name in same_provider:
             if key and key not in race_keys:
                 race_keys.append(key)
         race_models = []
-        for _key, model in plan:
+        for _key, model, _url, _name in same_provider:
             if model and model not in race_models:
                 race_models.append(model)
         if not race_models:
@@ -713,8 +689,9 @@ def _proxy(request, path: str, method: str):
         race_models = race_models[: max(1, budget // max(1, len(race_keys)))]
         if len(race_keys) > 1:
             winner, race_results, race_errors = _parallel_chat_race(
-                _client_for(timeout), method, url, body, race_keys, race_models,
+                _client_for(timeout), method, race_url, body, race_keys, race_models,
                 hedge_after_ms=getattr(settings, "AI_HEDGE_AFTER_MS", 700),
+                scheme=race_scheme,
             )
             if winner is not None:
                 upstream = winner["response"]
@@ -791,11 +768,11 @@ def _proxy(request, path: str, method: str):
     last_response = None
     last_kind = ""      # "timeout" | "connect" | ""
     try:
-        for key, model in plan:
+        for key, model, route_url, provider_name in plan:
             if (not client_key and tried and key not in pool.available(keys)
                     and pool.available(keys)):
                 continue      # این کلید تازه سرد شد؛ با کلید گرم ادامه بده
-            headers = _auth_headers_with(key)
+            headers = _auth_headers_with(key, schemes.get(provider_name, "Bearer"))
             send_body = body
             if method == "POST":
                 headers["Content-Type"] = "application/json"
@@ -810,14 +787,14 @@ def _proxy(request, path: str, method: str):
                     lease_seconds=total + 10.0,
                 )
                 if lease_token is None:
-                    tried.append({"key": label, "model": model, "busy": True})
+                    tried.append({"key": label, "model": model, "provider": provider_name, "busy": True})
                     continue
             try:
-                upstream, content = _send_once(client, method, url, send_body, headers)
+                upstream, content = _send_once(client, method, route_url, send_body, headers)
             except httpx.TimeoutException:
                 pool.release(lease_token)
                 last_kind = "timeout"
-                tried.append({"key": label, "model": model, "status": 504})
+                tried.append({"key": label, "model": model, "provider": provider_name, "status": 504})
                 if key and not client_key:
                     pool.penalize(key, 504, cooldown=settings.AI_KEY_COOLDOWN,
                                   cap=settings.AI_KEY_COOLDOWN_MAX)
@@ -826,7 +803,7 @@ def _proxy(request, path: str, method: str):
                 pool.release(lease_token)
                 logger.warning("AI upstream connection error", exc_info=True)
                 last_kind = "connect"
-                tried.append({"key": label, "code": "connect"})
+                tried.append({"key": label, "provider": provider_name, "code": "connect"})
                 if key and not client_key:
                     pool.penalize(key, 502, cooldown=settings.AI_KEY_COOLDOWN,
                                   cap=settings.AI_KEY_COOLDOWN_MAX)
@@ -862,6 +839,7 @@ def _proxy(request, path: str, method: str):
                 upstream.close()
                 resp = HttpResponse(content, status=status, content_type=ctype)
                 resp["X-AI-Key"] = ("key-" + key[-4:]) if key else "no-key"
+                resp["X-AI-Provider"] = provider_name or "legacy"
                 resp["X-AI-Attempts"] = str(len(tried) + 1)
                 resp["X-AI-Time-Ms"] = str(int((time.monotonic() - started_at) * 1000))
                 if model:
@@ -878,7 +856,7 @@ def _proxy(request, path: str, method: str):
                 upstream.close()
                 pool.release(lease_token)
             last_response = (status, error_body, upstream.headers.get("content-type", "application/json"))
-            tried.append({"key": label, "model": model, "status": status})
+            tried.append({"key": label, "model": model, "provider": provider_name, "status": status})
             if client_key:
                 # کلید کاربر: فقط خطاهای «مدل» (400/403/404/422) به مدل بعدیِ زنجیره
                 # می‌روند؛ 401/402/429/5xx یعنی خودِ کلید یا سرویس → همان پاسخ مستقیم.

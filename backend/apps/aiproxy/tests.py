@@ -558,15 +558,19 @@ class AiProxyTests(TestCase):
         transcribe.assert_called_once()
 
     def test_remote_ai_providers_require_https(self):
-        from apps.aiproxy.views import _configured_server_provider
+        from apps.aiproxy.views import _configured_providers
 
         with override_settings(
             AI_API_KEY="configured-provider-secret",
             AI_BASE_URL="http://provider.example/v1",
             AI_MODEL="puta",
             AI_AUTH_SCHEME="bearer",
+            AI_PROVIDERS=[],
+            AI_UPSTREAM_BASE="",
+            AI_UPSTREAM_KEYS=[],
+            AI_UPSTREAM_KEY="",
         ):
-            self.assertIsNone(_configured_server_provider())
+            self.assertEqual(_configured_providers(), [])
 
         before = _Upstream.calls
         with self._settings(

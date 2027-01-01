@@ -48,18 +48,9 @@ jobs:
     environment: production
     env:
       # اسرار فقط در حافظهٔ رانر؛ در گیت/آرشیو ریلیز نمی‌روند.
-      # ارائه‌دهندهٔ اصلی OpenAI-compatible؛ کلید فقط در GitHub Secret است.
-      AI_API_KEY: ${{ secrets.AI_API_KEY }}
-      AI_BASE_URL: https://ahura.site/v1
-      AI_MODEL: puta
-      AI_AUTH_SCHEME: ${{ vars.AI_AUTH_SCHEME || 'bearer' }}
-      # پشتیبان قدیمی Coarena (استخر کلیدها با failover)
-      AI_UPSTREAM_KEY: ${{ secrets.AI_UPSTREAM_KEY }}
-      AI_UPSTREAM_KEYS: ${{ secrets.AI_UPSTREAM_KEYS }}
-      AI_UPSTREAM_BASE: https://coarena.ai/api/v1
+      # تمام کلیدهای ارائه‌دهنده در یک سیکرت به نام AI_ENV_FILE هستند (فیلتر در ai_env_filter.py).
+      AI_ENV_FILE: ${{ secrets.AI_ENV_FILE }}
       AI_PROXY_ENABLED: ${{ vars.AI_PROXY_ENABLED || '1' }}
-      AI_PREFERRED_MODEL: ${{ vars.AI_PREFERRED_MODEL || 'gemini-3-8-flash' }}
-      AI_MODEL_FALLBACKS: ${{ vars.AI_MODEL_FALLBACKS }}
       AI_MODEL_STRICT: ${{ vars.AI_MODEL_STRICT }}
       # سقف‌های سهمیه (اختیاری — اگر var ست نشود، پیش‌فرض کد اعمال می‌شود)
       AI_RATE_LIMIT_PER_MINUTE: ${{ vars.AI_RATE_LIMIT_PER_MINUTE }}
@@ -186,74 +177,27 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
           APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/aop' }}
-          COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
         run: |
           set -euo pipefail
           umask 077
           [[ "$APP_DIR" =~ ^/[A-Za-z0-9_./-]+$ && "$APP_DIR" != *..* ]] || { echo "::error::invalid VPS app path"; exit 2; }
           AI_ENV=$(mktemp)
           trap 'rm -f "$AI_ENV"' EXIT
-          for secret_name in AI_API_KEY AI_UPSTREAM_KEY AI_UPSTREAM_KEYS COARENA_API_KEY; do
-            secret_value=${!secret_name:-}
-            if [[ "$secret_value" == *$'\n'* || "$secret_value" == *$'\r'* ]]; then
-              echo "::error::secret value contains a newline: $secret_name"
-              exit 1
-            fi
-          done
-          # کلید Coarena به‌عنوان اولین fallback بعد از Ahura می‌آید؛ بقیهٔ
-          # استخرهای قدیمی پس از آن می‌مانند. مقدار هیچ‌وقت در لاگ چاپ نمی‌شود.
-          COARENA_KEY_CLEAN="$(printf '%s' "${COARENA_API_KEY:-}" | tr -d '\n\r ')"
-          UPSTREAM_KEYS="$(printf '%s' "${AI_UPSTREAM_KEYS:-}" | tr -d '\n\r ')"
-          if [ -n "$COARENA_KEY_CLEAN" ]; then
-            if [ -n "$UPSTREAM_KEYS" ]; then
-              UPSTREAM_KEYS="$COARENA_KEY_CLEAN,$UPSTREAM_KEYS"
-            else
-              UPSTREAM_KEYS="$COARENA_KEY_CLEAN"
-            fi
-          fi
-          # Ahura اولویت اصلی است؛ دیپلوی بدون کلید آن نباید به‌اشتباه فقط از Coarena استفاده کند.
-          if [ -z "${AI_API_KEY:-}" ]; then
-            echo "::error title=ai::کلید اصلی Ahura در GitHub Secret با نام AI_API_KEY تنظیم نشده؛ تنظیمات VPS دست‌کاری نمی‌شود."
-            exit 1
-          fi
-          {
-            # ارائه‌دهندهٔ اصلی و مدل آن؛ مقدار API key فقط از Secret می‌آید.
-            printf 'AI_API_KEY=%s\n' "${AI_API_KEY:-}"
-            printf 'AI_BASE_URL=%s\n' "${AI_BASE_URL:-https://ahura.site/v1}"
-            printf 'AI_MODEL=%s\n' "${AI_MODEL:-puta}"
-            printf 'AI_AUTH_SCHEME=%s\n' "${AI_AUTH_SCHEME:-bearer}"
-            # این خطوط عمداً همیشه نوشته می‌شوند: کلیدهای پشتیبان قدیمی نیز از GitHub همگام می‌شوند.
-            printf 'AI_UPSTREAM_KEY=%s\n' "${AI_UPSTREAM_KEY:-}"
-            printf 'AI_UPSTREAM_KEYS=%s\n' "$UPSTREAM_KEYS"
-            printf 'AI_UPSTREAM_KEYS_FILE=\n'
-            printf 'AI_UPSTREAM_BASE=%s\n' "${AI_UPSTREAM_BASE:-https://coarena.ai/api/v1}"
-            printf 'AI_PROXY_ENABLED=%s\n' "${AI_PROXY_ENABLED:-1}"
-            printf 'AI_PREFERRED_MODEL=%s\n' "${AI_PREFERRED_MODEL:-gemini-3-8-flash}"
-            printf 'AI_MODEL_FALLBACKS=%s\n' "${AI_MODEL_FALLBACKS:-}"
-            printf 'AI_MODEL_STRICT=%s\n' "${AI_MODEL_STRICT:-0}"
-            if [ -n "${AI_RATE_LIMIT_PER_MINUTE:-}" ]; then printf 'AI_RATE_LIMIT_PER_MINUTE=%s\n' "${AI_RATE_LIMIT_PER_MINUTE//[^0-9]/}"; fi
-            if [ -n "${AI_RATE_LIMIT_PER_DAY:-}" ]; then printf 'AI_RATE_LIMIT_PER_DAY=%s\n' "${AI_RATE_LIMIT_PER_DAY//[^0-9]/}"; fi
-            if [ -n "${AI_GLOBAL_MINUTE_LIMIT:-}" ]; then printf 'AI_GLOBAL_MINUTE_LIMIT=%s\n' "${AI_GLOBAL_MINUTE_LIMIT//[^0-9]/}"; fi
-            if [ -n "${AI_GLOBAL_DAILY_LIMIT:-}" ]; then printf 'AI_GLOBAL_DAILY_LIMIT=%s\n' "${AI_GLOBAL_DAILY_LIMIT//[^0-9]/}"; fi
-            if [ -n "${AI_DUPLICATE_WINDOW:-}" ]; then printf 'AI_DUPLICATE_WINDOW=%s\n' "${AI_DUPLICATE_WINDOW//[^0-9]/}"; fi
-          } > "$AI_ENV"
-          # Only a numeric count crosses into the Actions log.
-          KEY_COUNT=$(awk -F= '/^AI_UPSTREAM_KEYS=/{n=split($2,a,","); for(i=1;i<=n;i++) if(a[i]!="") c++} END{print c+0}' "$AI_ENV")
-          echo "::notice title=ai::GitHub secret key pool: $KEY_COUNT key(s); VPS legacy key sources will be cleared."
-          if [ ! -s "$AI_ENV" ]; then
-            echo "::notice title=ai::هیچ مقدار AI برای نوشتن نبود (سرور دست‌نخورده)"
+          # فیلتر: فقط نام‌های مجاز + پاک‌سازی Ahura/Coarena. مقدار هرگز در لاگ نمی‌آید.
+          if ! python3 deploy/ci/ai_env_filter.py > "$AI_ENV"; then
+            # کد 3/4 یعنی سیکرت خالی یا بدون کلید معتبر: سرور دست‌نخورده می‌ماند
+            echo "::notice title=ai::اسرار AI اعمال نشد (سیکرت AI_ENV_FILE خالی یا نامعتبر)"
             exit 0
           fi
-          echo "ai_env=prepared (values suppressed)"
-          # The staged file is removed by the EXIT trap even when scp fails.
-          if scp -q -i ~/.ssh/id_deploy -P "$VPS_PORT" -o BatchMode=yes \
+          # اطمینان: فقط خطوط KEY=VALUE تک‌خطی
+          if grep -qv -E '^[A-Za-z_][A-Za-z0-9_]*=' "$AI_ENV"; then
+            echo "::error title=ai::خروجی فیلتر نامعتبر است"; exit 1
+          fi
+          if ! scp -q -i ~/.ssh/id_deploy -P "$VPS_PORT" -o BatchMode=yes \
             "$AI_ENV" "$VPS_USER@$VPS_HOST:$APP_DIR/incoming/ai-${{ github.sha }}.env" >/dev/null 2>&1; then
-            echo "::notice title=ai::فایل اسرار به سرور منتقل شد (محتوای فایل چاپ نمی‌شود)"
-          else
             echo "::error title=ai::انتقال فایل اسرار ناموفق بود (scp)"
             exit 1
           fi
-          rm -f "$AI_ENV"
           echo "::notice title=ai::اسرار AI در دیپلوی همین اجرا اعمال می‌شود (مقدار هرگز در لاگ نمی‌آید)"
 
       - name: Update (backup → migrate → restart → health check → auto rollback)
@@ -443,17 +387,9 @@ jobs:
           INV_SECRET_VPS_FINGERPRINT: ${{ secrets.VPS_FINGERPRINT }}
           INV_SECRET_VPS_SSH_HOST_FINGERPRINT: ${{ secrets.VPS_SSH_HOST_FINGERPRINT }}
           INV_SECRET_VPS_PORT: ${{ secrets.VPS_PORT }}
-          INV_SECRET_AI_API_KEY: ${{ secrets.AI_API_KEY }}
-          INV_SECRET_COARENA_API_KEY: ${{ secrets.COARENA_API_KEY }}
-          INV_VARIABLE_AI_BASE_URL: ${{ vars.AI_BASE_URL }}
-          INV_VARIABLE_AI_MODEL: ${{ vars.AI_MODEL }}
-          INV_VARIABLE_AI_AUTH_SCHEME: ${{ vars.AI_AUTH_SCHEME }}
-          INV_VARIABLE_AI_MODEL_FALLBACKS: ${{ vars.AI_MODEL_FALLBACKS }}
-          INV_SECRET_AI_UPSTREAM_KEY: ${{ secrets.AI_UPSTREAM_KEY }}
-          INV_SECRET_AI_UPSTREAM_KEYS: ${{ secrets.AI_UPSTREAM_KEYS }}
+          INV_SECRET_AI_ENV_FILE: ${{ secrets.AI_ENV_FILE }}
           INV_VARIABLE_VPS_DEPLOY_ENABLED: ${{ vars.VPS_DEPLOY_ENABLED }}
           INV_VARIABLE_VPS_APP_DIR: ${{ vars.VPS_APP_DIR }}
-          INV_VARIABLE_AI_UPSTREAM_BASE: ${{ vars.AI_UPSTREAM_BASE }}
           INV_VARIABLE_AI_PROXY_ENABLED: ${{ vars.AI_PROXY_ENABLED }}
         run: python3 deploy/ci/secret_inventory.py || true
 

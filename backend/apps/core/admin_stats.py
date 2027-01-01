@@ -137,20 +137,23 @@ def _quota(label: str, key: str, limit: int) -> dict:
 
 
 def _service() -> dict:
-    from apps.aiproxy.views import _configured_server_provider
+    from apps.aiproxy.views import _configured_providers
 
     from .views import SERVICE_VERSION, _ai_key_health
 
-    # سرویس اصلی (AI_API_KEY) از استخر پشتیبان (AI_UPSTREAM_KEYS) مستقل است؛
-    # خالی‌بودن استخر به‌تنهایی یعنی «پشتیبان نداریم»، نه «هوش مصنوعی قطع است».
+    # زنجیرهٔ ارائه‌دهندگان (منبع واحد با پروکسی و مغز آرمان). خالی‌بودن زنجیره
+    # یعنی «هوش مصنوعی قطع است»؛ خالی‌بودن استخر به‌تنهایی یعنی «پشتیبان نداریم».
+    providers = _configured_providers()
     keys = _ai_key_health()
     return {
         "version": SERVICE_VERSION,
         "ai_enabled": bool(settings.AI_PROXY_ENABLED),
-        "primary_configured": bool(_configured_server_provider()),
+        "primary_configured": bool(providers),
+        "providers_total": len(providers),
+        "providers": [p.name for p in providers],
         "keys_total": keys["total"],
         "keys_ready": keys["ready"],
-        "model": settings.AI_MODEL,
+        "model": providers[0].primary_model if providers else "",
         "signup_open": bool(settings.ALLOW_SIGNUP),
         "quotas": [
             _quota("درخواست‌های هوش مصنوعی", "gday", settings.AI_GLOBAL_DAILY_LIMIT),

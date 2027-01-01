@@ -8,6 +8,19 @@ REPO_ROOT = BASE_DIR.parent                                # ریشهٔ ریپو
 
 env = environ.Env()
 
+
+def _load_ai_providers(environ_env):
+    """زنجیرهٔ ارائه‌دهندگان AI را از محیط می‌سازد (ناقص‌ها بی‌صدا کنار می‌مانند).
+
+    `AI_PROVIDER_CHAIN` اگر ست شود کل زنجیره را دستی تعیین می‌کند؛ وگرنه
+    زنجیرهٔ پیش‌فرض (gateway → crowllm → kitani → infercom → gemini → groq →
+    aihorde) ساخته می‌شود و فقط ارائه‌دهنده‌ای وارد می‌شود که کلیدش ست شده.
+    """
+    from apps.aiproxy import providers
+
+    return providers.load(environ_env, environ_env("AI_PROVIDER_CHAIN", default=""))
+
+
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-insecure-key-change-me")
 DEBUG = False
 ALLOWED_HOSTS: list[str] = []
@@ -176,15 +189,29 @@ PASSWORD_RESET_TIMEOUT = 60 * 60 * 2            # ۲ ساعت
 # پیش‌فرض روشن: با وجود کلیدها در سکرت‌های گیت‌هاب، اتصال بدون هیچ var دستی
 # انجام می‌شود. نبودِ کلید یعنی health.ai_proxy=false و فرانت حالت direct می‌ماند.
 AI_PROXY_ENABLED = env.bool("AI_PROXY_ENABLED", default=True)
-# ارائه‌دهندهٔ OpenAI-compatible اصلی؛ کلید فقط سمت سرور و از GitHub Secret می‌آید.
-# اگر پاسخ ندهد، مسیر قدیمی Coarena با AI_UPSTREAM_* به‌عنوان پشتیبان امتحان می‌شود.
-AI_API_KEY = env("AI_API_KEY", default="")
 # جست‌وجوی وب آرمان: با کلید Tavily نتایج بهتر؛ بدون کلید از DuckDuckGo/ویکی‌پدیا.
 TAVILY_API_KEY = env("TAVILY_API_KEY", default="")
-AI_BASE_URL = env("AI_BASE_URL", default="https://ahura.site/v1").rstrip("/")
-AI_MODEL = env("AI_MODEL", default="puta").strip()
+# ── زنجیرهٔ ارائه‌دهندگان (جایگزینِ Ahura `puta` و Coarena) ──
+# منبع واحد حقیقت: apps.aiproxy.providers. ترتیب = اولویت؛ فقط ارائه‌دهنده‌ای
+# وارد می‌شود که نشانی امن + کلید + مدل داشته باشد. پیش‌فرض همان اولویت صاحب
+# محصول: uncensored-strong (CrowLLM Nemotron) → uncensored-free → uncensored-backup
+# (AI Horde) → smart-free (Infercom/Gemini/Groq).
+# کلیدها فقط از سکرت/محیط می‌آیند و هرگز در ریپو نوشته نمی‌شوند.
+AI_PROVIDERS = _load_ai_providers(env)
+# زنجیرهٔ دستی (اختیاری): `name|base_url|KEY_ENV_VAR|model1,model2|scheme;...`
+# اگر ست شود به‌جای زنجیرهٔ پیش‌فرض استفاده می‌شود.
+AI_PROVIDER_CHAIN = env("AI_PROVIDER_CHAIN", default="").strip()
+# ── سازگاری با نسخهٔ قبل (تک‌ارائه‌دهنده) ──
+# اگر AI_API_KEY + AI_BASE_URL + AI_MODEL ست شود، به‌عنوان ارائه‌دهندهٔ `primary`
+# در ابتدای زنجیره اضافه می‌شود. پیش‌فرض خالی است تا Ahura دیگر پیش‌فرض نباشد.
+AI_API_KEY = env("AI_API_KEY", default="")
+AI_BASE_URL = env("AI_BASE_URL", default="").rstrip("/")
+AI_MODEL = env("AI_MODEL", default="").strip()
 AI_AUTH_SCHEME = env("AI_AUTH_SCHEME", default="bearer").strip() or "bearer"
-AI_UPSTREAM_BASE = env("AI_UPSTREAM_BASE", default="https://coarena.ai/api/v1")
+# ── سازگاری با استخر کلید قدیمی ──
+# AI_UPSTREAM_BASE اگر با AI_UPSTREAM_KEYS ست شود، ارائه‌دهندهٔ `legacy` می‌سازد
+# (همان رفتار قبلی). پیش‌فرض خالی تا Coarena دیگر پیش‌فرض نباشد.
+AI_UPSTREAM_BASE = env("AI_UPSTREAM_BASE", default="")
 AI_UPSTREAM_KEY = env("AI_UPSTREAM_KEY", default="")
 # ── استخر کلیدها: چند کلید که «از هم حمایت می‌کنند» ──
 # AI_UPSTREAM_KEYS = "key1,key2,key3" (اولویت) — یا AI_UPSTREAM_KEYS_FILE که هر خط یک کلید
