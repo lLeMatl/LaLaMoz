@@ -343,7 +343,7 @@ pool = KeyPool()
 #   اولویت ۱ = gemini-3-8-flash  (ترجیحِ هم پلتفرم و هم ایجنت‌ها)
 #   اولویت ۲ = فهرست کامل زیر، به همین ترتیب (۳۲ مدل رسمی Coarena) — gpt-6-luna
 #              که پیش‌تر اولویت ۱ بود، حالا اولین پشتیبان است.
-# منبع فهرست: GET https://coarena.ai/api/v1/models — دسامبر ۲۰۲۶.
+# منبع فهرست: فهرست مدل‌های CrowLLM (legacy؛ مسیر فعلی در providers.py است).
 PREFERRED_MODEL = "gemini-3-8-flash"
 
 SECOND_PRIORITY_MODELS = [

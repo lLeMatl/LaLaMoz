@@ -3,9 +3,9 @@
 یک CLI چند-ایجنتیِ **فقط-stdlib** (بدون هیچ وابستگی جدیدی) که از ارائه‌دهندهٔ
 OpenAI-compatible اصلی پروژه استفاده می‌کند:
 
-- پایهٔ پیش‌فرض: `https://ahura.site/v1`
-- مدل پیش‌فرض: `puta`
-- Coarena در صورت نیاز، مقصد/کلید پشتیبان legacy است.
+- پایهٔ پیش‌فرض: `https://crowllm.com/v1`
+- مدل پیش‌فرض: `nemotron-3-ultra-550b-a55b-uncensored:free`
+- کلید از `AGENT_API_KEY` یا `CROWLLM_API_KEY` خوانده می‌شود (هر دو از Secret `AI_ENV_FILE`).
 - سازگار با OpenAI `chat/completions`
 
 ## نقش‌ها (۲۱ ایجنت)
@@ -80,8 +80,8 @@ python3 scripts/agents/test_agents.py -v          # تست‌ها (mock محلی
 
 ## اجرای واقعی از طریق GitHub Actions (مغز ایجنت‌ها)
 
-اجرای واقعی از طریق runnerهای GitHub Actions با Secret مخزن `AI_API_KEY` به
-Ahura (`https://ahura.site/v1`, مدل `puta`) متصل می‌شود. Secret فقط در env همان
+اجرای واقعی از طریق runnerهای GitHub Actions با Secret مخزن `AI_ENV_FILE` به
+CrowLLM (`https://crowllm.com/v1`) متصل می‌شود. Secret فقط در env همان
 stepِ مورداعتماد قرار می‌گیرد؛ در ref نامورداعتماد تزریق نمی‌شود و هرگز چاپ یا
 در فایل‌ها ذخیره نمی‌شود (GitHub لاگ‌ها را نیز mask می‌کند):
 
@@ -102,7 +102,7 @@ gh issue view 65 --comments     # خروجی هر اجرا اینجا ثبت م�
   هرگز در اختیار گامِ نامورداعتماد قرار نمی‌گیرد).
 - `persist-credentials: false` روی checkout؛ `include` فقط فایل داخل مخزن
   (containment در `run.py`؛ cwd فقط وقتی داخل مخزن باشد)؛ `base` فقط
-  `https://ahura.site` یا `https://coarena.ai` (یا loopback برای تست)، وگرنه `AGENT_ALLOW_CUSTOM_BASE=1`؛
+  `https://crowllm.com` (یا loopback برای تست)، وگرنه `AGENT_ALLOW_CUSTOM_BASE=1`؛
   userinfo در URL ممنوع؛ پاسخِ **موفق** مدل هم پیش از چاپ با کلید ماسک
   می‌شود؛ خروجی مدل پیش از لاگ از فرمان‌های workflow خنثی می‌شود؛ مقصد
   کامنت، issue #65 پین‌شده.

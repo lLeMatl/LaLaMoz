@@ -27,9 +27,9 @@ python3 multi-agent/scripts/cli.py report
 
 مسیر اصلی همان تنظیمات backend پروژه است:
 
-- URL: `https://ahura.site/v1`
-- Model: `puta`
-- کلید: `AI_API_KEY` (از GitHub Secret یا محیط محلی)
+- URL: `https://crowllm.com/v1` (زنجیرهٔ کامل در `ai_gateway/gateway.py`)
+- Model: `uncensored-strong`
+- کلید: از `AI_ENV_FILE` (GitHub Secret) یا محیط محلی
 
 `AI_BASE_URL` و `AI_MODEL` فقط برای override صریح محیط‌اند. Coarena و providerهای دیگر fallback اختیاری‌اند. برای پژوهش وب، `TAVILY_API_KEY` لازم است؛ تا آن زمان `web_search` در ابزارهای قابل اجرا نشان داده نمی‌شود. کلید در فایل پروژه ذخیره نمی‌شود؛ gateway فقط نام/مدل/وجود کلید و fingerprint کوتاه را گزارش می‌کند (نه مقدار)، و خروجی‌ها را پیش از ذخیره‌سازی redact می‌کند.
 
