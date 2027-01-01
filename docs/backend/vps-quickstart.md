@@ -105,9 +105,13 @@ curl -I https://example.com/ | grep -i strict-transport-security
 
 ```ini
 AI_PROXY_ENABLED=1
-AI_UPSTREAM_BASE=https://coarena.ai/api/v1
-AI_UPSTREAM_KEY=...کلید واقعی...
+AI_GATEWAY_BASE_URL=http://127.0.0.1:4000/v1
+AI_GATEWAY_API_KEY=...کلید واقعی...
+CROWLLM_BASE_URL=https://crowllm.com/v1
+CROWLLM_API_KEY=...کلید واقعی...
 ```
+
+> در دیپلوی GitHub این مقادیر از سیکرت واحد `AI_ENV_FILE` ساخته می‌شوند (نگاه کنید به `docs/backend/ci-cd.md`).
 
 ```bash
 sudo systemctl restart aop-gunicorn
@@ -119,7 +123,7 @@ curl -fsS https://example.com/api/v1/health/    # باید "ai_proxy": true بد
 1. اگر کاربر در تنظیمات کلید شخصی وارد کرده باشد → همان کلید به بالادست می‌رود؛
 2. وگرنه اگر پروکسی سرور فعال باشد → درخواست به `/api/v1/ai/...` (همان دامنه) می‌رود و
    کلید سرور سمت Gunicorn اضافه می‌شود؛
-3. وگرنه درخواست مستقیم به `coarena.ai` (فقط تا وقتی کلید شخصی دارید) — بدون کلید جاسازی‌شده.
+3. وگرنه درخواست مستقیم به ارائه‌دهندهٔ خارجی (فقط تا وقتی کلید شخصی دارید) — بدون کلید جاسازی‌شده.
 
 > **مهم:** نسخهٔ قبل یک کلید `coa_…` داخل `assets/js/app.js` داشت و حالا حذف شده است.
 > اگر آن کلید جایی منتشر شده، در پنل سرویس آن را **revoke/rotate** کنید.

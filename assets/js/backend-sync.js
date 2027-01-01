@@ -34,7 +34,7 @@
     'aop.account.mode.v1',
     EPOCH_VERIFIED_SESSION_KEY
   ];
-  var AI_ORIGIN = 'https://coarena.ai/api/v1';
+  var AI_ORIGIN = 'https://crowllm.com/v1';
   var PUSH_DEBOUNCE = 1500;
   var INTERVAL = 20000;
   var KEEPALIVE_LIMIT = 55000;
@@ -411,7 +411,7 @@
     emit('stopped');
   }
 
-  /* ── پروکسی هوش مصنوعی: هدایت fetchهای coarena به مسیر同源 ── */
+  /* ── پروکسی هوش مصنوعی: هدایت fetchهای ارائه‌دهندهٔ خارجی به مسیر هم‌مبدأ ── */
   function installAiProxy() {
     if (aiInstalled || !root.fetch) return;
     aiInstalled = true;

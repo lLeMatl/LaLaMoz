@@ -9,6 +9,7 @@ EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
 SERVE_FRONTEND = False
 AI_PROXY_ENABLED = True
 AI_UPSTREAM_BASE = env("AI_UPSTREAM_BASE", default="http://127.0.0.1:9/v1")
+AI_PREFERRED_MODEL = "gemini-3-8-flash"  # فقط برای تست مسیر legacy (production خالی است)
 AI_UPSTREAM_KEY = "test-server-key"
 # در تست، استخر پیش‌فرض همان تک‌کلید است تا /health عدد ۱ بدهد (تست pool خودش مقدار می‌گذارد)
 AI_UPSTREAM_KEYS = [k.strip() for k in env("AI_UPSTREAM_KEYS", default="").split(",") if k.strip()] or [

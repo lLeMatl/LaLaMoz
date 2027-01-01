@@ -293,7 +293,7 @@ test('AI fetch is redirected to same-origin proxy without embedded key', async (
   const calls = [];
   globalThis.fetch = async (url, opts) => { calls.push({ url, opts }); return { ok: true, status: 200 }; };
   sync.configure({ backend: true, aiProxy: true });
-  await globalThis.fetch('https://coarena.ai/api/v1/chat/completions', {
+  await globalThis.fetch('https://crowllm.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: 'Bearer embedded-secret', 'Content-Type': 'application/json' },
     body: '{"messages":[]}',
@@ -305,7 +305,7 @@ test('AI fetch is redirected to same-origin proxy without embedded key', async (
   // کلید شخصی کاربر فقط از مسیر هم‌مبدأ عبور می‌کند، نه درخواست مستقیم.
   globalThis.AOPAiKey.set('my-own-key');
   assert.equal(globalThis.AOPAiKey.has(), true);
-  await globalThis.fetch('https://coarena.ai/api/v1/chat/completions', {
+  await globalThis.fetch('https://crowllm.com/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: 'Bearer my-own-key' },
   });
@@ -428,7 +428,7 @@ test('AI proxy off → external model requests fail closed without direct networ
   globalThis.fetch = async (url, opts) => { calls.push({ url, opts }); return { ok: true }; };
   sync.configure({ backend: true, aiProxy: false });
   await assert.rejects(
-    () => globalThis.fetch('https://coarena.ai/api/v1/models', { headers: { Authorization: 'Bearer k' } }),
+    () => globalThis.fetch('https://crowllm.com/v1/models', { headers: { Authorization: 'Bearer k' } }),
     /refusing direct external request/,
   );
   assert.equal(calls.length, 0);

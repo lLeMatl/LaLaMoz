@@ -405,4 +405,5 @@ def is_key_failure(status: int) -> bool:
 
 def has_next_model(status: int) -> bool:
     """خطاهایی که با مدل بعدی شانس دارد (مدل ناموجود/غیرمجاز)."""
-    return status in (400, 404, 422)
+    # 405 هم در برخی بالادست‌ها یعنی «این مدل سرو نمی‌شود» (نه خطای کلید).
+    return status in (400, 404, 405, 422)

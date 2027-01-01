@@ -15,7 +15,7 @@ Providerها یا OpenAI-compatible هستند (Authorization: Bearer) یا Anth
     <PREFIX>_MODEL        مدل پیش‌فرض
     <PREFIX>_AUTH         "bearer" (پیش‌فرض) یا "anthropic"
 
-پیشوندهای شناخته‌شده: AI/AHURA, COARENA, OPENAI, ANTHROPIC, GEMINI, DEEPSEEK, OPENROUTER.
+پیشوندهای شناخته‌شده: AI_GATEWAY, CROWLLM, KITANI, INFERCOM, GEMINI, GROQ, OPENAI, ANTHROPIC, DEEPSEEK, OPENROUTER.
 """
 from __future__ import annotations
 
@@ -103,20 +103,23 @@ class Provider:
 
 #: (env prefix, base url default, model default, kind)
 PROVIDER_SPECS = [
-    ("AHURA", "https://ahura.site/v1", "puta", "openai"),
-    ("COARENA", "https://coarena.ai/api/v1", "gemini-3-8-flash", "openai"),
+    # هم‌نام با زنجیرهٔ واحد backend/apps/aiproxy/providers.py (DEFAULT_CHAIN) و سیکرت AI_ENV_FILE
+    ("AI_GATEWAY", "http://127.0.0.1:4000/v1", "uncensored-strong", "openai"),
+    ("CROWLLM", "https://crowllm.com/v1", "nemotron-3-ultra-550b-a55b-uncensored:free", "openai"),
+    ("KITANI", "https://api.kitani.ai/v1", "qwen/qwen4-35b-a3b-uncensored", "openai"),
+    ("INFERCOM", "https://api.infercom.ai/v1", "gpt-oss-120b", "openai"),
+    ("GEMINI", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite", "openai"),
+    ("GROQ", "https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "openai"),
     ("OPENROUTER", "https://openrouter.ai/api/v1", "", "openai"),
     ("DEEPSEEK", "https://api.deepseek.com/v1", "deepseek-chat", "openai"),
     ("OPENAI", "https://api.openai.com/v1", "", "openai"),
-    ("GEMINI", "https://generativelanguage.googleapis.com/v1beta/openai", "", "openai"),
     ("ANTHROPIC", "https://api.anthropic.com/v1", "claude-sonnet-4-5", "anthropic"),
 ]
 
 #: نام‌های جایگزین کلیدی که پروژه از قبل استفاده می‌کند (بدون حدس‌زدن نام تازه)
 KEY_ALIASES = {
-    # Same primary credential/config as the production backend and dev-agents workflow.
-    "AHURA": ["AI_API_KEY", "AGENT_API_KEY"],
-    "COARENA": ["COARENA_API_KEY", "AI_UPSTREAM_KEY", "AI_UPSTREAM_KEYS"],
+    # پیشوند AI_GATEWAY همان نامی است که فیلتر AI_ENV_FILE از GATEWAY_API_KEY می‌سازد.
+    "AI_GATEWAY": ["GATEWAY_API_KEY"],
 }
 
 
@@ -139,9 +142,6 @@ def discover_providers() -> list[Provider]:
         key, _src = _first_env(names)
         base_override = os.environ.get(f"{prefix}_BASE_URL")
         model_override = os.environ.get(f"{prefix}_MODEL")
-        if prefix == "AHURA":
-            base_override = base_override or os.environ.get("AI_BASE_URL")
-            model_override = model_override or os.environ.get("AI_MODEL")
         base = (base_override or base_default).strip()
         model = (model_override or model_default).strip()
         auth = (os.environ.get(f"{prefix}_AUTH") or ("anthropic" if kind == "anthropic" else "bearer")).strip()
@@ -149,7 +149,7 @@ def discover_providers() -> list[Provider]:
         if provider.ready:
             register_secret(key)
             providers.append(provider)
-    # اولویت: Ahura اصلی پروژه، سپس providerهای جایگزین به ترتیب تعریف‌شده.
+    # اولویت: ترتیب PROVIDER_SPECS (gateway اول، سپس CrowLLM، Kitani، Infercom، Gemini، Groq).
     return providers
 
 

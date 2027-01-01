@@ -5,7 +5,7 @@ import type { ExecutedAction, KingdomAction, KingdomFocus, KingdomSnapshot } fro
 // پروکسی هم‌مبدأ لالاموز: کلید بالادست فقط سمت سرور (AI_UPSTREAM_KEYS در سکرت‌ها)
 // و پاسخ‌های تکراری از کش سرور سرو می‌شوند؛ فرانت هیچ کلیدی حمل نمی‌کند.
 export const DEFAULT_COARENA_URL = '/api/v1/ai/chat/completions';
-export const DEFAULT_COARENA_MODEL = 'gemini-3-8-flash';
+export const DEFAULT_COARENA_MODEL = 'uncensored-strong';
 export const FALLBACK_MODELS = ['gpt-6-luna', 'gemini-3-8-flash', 'deepseek-v4-1-flash-1017'];
 
 export type Verdict = 'APPROVED' | 'VETOED' | 'COMPROMISE' | 'DISCUSS' | 'PROACTIVE';
@@ -1154,7 +1154,7 @@ function triageReply(text: string, snap: KingdomSnapshot, pendingVeto: PendingVe
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  MAIN KING BRAIN CLASS (Coarena AI + Memory + Veto State + Token Economy)
+//  MAIN KING BRAIN CLASS (LaLaMoz AI gateway + Memory + Veto State + Token Economy)
 // ═══════════════════════════════════════════════════════════════════════════
 
 export interface BrainTokenStats {

@@ -111,13 +111,8 @@ ALLOW_SIGNUP=true
 # (۱۰ سال). برای برگشت به ۱۴ روز: SESSION_COOKIE_AGE=1209600
 SESSION_COOKIE_AGE=315360000
 AI_PROXY_ENABLED=0
-AI_UPSTREAM_BASE=https://coarena.ai/api/v1
-# استخر کلیدها (کاما-جدا). خالی = فقط AI_UPSTREAM_KEY. کلیدها فقط سمت سرور می‌مانند.
-AI_UPSTREAM_KEYS=
-AI_UPSTREAM_KEY=
-AI_PREFERRED_MODEL=gpt-6-luna
-# خالی = زنجیرهٔ رسمی Coarena از backend/apps/aiproxy/keys.py
-AI_MODEL_FALLBACKS=
+# کلیدهای ارائه‌دهندگان از سیکرت GitHub با نام AI_ENV_FILE می‌آیند (هرگز در این فایل نیست).
+# زنجیرهٔ پیش‌فرض کد: gateway → crowllm → kitani → infercom → gemini → groq → aihorde.
 DJANGO_STATIC_ROOT=$BASE/shared/static
 DJANGO_MEDIA_ROOT=/var/lib/aop/media
 DJANGO_LOG_DIR=/var/log/aop

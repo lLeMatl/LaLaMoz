@@ -42,22 +42,25 @@ class FakeGateway:
 
 
 class RuntimeTest(unittest.TestCase):
-    def test_ahura_is_primary_provider_and_reads_backend_env_names(self):
-        names = ["AI_API_KEY", "AGENT_API_KEY", "AI_BASE_URL", "AI_MODEL", "AHURA_API_KEY",
-                 "AHURA_BASE_URL", "AHURA_MODEL", "COARENA_API_KEY", "AI_UPSTREAM_KEY",
-                 "OPENAI_API_KEY", "OPENROUTER_API_KEY", "DEEPSEEK_API_KEY", "GEMINI_API_KEY",
-                 "ANTHROPIC_API_KEY"]
+    def test_gateway_is_primary_provider_and_reads_backend_env_names(self):
+        names = ["GATEWAY_API_KEY", "AI_GATEWAY_API_KEY", "AI_GATEWAY_BASE_URL", "CROWLLM_API_KEY",
+                 "KITANI_API_KEY", "INFERCOM_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY",
+                 "AI_API_KEY", "AI_UPSTREAM_KEY", "COARENA_API_KEY", "AHURA_API_KEY",
+                 "OPENAI_API_KEY", "OPENROUTER_API_KEY", "DEEPSEEK_API_KEY", "ANTHROPIC_API_KEY"]
         saved = {name: os.environ.get(name) for name in names}
         try:
             for name in names:
                 os.environ.pop(name, None)
-            os.environ.update({"AI_API_KEY": "unit-secret-ai-key", "AI_BASE_URL": "https://ahura.site/v1", "AI_MODEL": "puta"})
+            os.environ.update({"GATEWAY_API_KEY": "unit-secret-gateway-key",
+                               "CROWLLM_API_KEY": "unit-secret-crowllm-key"})
             providers = discover_providers()
-            self.assertEqual(providers[0].name, "AHURA")
-            self.assertEqual(providers[0].base_url, "https://ahura.site/v1")
-            self.assertEqual(providers[0].model, "puta")
-            self.assertEqual(providers[0].api_key, "unit-secret-ai-key")
-            self.assertNotIn("unit-secret-ai-key", json.dumps(providers[0].describe()))
+            self.assertEqual([p.name for p in providers], ["AI_GATEWAY", "CROWLLM"])
+            self.assertEqual(providers[0].base_url, "http://127.0.0.1:4000/v1")
+            self.assertEqual(providers[0].model, "uncensored-strong")
+            self.assertEqual(providers[0].api_key, "unit-secret-gateway-key")
+            self.assertNotIn("unit-secret-gateway-key", json.dumps(providers[0].describe()))
+            self.assertNotIn("AHURA", [p.name for p in providers])
+            self.assertNotIn("COARENA", [p.name for p in providers])
         finally:
             for name, value in saved.items():
                 if value is None:
