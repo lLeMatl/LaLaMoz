@@ -114,15 +114,10 @@ class AgentsTest(unittest.TestCase):
 
     def _cli(self, *args, key: str | None = TEST_KEY, stdin: str | None = None):
         env = os.environ.copy()
-        env.pop("AI_API_KEY", None)
-        env.pop("AI_UPSTREAM_KEY", None)
-        env.pop("AI_UPSTREAM_KEYS", None)
-        env.pop("COARENA_API_KEY", None)
+        env.pop("CROWLLM_API_KEY", None)
         env.pop("AGENT_API_BASE", None)
         env.pop("AGENT_MODEL", None)
-        env.pop("AI_BASE_URL", None)
-        env.pop("AI_MODEL", None)
-        env["AGENT_API_BASE"] = self.base  # به mock محلی وصل شود، نه coarena.ai
+        env["AGENT_API_BASE"] = self.base  # به mock محلی وصل شود، نه crowllm.com
         env["AGENT_NO_ENV_FILES"] = "1"  # ایزوله از هر .env واقعی ریپو
         if key is None:
             env.pop("AGENT_API_KEY", None)
@@ -179,21 +174,21 @@ class AgentsTest(unittest.TestCase):
             finally:
                 os.chdir(old_cwd)
 
-    def test_ahura_request_uses_configured_model_and_auth(self):
+    def test_crowllm_request_uses_configured_model_and_auth(self):
         client = client_mod.ChatClient(api_key=TEST_KEY)
         req = client._build_request("/chat/completions", {"model": client.model, "messages": []})
-        self.assertEqual(req.full_url, "https://ahura.site/v1/chat/completions")
+        self.assertEqual(req.full_url, "https://crowllm.com/v1/chat/completions")
         self.assertEqual(req.get_header("Authorization"), f"Bearer {TEST_KEY}")
-        self.assertEqual(client.model, "puta")
+        self.assertEqual(client.model, "nemotron-3-ultra-550b-a55b-uncensored:free")
 
     def test_base_userinfo_and_unknown_host_rejected(self):
         with self.assertRaises(client_mod.AgentError):
-            client_mod.resolve_base("https://user:pass@ahura.site/v1")
+            client_mod.resolve_base("https://user:pass@crowllm.com/v1")
         with self.assertRaises(client_mod.AgentError):
             client_mod.resolve_base("https://evil.example.com/v1")
         # زیردامنه‌ها trusted نیستند (فقط میزبان‌های دقیق)
         with self.assertRaises(client_mod.AgentError):
-            client_mod.resolve_base("https://api.ahura.site/v1")
+            client_mod.resolve_base("https://api.crowllm.com/v1")
         # opt-in برای مقصد سفارشیِ https
         os.environ["AGENT_ALLOW_CUSTOM_BASE"] = "1"
         try:
@@ -203,10 +198,13 @@ class AgentsTest(unittest.TestCase):
             )
         finally:
             os.environ.pop("AGENT_ALLOW_CUSTOM_BASE", None)
-        # Ahura (ارائه‌دهندهٔ اصلی) بدون opt-in مجاز است؛ Coarena هم fallback legacy.
-        self.assertEqual(client_mod.resolve_base(), "https://ahura.site/v1")
-        self.assertEqual(client_mod.resolve_model(), "puta")
-        self.assertEqual(client_mod.resolve_base("https://coarena.ai/api/v1"), "https://coarena.ai/api/v1")
+        # CrowLLM (پیش‌فرض) بدون opt-in مجاز است؛ Ahura و Coarena دیگر مقصد مجاز نیستند.
+        self.assertEqual(client_mod.resolve_base(), "https://crowllm.com/v1")
+        self.assertEqual(client_mod.resolve_model(), "nemotron-3-ultra-550b-a55b-uncensored:free")
+        with self.assertRaises(client_mod.AgentError):
+            client_mod.resolve_base("https://coarena.ai/api/v1")
+        with self.assertRaises(client_mod.AgentError):
+            client_mod.resolve_base("https://ahura.site/v1")
 
     def test_include_blocklist_and_env_example_allowed(self):
         import run as run_mod
@@ -282,28 +280,28 @@ class AgentsTest(unittest.TestCase):
         }
         self.assertEqual(options, set(roles_mod.ROLES))
 
-    def test_primary_env_overrides_and_ai_key_priority(self):
+    def test_crowllm_key_priority_and_retired_env_ignored(self):
         os.environ["AI_BASE_URL"] = "https://ahura.site/v1"
         os.environ["AI_MODEL"] = "puta"
-        os.environ["AI_API_KEY"] = "primary-secret"
-        os.environ["AI_UPSTREAM_KEY"] = "legacy-secret"
+        os.environ["AI_API_KEY"] = "retired-ahura-secret"
+        os.environ["COARENA_API_KEY"] = "retired-coarena-secret"
+        os.environ["CROWLLM_API_KEY"] = "crowllm-secret"
         try:
-            self.assertEqual(client_mod.resolve_base(), "https://ahura.site/v1")
-            self.assertEqual(client_mod.resolve_model(), "puta")
+            self.assertEqual(client_mod.resolve_base(), "https://crowllm.com/v1")
+            self.assertEqual(client_mod.resolve_model(), "nemotron-3-ultra-550b-a55b-uncensored:free")
             key, source = client_mod.resolve_key()
-            self.assertEqual(key, "primary-secret")
-            self.assertEqual(source, "AI_API_KEY")
+            self.assertEqual(key, "crowllm-secret")
+            self.assertEqual(source, "CROWLLM_API_KEY")
         finally:
-            for name in ("AI_BASE_URL", "AI_MODEL", "AI_API_KEY", "AI_UPSTREAM_KEY"):
+            for name in ("AI_BASE_URL", "AI_MODEL", "AI_API_KEY", "COARENA_API_KEY", "CROWLLM_API_KEY"):
                 os.environ.pop(name, None)
 
-    def test_workflow_uses_ahura_and_only_ai_api_key_secret(self):
+    def test_workflow_uses_ai_env_file_and_no_retired_names(self):
         workflow = HERE.parents[1] / ".github" / "workflows" / "dev-agents.yml"
         text = workflow.read_text(encoding="utf-8")
-        self.assertIn("AI_BASE_URL: https://ahura.site/v1", text)
-        self.assertIn("AI_MODEL: puta", text)
-        self.assertIn("secrets.AI_API_KEY", text)
-        self.assertNotRegex(text, r"secrets\.(?:AI_UPSTREAM_KEY|AI_UPSTREAM_KEYS|COARENA_API_KEY|AGENT_API_KEY)")
+        self.assertIn("AI_ENV_FILE", text)
+        self.assertIn("deploy/ci/ai_env_filter.py", text)
+        self.assertNotRegex(text, r"ahura\.site|coarena\.ai|puta|secrets\.AI_API_KEY|COARENA_API_KEY|AI_UPSTREAM")
 
     def test_env_loader_parses_and_preserves(self):
         with tempfile.TemporaryDirectory() as td:

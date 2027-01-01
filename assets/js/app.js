@@ -352,7 +352,7 @@ function $1({go:t}){
           AopH("div",{className:"flex flex-wrap gap-1.5"},
             AopH(Z,{tone:ma()?"cyan":"danger"},AopH(Pl,{size:11})," ",TheAiMode()==="proxy"?"پروکسی سرور فعال":ma()?"کلید API واردشده":"کلید API ثبت نشده"),
             AopH(Z,{tone:"blue"},"API"),
-            AopH(Z,null,TheAiMode()==="direct"?"اتصال مستقیم":"Coarena · gemini-3-8-flash")),
+            AopH(Z,null,TheAiMode()==="direct"?"اتصال مستقیم":"LaLaMoz AI · uncensored-strong")),
           AopH(A,{variant:"ghost",className:"mt-3",onClick:()=>{sdw(!1);t("settings")}},"تنظیمات اتصال")),
         AopH(G,{latin:"PENDING CONFIRMATION",title:"در انتظار تایید تو",tone:"gold",right:AopH(Z,{tone:pend.length?"gold":"line"},pend.length)},
           pend.length===0

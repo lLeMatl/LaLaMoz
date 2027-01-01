@@ -4,11 +4,11 @@ name: dev-agents
 #   - trust فقط با تطابق کامل `main` یا پیشوند `arena/` (با اسلش)؛ شاخه‌هایی
 #     مثل `main-attacker` trusted نیستند (یافتهٔ P1 دورِ دوم نقش security).
 #   - ایجنت‌ها از همان تنظیمات اصلی پروژه استفاده می‌کنند:
-#     AI_BASE_URL=https://ahura.site/v1 و AI_MODEL=puta.
-#   - کلیدِ اصلی فقط از GitHub Secret با نام AI_API_KEY و فقط روی refهای
+#     مقصد CrowLLM (پیش‌فرض scripts/agents/client.py) با مدل uncensored-strong.
+#   - کلید CrowLLM فقط از سیکرت AI_ENV_FILE (فیلتر ai_env_filter.py) و فقط روی refهای
 #     مورداعتماد به AGENT_API_KEY در env همین step منتقل می‌شود؛ هرگز چاپ نمی‌شود.
 #   - روی ref نامورداعتماد: بدون کلید، بدون publish (issue)، فقط اجرا.
-#   - runnerهای Actions مقصد Ahura را فراخوانی می‌کنند؛ secret به کد/فایل نمی‌رود.
+#   - runnerهای Actions مقصد CrowLLM را فراخوانی می‌کنند؛ secret به کد/فایل نمی‌رود.
 #   - خروجی مدل پیش از tee از فرمان‌های workflow خنثی می‌شود؛ پاسخ موفق هم
 #     در run.py با کلید ماسک می‌شود؛ مقصد کامنت، issue #65 پین‌شده است.
 #
@@ -69,8 +69,6 @@ permissions:
 
 env:
   ISSUE_NO: "65"  # issue آرشیو خروجی‌ها — پین‌شده
-  AI_BASE_URL: https://ahura.site/v1
-  AI_MODEL: puta
 
 jobs:
   agent:
@@ -91,7 +89,7 @@ jobs:
         env:
           # عبارت trust روی خودِ secret اعمال می‌شود تا روی ref نامورداعتماد
           # هیچ مقداری به env تزریق نشود. با TRUSTED سطح job هم‌ارز است.
-          S_KEY: ${{ ((inputs.ref || github.ref) == 'refs/heads/main' || inputs.ref == 'main' || startsWith(inputs.ref || github.ref, 'refs/heads/arena/') || startsWith(inputs.ref || github.ref, 'arena/')) && secrets.AI_API_KEY || '' }}
+          S_ENV: ${{ ((inputs.ref || github.ref) == 'refs/heads/main' || inputs.ref == 'main' || startsWith(inputs.ref || github.ref, 'refs/heads/arena/') || startsWith(inputs.ref || github.ref, 'arena/')) && secrets.AI_ENV_FILE || '' }}
           AGENT_NO_ENV_FILES: "1"
           ROLE: ${{ inputs.role }}
           TASK: ${{ inputs.task }}
@@ -101,7 +99,11 @@ jobs:
           set -euo pipefail
           raw=""
           if [ "$TRUSTED" = "true" ]; then
-            raw="$S_KEY"
+            # فقط CROWLLM_API_KEY از سیکرت AI_ENV_FILE استخراج می‌شود؛ فایل موقت با umask 077
+            umask 077
+            printf '%s' "$S_ENV" | AI_ENV_FILE="$S_ENV" python3 deploy/ci/ai_env_filter.py > "$RUNNER_TEMP/ai.env" 2>/dev/null || true
+            raw="$(grep -m1 '^CROWLLM_API_KEY=' "$RUNNER_TEMP/ai.env" 2>/dev/null | cut -d= -f2- || true)"
+            rm -f "$RUNNER_TEMP/ai.env"
           else
             echo "::warning::untrusted ref — running without key"
           fi
@@ -112,7 +114,7 @@ jobs:
           if [ -n "$raw" ]; then
             export AGENT_API_KEY="$raw"
           elif [ "$TRUSTED" = "true" ]; then
-            echo "::warning::AI_API_KEY secret is empty; agent will run without upstream credentials"
+            echo "::warning::AI_ENV_FILE has no CROWLLM_API_KEY; agent will run without upstream credentials"
           fi
           args=(run --role "$ROLE" --task "$TASK" --max-tokens 8192)
           if [ -n "$INCLUDE" ]; then

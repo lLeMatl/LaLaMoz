@@ -104,14 +104,11 @@ sudo bash /opt/aop/current/deploy/from-zip.sh /root/LaLaMoz-main.zip
 | Secret | `VPS_USER` | `aopdeploy` |
 | Secret | `VPS_SSH_KEY` | محتوای کامل کلید خصوصی |
 | Secret | `VPS_PORT` *(اختیاری)* | `22` اگر پورت دیگری است |
-| Secret | `AI_API_KEY` | کلید Ahura، فقط سمت سرور |
-| Secret | `COARENA_API_KEY` *(پشتیبان)* | کلید Coarena؛ بعد از Ahura و قبل از استخرهای قدیمی امتحان می‌شود |
-| Variable | `AI_AUTH_SCHEME` *(اختیاری)* | پیش‌فرض: `bearer` |
+| Secret | `AI_ENV_FILE` | **تنها سیکرت AI**: کل متن master env (کلیدهای gateway/CrowLLM/Kitani/Infercom/Gemini/Groq/AI Horde). فیلتر `deploy/ci/ai_env_filter.py` فقط نام‌های مجاز را به سرور می‌فرستد |
 
-مسیر اصلی در دیپلوی روی `https://ahura.site/v1` و مدل `puta` ثابت است؛ تغییر متغیرهای
-قدیمی `AI_BASE_URL` یا `AI_MODEL` آن را عوض نمی‌کند. اگر Ahura پاسخ ندهد، Coarena با
-کلید `COARENA_API_KEY` در اولویت بعدی استفاده می‌شود؛ سپس مدل‌های جایگزینِ صریح و
-استخرهای قدیمی `AI_UPSTREAM_KEY(S)` طبق پیکربندی سرور به کار می‌روند. درخواست چت
+زنجیرهٔ ارائه‌دهندگان (منبع واحد `backend/apps/aiproxy/providers.py`) به‌ترتیب: gateway (`uncensored-strong`) → CrowLLM → Kitani → Infercom → Gemini → Groq → AI Horde. Ahura (`puta`) و Coarena دیگر نه مسیر اصلی‌اند نه fallback؛ دیپلوی آن‌ها را روی سرور پاک می‌کند (`AI_API_KEY`، `AI_BASE_URL`، `AI_MODEL`، `AI_UPSTREAM_*` خالی می‌شوند). سیکرت‌های قدیمی `AI_API_KEY` و `COARENA_API_KEY` را می‌توانید حذف کنید.
+
+درخواست چت
 به مسیر `/chat/completions` با متد **POST** ارسال می‌شود. کلیدهای API را فقط در
 **Actions Secrets** نگه دارید؛ هیچ مقداری را در Variable یا فایل مخزن نگذارید.
 چون workflow از Environment با نام `production` استفاده می‌کند، اگر Secret هم‌نامی
@@ -222,6 +219,8 @@ sudo -u postgres psql -d aop -c 'GRANT ALL ON SCHEMA public TO aop;'
   `deploy-failure` می‌گذارد (لاگ اکشن‌ها روی این ریپو قابل دانلود نیست).
 
 ## ۲) اسرار و متغیرها: دیپلوی + هوش مصنوعی
+
+> ⚠️ **بخش منسوخ (legacy):** این راهنما مربوط به Ahura/Coarena است و جایگزین شده است. مسیر فعلی فقط سیکرت `AI_ENV_FILE` است (بخش بالا).
 
 **بله، می‌توان کلیدهای AI را از GitHub Secrets/Variables داد** — بدون SSH دستی و بدون
 اینکه کلید هرگز در گیت یا فرانت‌اند بیاید. مسیر:

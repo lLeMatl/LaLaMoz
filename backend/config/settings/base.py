@@ -239,7 +239,7 @@ def _load_keys() -> list[str]:
 AI_UPSTREAM_KEYS = _load_keys()
 # مدل ترجیحی و زنجیرهٔ پشتیبان (هر کدام جدا با کاما). اگر خالی باشد، مدل خواستهٔ کلاینت
 # دست‌نخورده می‌ماند و فقط کلیدها می‌چرخند.
-AI_PREFERRED_MODEL = env("AI_PREFERRED_MODEL", default="gemini-3-8-flash")
+AI_PREFERRED_MODEL = env("AI_PREFERRED_MODEL", default="")
 
 # ── آرمان — دستیار صوتی هوشمند (apps/arman + arman_speech) ──
 ARMAN_ENABLED = env.bool("ARMAN_ENABLED", default=True)

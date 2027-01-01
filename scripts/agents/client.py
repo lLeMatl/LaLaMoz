@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ahura/OpenAI-compatible chat client for the LaLaMoz dev-agents CLI.
+"""OpenAI-compatible chat client (CrowLLM uncensored default) for the LaLaMoz dev-agents CLI.
 
 Stdlib only — no new dependencies anywhere in the repo (AGENTS.md hard rule 3).
 Every error path masks the resolved key before the message can reach
@@ -19,11 +19,10 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-DEFAULT_BASE = "https://ahura.site/v1"
-DEFAULT_MODEL = "puta"
-# Runner uses the same primary provider credential as the production backend.
-# AGENT_API_KEY remains a local, explicit override; Coarena stays a final legacy fallback.
-KEY_VARS = ("AGENT_API_KEY", "AI_API_KEY", "AI_UPSTREAM_KEY", "COARENA_API_KEY")
+DEFAULT_BASE = "https://crowllm.com/v1"
+DEFAULT_MODEL = "nemotron-3-ultra-550b-a55b-uncensored:free"
+# کلید از سیکرت AI_ENV_FILE (نام CROWLLM_API_KEY)؛ AGENT_API_KEY override محلی است.
+KEY_VARS = ("AGENT_API_KEY", "CROWLLM_API_KEY")
 
 
 class AgentError(RuntimeError):
@@ -103,7 +102,7 @@ def _validate_base(base: str) -> None:
 
     کلید در هدر Authorization به همین مقصد می‌رود:
     - http فقط برای loopback (تست محلی)
-    - https فقط Ahura (اصلی) یا Coarena (پشتیبان legacy)، مگر opt-in صریح
+    - https فقط crowllm.com (پیش‌فرض)، مگر opt-in صریح
     - `user:pass@host` در URL رد می‌شود تا در doctor/dry-run افشا نشود
     """
     parsed = urlparse(base)
@@ -124,14 +123,14 @@ def _validate_base(base: str) -> None:
         )
     if parsed.scheme == "https":
         # فقط دامنه‌های دقیقِ providerهای شناخته‌شده؛ زیردامنه‌ها trusted نیستند.
-        if loopback or host in ("ahura.site", "coarena.ai"):
+        if loopback or host == "crowllm.com":
             return
         opt_in = (os.environ.get("AGENT_ALLOW_CUSTOM_BASE") or "").strip().lower()
         if opt_in in ("1", "true", "yes"):
             return
         raise AgentError(
-            f"مقصد https ناشناخته است (`{host}`)؛ فقط دامنهٔ دقیق ahura.site یا "
-            "coarena.ai مجاز است (یا AGENT_ALLOW_CUSTOM_BASE=1 برای مقصد سفارشی).",
+            f"مقصد https ناشناخته است (`{host}`)؛ فقط دامنهٔ دقیق crowllm.com "
+            "مجاز است (یا AGENT_ALLOW_CUSTOM_BASE=1 برای مقصد سفارشی).",
             exit_code=3,
         )
     raise AgentError(
@@ -144,7 +143,6 @@ def resolve_base(explicit: str | None = None) -> str:
     base = (
         explicit
         or os.environ.get("AGENT_API_BASE")
-        or os.environ.get("AI_BASE_URL")
         or DEFAULT_BASE
     ).rstrip("/")
     _validate_base(base)
@@ -155,7 +153,6 @@ def resolve_model(explicit: str | None = None) -> str:
     return (
         explicit
         or os.environ.get("AGENT_MODEL")
-        or os.environ.get("AI_MODEL")
         or DEFAULT_MODEL
     ).strip()
 
@@ -187,9 +184,8 @@ class ChatClient:
     def require_key(self) -> None:
         if not self.api_key:
             raise AgentError(
-                "کلید API پیدا نشد. `AI_API_KEY` یا `AGENT_API_KEY` را در GitHub "
-                "Secrets/محیط قرار دهید؛ `AI_UPSTREAM_KEY` و `COARENA_API_KEY` فقط "
-                "پشتیبان legacy هستند. فایل `.env` محلی هم gitignored است؛ "
+                "کلید API پیدا نشد. سیکرت `AI_ENV_FILE` (شامل CROWLLM_API_KEY) یا `AGENT_API_KEY` را "
+                "در GitHub Secrets/محیط قرار دهید. فایل `.env` محلی هم gitignored است؛ "
                 "مقدار کلید را هرگز در چت، لاگ یا diff چاپ نکنید.",
                 exit_code=3,
             )

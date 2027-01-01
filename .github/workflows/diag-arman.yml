@@ -1,5 +1,5 @@
 # تشخیص زندهٔ مسیر آرمان — فقط دستی (workflow_dispatch)، فقط‌خواندنی.
-# خروجی: وضعیت auth/مغز/Coarena/لاگ‌های اخیر — هیچ کلید/نشست/متن خصوصی چاپ نمی‌شود.
+# خروجی: وضعیت auth/مغز/ارائه‌دهندگان/لاگ‌های اخیر — هیچ کلید/نشست/متن خصوصی چاپ نمی‌شود.
 name: Diagnose ARMAN (read-only)
 
 on:
@@ -52,8 +52,8 @@ jobs:
           curl -s -o /dev/null -w '%{http_code}\n' --max-time 8 -X POST \
             -H 'Content-Type: application/json' -H 'X-Forwarded-Proto: https' \
             -d '{"text":"x"}' http://127.0.0.1:8001/api/v1/arman/message/
-          echo "==2 coarena from VPS =="
-          curl -s -o /dev/null -w '%{http_code}\n' --max-time 8 https://coarena.ai/api/v1/models
+          echo "==2 crowllm from VPS =="
+          curl -s -o /dev/null -w '%{http_code}\n' --max-time 8 https://crowllm.com/v1/models
           echo "==3 brain: deploy-user .env access =="
           if [ -r /opt/aop/shared/.env ] && [ -f /opt/aop/current/deploy/ci/env_command.py ]; then
             echo "env_readable=yes (unusual — .env should be 600 root)"

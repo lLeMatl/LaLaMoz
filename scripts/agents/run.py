@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ایجنت‌های محلی LaLaMoz — CLI چند-نقشی (Ahura/OpenAI-compatible).
+"""ایجنت‌های محلی LaLaMoz — CLI چند-نقشی (OpenAI-compatible؛ پیش‌فرض CrowLLM).
 
   run.py roles                      فهرست نقش‌ها
   run.py doctor                     بررسی شبکه + کلید (بدون چاپ کلید)
@@ -84,8 +84,8 @@ def cmd_doctor(args) -> int:
     if not ready:
         if not key:
             print(
-                "  → Secretِ AI_API_KEY را در GitHub Actions بگذارید؛ برای اجرای محلی "
-                "می‌توانید AGENT_API_KEY یا AI_API_KEY را در env / .env (gitignored) "
+                "  → Secret واحد AI_ENV_FILE را در GitHub Actions بگذارید؛ برای اجرای محلی "
+                "می‌توانید AGENT_API_KEY یا CROWLLM_API_KEY را در env / .env (gitignored) "
                 "قرار دهید — مقدارش را هرگز چاپ نکنید."
             )
         if not network_ok:

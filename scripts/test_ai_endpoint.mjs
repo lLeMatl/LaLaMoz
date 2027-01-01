@@ -9,17 +9,15 @@ assert(source.includes('var R4="/api/v1/ai",'));
 assert.equal(source.includes('coarena.ai'), false, 'app.js must not depend on an external AI origin');
 assert(source.includes('`${P?P.base:AIBase()}/chat/completions`'));
 assert(source.includes('pe=()=>"gemini-3-8-flash"'));
-// Production routes every shared AI feature through the server-side Ahura
-// provider first; Coarena's secret becomes the first fallback-pool key.
-assert.match(settings,/AI_BASE_URL\s*=\s*env\("AI_BASE_URL", default="https:\/\/ahura\.site\/v1"\)/);
-assert.match(settings,/AI_MODEL\s*=\s*env\("AI_MODEL", default="puta"\)/);
-assert.match(deploy,/AI_API_KEY:\s*\$\{\{\s*secrets\.AI_API_KEY\s*\}\}/);
-assert.match(deploy,/AI_BASE_URL:\s*https:\/\/ahura\.site\/v1/);
-assert.match(deploy,/AI_MODEL:\s*puta/);
-assert.match(deploy,/COARENA_API_KEY:\s*\$\{\{\s*secrets\.COARENA_API_KEY\s*\}\}/);
-assert(deploy.includes('UPSTREAM_KEYS="$COARENA_KEY_CLEAN,$UPSTREAM_KEYS"'), 'Coarena key must lead the fallback pool');
-assert.match(deploy,/AI_UPSTREAM_BASE:\s*https:\/\/coarena\.ai\/api\/v1/);
-assert(secretInventory.includes('"secret", "COARENA_API_KEY"'));
+// Production AI contract: every provider key comes from ONE secret (AI_ENV_FILE),
+// filtered server-side; Ahura and Coarena are retired and must not be wired anywhere.
+assert.doesNotMatch(settings,/ahura\.site|coarena\.ai|default=\"puta\"/i);
+assert.match(settings,/_load_ai_providers\(env\)/);
+assert.match(deploy,/AI_ENV_FILE:\s*\$\{\{\s*secrets\.AI_ENV_FILE\s*\}\}/);
+assert(deploy.includes('deploy/ci/ai_env_filter.py'), 'workflow must filter AI_ENV_FILE');
+assert.doesNotMatch(deploy,/ahura\.site|coarena\.ai|COARENA_API_KEY|secrets\.AI_API_KEY/i);
+assert(secretInventory.includes('"secret", "AI_ENV_FILE"'));
+assert.doesNotMatch(secretInventory,/COARENA_API_KEY|"AI_API_KEY"/);
 assert(!source.includes('COARENA_API_KEY'), 'the server-only fallback secret must never be exposed in app.js');
 const start=source.indexOf('function O4('),end=source.indexOf('var Hx=',start);
 assert(start>=0&&end>start);
